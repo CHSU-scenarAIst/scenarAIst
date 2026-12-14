@@ -40,6 +40,7 @@ class AgentModelBuilder:
             raise ValueError(f"Корень конфигурации '{cfg_path}' должен быть YAML-словарём.")
 
         try:
+            # * Объект конфигурации модели генерации.
             self.chat_cfg = CompletionConfig.model_validate(raw_cfg["completion"])
         except Exception as e:
             raise ValueError("Ошибка конфигурации модели генерации ('completion').") from e
@@ -65,7 +66,9 @@ class AgentModelBuilder:
                 f"Файл действий '{actions_path}' должен содержать непустой словарь строк."
             )
 
+        # * Список стандартизированных действий сотрудников.
         self.actions_data: dict[str, str] = actions_data
+        # * Объект конфигурации модели эмбеддингов.
         self.embed_cfg: EmbeddingConfig | None = None
         self.vector_store: VectoreStoreBuilder | None = None
         self.retrievers: list[BaseRetriever] = []

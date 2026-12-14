@@ -1,17 +1,19 @@
 """Regression tests for the security and reliability fixes in TODO.md."""
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from langchain_core.documents import Document
-from langchain_core.retrievers import BaseRetriever
 from langgraph.graph import END
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
 from src.agent.vec_db import VectoreStoreBuilder
+
+if TYPE_CHECKING:
+    from langchain_core.retrievers import BaseRetriever
 
 
 def check(condition: bool, message: str) -> None:
@@ -97,7 +99,7 @@ def test_retrieve_node_does_not_consume_llm_call_budget() -> None:
             return []
 
     agent = object.__new__(ScenarAIstAgent)
-    agent._retrievers = [cast(BaseRetriever, EmptyRetriever())]
+    agent._retrievers = [cast("BaseRetriever", EmptyRetriever())]
     update = agent._retrieve_node(AgentState())
 
     check(

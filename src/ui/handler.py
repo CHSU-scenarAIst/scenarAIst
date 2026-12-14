@@ -28,9 +28,7 @@ def _resolve_app_data_save_path(path: str, name: str) -> Path:
     if relative_dir.is_absolute():
         raise ValueError("Каталог сохранения должен быть относительным.")
 
-    app_data_location = QStandardPaths.writableLocation(
-        QStandardPaths.StandardLocation.AppDataLocation
-    )
+    app_data_location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     if not app_data_location:
         raise RuntimeError("Qt не определил системный каталог данных приложения.")
 

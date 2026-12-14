@@ -72,7 +72,7 @@ uv run -m src   # Запуск без автоматического сохра�
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):
     - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,
-      actions_path и язык встроенного системного промпта (`language: ru|en`, по умолчанию `ru`).
+      actions_path и дополнительные инструкции системного промпта (`system_prompt`).
       Проверка TLS-сертификатов включена по умолчанию.
     - `embeddings` — (опционально) embedding-провайдер, dim, collections[], db_path.
     - Коллекции указываются в `embeddings.collections[].path`.

@@ -20,7 +20,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from src.agent.schema import SerializedResponse
 
 
 
@@ -145,15 +144,10 @@ class HandlerBackend(QObject):
             LOGGER.warning("Сохранённый Сценарий '%s' не найден.", file_path)
             return ""
         try:
-            back_request = file_path.read_text(encoding="utf-8")
-            SerializedResponse.model_validate_json(back_request)
-        except Exception:
-            LOGGER.exception(
-                "Сохранённый сценарий '%s' повреждён или имеет неверный формат.",
-                file_path,
-            )
+            return file_path.read_text(encoding="utf-8")
+        except Exception as e:
+            LOGGER.exception("Не удалось прочитать Сценарий '%s'.", file_path, exc_info=e)
             return ""
-        return back_request
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
     responseReady = Signal(str, str, bool)  # noqa: N815

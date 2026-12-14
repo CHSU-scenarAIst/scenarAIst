@@ -131,7 +131,7 @@ class CompletionConfig(BaseModel):
         description="Максимальное число вызовов в одном ответе агента (1–100).",
     )
     timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
-    system_prompt: str = Field(default="", description="Дополнительные инструкции системного промпта.")
+    system_prompt: str = Field(default="You are a helpful assistant.", description="Системный промпт.")
     actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
 
 

@@ -21,9 +21,8 @@ class Step[ActionT: str](BaseModel):
     )
     actor: str = Field(description="Название/UID персонала.")
     target: str = Field(description="Название/UID составной части целевого объекта.")
-    action: ActionT = Field(
-        description="Стандартное поведение сотрудника над целевым объектом.",
-    )  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации тип `str`.
+    action: ActionT = Field(description="Стандартное поведение сотрудника над целевым объектом.")
     # ? предусловие
     # ? постусловие
 
@@ -72,6 +71,7 @@ class AgentResponse(BaseModel):
         ).model_dump_json(indent=2)
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
     _steps_indexes: dict[str, int] = PrivateAttr(default_factory=dict)
 
     @model_validator(mode="after")

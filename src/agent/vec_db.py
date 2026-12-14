@@ -45,7 +45,8 @@ class VectoreStoreBuilder:
     """ВекторноеХранилище. Обработчики векторного хранилища."""
 
     def __init__(self, db_path: str):
-        self.db_path = db_path  # * Путь сохранения векторного хранилища.
+        # * Путь сохранения векторного хранилища.
+        self.db_path = db_path
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS collection_meta (
@@ -114,6 +115,7 @@ class VectoreStoreBuilder:
                 LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
     def _calculate_hash(self, folder_path: Path) -> str:
         """Считает хеш папки на основе относительных путей и содержимого файлов."""
         hasher = hashlib.sha256()
@@ -177,7 +179,7 @@ class VectoreStoreBuilder:
     @staticmethod
     def _is_safe_table_name(table_name: str) -> bool:
         """Check identifiers accepted by SQLiteVec without SQL interpolation risk."""
-        return re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}_[0-9a-f]{8}", table_name) is not None
+        return re.fullmatch(r"[A-Za-z_]\w{0,63}_[0-9a-f]{8}", table_name) is not None
 
     @staticmethod
     def _quote_identifier(identifier: str) -> str:

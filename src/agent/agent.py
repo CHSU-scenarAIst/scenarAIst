@@ -41,14 +41,18 @@ class ScenarAIstAgent:
 
     def __init__(self) -> None:
         model = AgentModelBuilder().build()
-        self._tools = AgentToolsBuilder().build(data=model.actions_data)  # * Инструменты агента.
-        self._agent_llm = model.chat.bind_tools(self._tools)  # * Агент-Сценарист.
-        self._system_prompt = (
-            SYSTEM_PROMPT + "<user>" + model.chat_cfg.system_prompt + "</user>"
-        )  # * Главные инструкции агента
-        self._retrievers = model.retrievers  # * Обработчики эмбеддингов документов.
+        # * Инструменты агента.
+        self._tools = AgentToolsBuilder().build(data=model.actions_data)
+        # * Агент-Сценарист.
+        self._agent_llm = model.chat.bind_tools(self._tools)
+        # * Главные инструкции агента
+        self._system_prompt = SYSTEM_PROMPT + "<user>" + model.chat_cfg.system_prompt + "</user>"
+        # * Обработчики эмбеддингов документов.
+        self._retrievers = model.retrievers
+        # * Векторное хранилище эмбеддингов
         self._vector_store = model.vector_store
-        self._max_invokes = model.chat_cfg.max_invokes  # * Максимальное число вызовов в одном ответе агента.
+        # * Максимальное число вызовов в одном ответе агента.
+        self._max_invokes = model.chat_cfg.max_invokes
         LOGGER.info(model.chat_cfg.model_dump_json())
         if e_cfg := model.embed_cfg:
             LOGGER.info(e_cfg.model_dump_json())
@@ -88,7 +92,8 @@ class ScenarAIstAgent:
             min_steps,
             instruct,
         )
-        self._min_steps = min_steps  # * Минимальное число Шагов в Сценарии.
+        # * Минимальное число Шагов в Сценарии.
+        self._min_steps = min_steps
         try:
             state = AgentState.from_back_request(task, instruct)
             if (count := state.response.count_steps()) <= 0:

@@ -38,6 +38,8 @@ class AgentToolsBuilder:
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+
 class DeleteStepSchema(BaseModel):
     id: str = Field(description="ID шага, который нужно удалить.")
 
@@ -149,7 +151,6 @@ def update_step(rtm: ToolRuntime[None, AgentState], steps: list[UpdateStepSchema
             tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
             return Command(update={"steps_count": 1, "messages": [tool_mes]})
 
-        # идентификатор задаётся ключом Шага (s.id), в данных замены он не нужен
         step_obj = Step[str](id=s.id, **s.new_step.model_dump(exclude={"id"}))
         parsed.append((index, step_obj))
 

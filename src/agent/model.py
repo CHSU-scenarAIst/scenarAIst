@@ -32,8 +32,7 @@ class AgentModelBuilder:
                 raw_cfg = yaml.safe_load(f)
         except FileNotFoundError as e:
             raise FileNotFoundError(
-                f"Конфигурация не найдена: '{cfg_path}'. Создайте config.yaml "
-                "на основе документации проекта и заполните параметры провайдера."
+                f"Конфигурация не найдена: '{cfg_path}': `cp datasets/config.example.yaml config.yaml`"
             ) from e
         except yaml.YAMLError as e:
             raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
@@ -67,7 +66,9 @@ class AgentModelBuilder:
         self.actions_data: dict[str, str] = actions_data
         # * Объект конфигурации модели эмбеддингов.
         self.embed_cfg: EmbeddingConfig | None = None
+        # * Векторное хранилище эмбеддингов
         self.vector_store: VectoreStoreBuilder | None = None
+        # * Обработчики эмбеддингов
         self.retrievers: list[BaseRetriever] = []
         if raw_cfg.get("embeddings") is not None:
             try:
@@ -82,7 +83,6 @@ class AgentModelBuilder:
 
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
-        # * Обработчики эмбеддингов
         self.retrievers.clear()
         if self.embed_cfg:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
@@ -108,14 +108,13 @@ class Providers(StrEnum):
 class CompletionConfig(BaseModel):
     """Конфигурация 1/3. Конфигурация LLM генерации."""
 
-    provider: Providers = Field(description="Провайдер LLM.")  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации `provider` тип `str`.
+    provider: Providers = Field(description="Провайдер LLM.")
 
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     base_url: str | None = Field(default=None, description="Путь API провайдера.")
-    api_key: SecretStr = Field(
-        default=SecretStr("SECRET"),
-        description="Ключ API провайдера.",
-    )  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации `api_key` тип `str`.
+    api_key: SecretStr = Field(default=SecretStr("SECRET"), description="Ключ API провайдера.")
     model: str | None = Field(default=None, description="Название LLM чата.")
     temperature: float = Field(default=0.1, description="Температура выборки токенов (0..1).")
     max_tokens: int = Field(default=10000, description="Максимальное число токенов в одном ответе агента.")
@@ -133,13 +132,12 @@ class CompletionConfig(BaseModel):
 class EmbeddingConfig(BaseModel):
     """Конфигурация 2/3. Конфигурация LLM эмбеддингов и векторного хранилища."""
 
-    provider: Providers = Field(description="Провайдер эмбеддингов.")  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации `provider` тип `str`.
+    provider: Providers = Field(description="Провайдер эмбеддингов.")
 
     base_url: str | None = Field(default=None, description="Путь API провайдера LLM эмбеддингов.")
-    api_key: SecretStr = Field(
-        default=SecretStr("SECRET"),
-        description="Ключ API провайдера эмбеддингов.",
-    )  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации `api_key` тип `str`.
+    api_key: SecretStr = Field(default=SecretStr("SECRET"), description="Ключ API провайдера эмбеддингов.")
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")

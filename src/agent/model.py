@@ -5,17 +5,19 @@
 import logging
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, Protocol, Self
+from typing import TYPE_CHECKING, Protocol, Self
 
 import yaml
 from langchain.chat_models import BaseChatModel
 from langchain.embeddings import Embeddings
-from langchain_core.retrievers import BaseRetriever
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from pydantic import BaseModel, Field, SecretStr
 
 from src.agent.vec_db import CollectionConfig, VectoreStoreBuilder
+
+if TYPE_CHECKING:
+    from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 
@@ -129,10 +131,6 @@ class CompletionConfig(BaseModel):
         description="Максимальное число вызовов в одном ответе агента (1–100).",
     )
     timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
-    language: Literal["ru", "en"] = Field(
-        default="ru",
-        description="Язык встроенного системного промпта.",
-    )
     system_prompt: str = Field(default="", description="Дополнительные инструкции системного промпта.")
     actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
 

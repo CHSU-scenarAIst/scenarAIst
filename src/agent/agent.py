@@ -45,7 +45,7 @@ class ScenarAIstAgent:
         self._tools = AgentToolsBuilder().build(data=model.actions_data)  # * Инструменты агента.
         self._agent_llm = model.chat.bind_tools(self._tools)  # * Агент-Сценарист.
         self._system_prompt = (
-            _SYSTEM_PROMPTS[model.chat_cfg.language]
+            _SYSTEM_PROMPT
             + f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
             + "<user>"
             + model.chat_cfg.system_prompt
@@ -226,8 +226,7 @@ RETRIVE_NODE = "retrieve_node"
 CHAT_NODE = "chat_node"
 TOOL_NODE = "tool_node"
 
-_SYSTEM_PROMPTS = {
-    "ru": (
+_SYSTEM_PROMPT = (
         "<system>"
         "Ты — ИИ-сценарист. Твоя задача — обрабатывать поведенческие инструкции для персонала "
         "производственной среды, используемые в VR-тренажёрах. Такие инструкции называются сценариями. "
@@ -242,20 +241,4 @@ _SYSTEM_PROMPTS = {
         "- Считай результаты инструментов актуальным состоянием сценария."
         "- Перед изменением сценария сначала получи его текущее состояние."
         "</tools>"
-    ),
-    "en": (
-        "<system>"
-        "Your purpose is to process behavioral instructions for personnel in a production environment "
-        "used in VR training simulations. These instructions are called Scenarios. A Scenario is a "
-        "structured sequence of atomic personnel actions and includes the situation, environment, "
-        "participants, objects, actions, and available choices. State clearly when generation data "
-        "is insufficient. You may also discuss other topics when asked."
-        "</system>"
-        "<tools>Tool Usage Policy"
-        "- Whenever the user asks to create or generate a scenario, you MUST use the available tools."
-        "- Do not create or modify scenario steps directly in your text response."
-        "- Treat tool results as the current scenario state."
-        "- Retrieve the current scenario before modifying it."
-        "</tools>"
-    ),
-}
+)

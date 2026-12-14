@@ -11,8 +11,8 @@ from typing import Protocol
 from PySide6.QtCore import (
     QMessageLogContext,
     QObject,
-    QtMsgType,
     QStandardPaths,
+    QtMsgType,
     Signal,
     Slot,
     qInstallMessageHandler,

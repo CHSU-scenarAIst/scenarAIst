@@ -30,7 +30,7 @@ embeddings:
   base_url: http://localhost:1234/v1 # для каждого провайдера свой
   model: intfloat/multilingual-e5-large # для каждого провайдера свой
   dim: 1024 # для каждой модели свои параметры
-  db_path: ./rag.sqlite3
+  db_path: qdrant
   batch_size: 4
   timeout: 60
 

@@ -16,6 +16,7 @@ import sqlite_vec  # type: ignore[import-untyped]
 from langchain.embeddings import Embeddings
 from langchain_community.vectorstores import SQLiteVec
 from langchain_core.documents import Document
+from langchain_core.retrievers import BaseRetriever
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 from pydantic import BaseModel, Field
@@ -72,7 +73,9 @@ class VectoreStoreBuilder:
             dbs.append((sqlite_db, c.top_k))
 
         # * Обработчики эмбеддингов.
-        self.retrivers = [db.as_retriever(search_kwargs={"k": k}) for db, k in dbs]
+        self.retrivers: list[BaseRetriever] = [
+            db.as_retriever(search_kwargs={"k": k}) for db, k in dbs
+        ]
 
     def _iter_docs(self, path: Path, chunk_size: int, chunk_overlap: int) -> Iterator[Document]:
         """Загрузить документы из указанной директории."""

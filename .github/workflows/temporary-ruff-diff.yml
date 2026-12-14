@@ -1,0 +1,27 @@
+name: temporary-ruff-diff
+
+on:
+  push:
+    branches: [fix/todo-hardening]
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Print Ruff import diff
+        run: |
+          echo "=== BEFORE ==="
+          sed -n '1,30p' src/ui/handler.py
+          uv run ruff check --fix --show-fixes src/ui/handler.py
+          echo "=== DIFF ==="
+          git diff --unified=5 -- src/ui/handler.py
+          echo "=== AFTER ==="
+          sed -n '1,30p' src/ui/handler.py
+          uv run ruff check src/ui/handler.py

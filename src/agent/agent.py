@@ -32,7 +32,7 @@ def _is_retryable_api_error(error: BaseException) -> bool:
     error_name = type(error).__name__.casefold()
     return any(
         token in error_name
-        for token in ("timeout", "connection", "temporarilyunavailable")
+        for token in ("timeout", "connection", "connect", "temporarilyunavailable")
     )
 
 

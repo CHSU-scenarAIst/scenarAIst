@@ -45,11 +45,7 @@ class ScenarAIstAgent:
         self._tools = AgentToolsBuilder().build(data=model.actions_data)  # * Инструменты агента.
         self._agent_llm = model.chat.bind_tools(self._tools)  # * Агент-Сценарист.
         self._system_prompt = (
-            _SYSTEM_PROMPT
-            + f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
-            + "<user>"
-            + model.chat_cfg.system_prompt
-            + "</user>"
+            SYSTEM_PROMPT + "<user>" + model.chat_cfg.system_prompt + "</user>"
         )  # * Главные инструкции агента
         self._retrievers = model.retrievers  # * Обработчики эмбеддингов документов.
         self._vector_store = model.vector_store
@@ -93,7 +89,7 @@ class ScenarAIstAgent:
             min_steps,
             instruct,
         )
-        self._min_steps = max(0, min_steps)  # * Минимальное число Шагов в Сценарии.
+        self._min_steps = min_steps  # * Минимальное число Шагов в Сценарии.
         try:
             state = AgentState.from_back_request(task, instruct)
             if (count := state.response.count_steps()) <= 0:
@@ -226,19 +222,24 @@ RETRIVE_NODE = "retrieve_node"
 CHAT_NODE = "chat_node"
 TOOL_NODE = "tool_node"
 
-_SYSTEM_PROMPT = (
-        "<system>"
-        "Ты — ИИ-сценарист. Твоя задача — обрабатывать поведенческие инструкции для персонала "
-        "производственной среды, используемые в VR-тренажёрах. Такие инструкции называются сценариями. "
-        "Сценарий — структурированная последовательность атомарных действий персонала с указанием "
-        "ситуации, среды, участников, объектов, выполняемых действий и доступных вариантов. "
-        "Если данных для генерации недостаточно, прямо сообщи об этом. Ты также можешь обсуждать "
-        "другие темы, когда пользователь этого просит."
-        "</system>"
-        "<tools>Правила использования инструментов"
-        "- При создании или генерации сценария обязательно используй доступные инструменты."
-        "- Не создавай и не изменяй шаги сценария напрямую в текстовом ответе."
-        "- Считай результаты инструментов актуальным состоянием сценария."
-        "- Перед изменением сценария сначала получи его текущее состояние."
-        "</tools>"
+SYSTEM_PROMPT = (
+    "<system>"
+    "- The purpose of your existence is to process behavioral instructions for personnel"
+    " in a production environment, which will be used in VR training simulations."
+    " These personnel instructions are referred to as 'Scenarios.'"
+    "- A **Scenario** in a VR simulator is a structured sequence of discrete actions"
+    " performed by personnel; it encompasses information regarding the situation, the environment,"
+    " the individuals involved, the actions to be taken, and the available choices."
+    "- If there is no data available for generation, you are required to state this."
+    "- You still have the opportunity to talk about various topics."
+    "</system>"
+    f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
+    "<tools>Tool Usage Policy"
+    "- **Scenario Creation:** Whenever the user asks to create, generate, or build a scenario,"
+    " you **MUST** use the available tools."
+    "- **No Direct Generation:** Never write an answer directly in your text response"
+    " without executing the corresponding tool call first."
+    "- When working with tools, always consider their output to be true and final."
+    "- Before modifying a Scenario, always retrieve its current state."
+    "</tools>"
 )

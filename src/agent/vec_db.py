@@ -76,9 +76,7 @@ class VectoreStoreBuilder:
             dbs.append((sqlite_db, c.top_k))
 
         # * Обработчики эмбеддингов.
-        self.retrivers: list[BaseRetriever] = [
-            db.as_retriever(search_kwargs={"k": k}) for db, k in dbs
-        ]
+        self.retrivers: list[BaseRetriever] = [db.as_retriever(search_kwargs={"k": k}) for db, k in dbs]
 
     def _iter_docs(self, path: Path, chunk_size: int, chunk_overlap: int) -> Iterator[Document]:
         """Загрузить документы из указанной директории."""
@@ -87,9 +85,7 @@ class VectoreStoreBuilder:
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
         )
-        files = sorted(
-            p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in ALLOWED_EXTS
-        )
+        files = sorted(p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in ALLOWED_EXTS)
         for file_path in files:
             if file_path.is_symlink():
                 LOGGER.warning("Символическая ссылка пропущена: '%s'.", file_path)

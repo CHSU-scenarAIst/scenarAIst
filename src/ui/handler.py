@@ -69,11 +69,12 @@ class HandlerBackend(QObject):
             if relative_dir.is_absolute():
                 raise ValueError("Каталог сохранения должен быть относительным.")
 
-            app_data = Path(
-                QStandardPaths.writableLocation(
-                    QStandardPaths.StandardLocation.AppDataLocation
-                )
-            ).resolve()
+            app_data_location = QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.AppDataLocation
+            )
+            if not app_data_location:
+                raise RuntimeError("Qt не определил системный каталог данных приложения.")
+            app_data = Path(app_data_location).resolve()
             path_dir = (app_data / relative_dir).resolve()
             if not path_dir.is_relative_to(app_data):
                 raise ValueError("Путь сохранения выходит за пределы каталога приложения.")

@@ -1,0 +1,24 @@
+name: temporary-ruff-import-debug
+
+on:
+  push:
+    branches: [fix/todo-hardening]
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Apply Ruff import fixes in the runner workspace
+        run: |
+          uv run ruff check --fix src/ui/handler.py tests/test_hardening.py
+          echo "=== src/ui/handler.py ==="
+          sed -n '1,30p' src/ui/handler.py
+          echo "=== tests/test_hardening.py ==="
+          sed -n '1,28p' tests/test_hardening.py

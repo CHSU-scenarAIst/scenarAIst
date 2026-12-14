@@ -24,8 +24,7 @@ def test_sqlite_identifier_is_quoted() -> None:
     """An identifier containing SQL syntax remains a single quoted identifier."""
     malicious = 'old"; DROP TABLE collection_meta; --'
     check(
-        VectoreStoreBuilder._quote_identifier(malicious)
-        == '"old""; DROP TABLE collection_meta; --"',
+        VectoreStoreBuilder._quote_identifier(malicious) == '"old""; DROP TABLE collection_meta; --"',
         "SQL metacharacters were not quoted as part of the identifier.",
     )
 

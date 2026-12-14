@@ -1,9 +1,4 @@
-"""Инструменты для редактирования Сценария.
-- get_scenario
-- delete_step
-- insert_step
-- update_step
-"""
+"""Инструменты для редактирования Сценария."""
 
 import logging
 from enum import StrEnum

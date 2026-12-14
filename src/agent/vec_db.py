@@ -3,7 +3,6 @@
 - Инкрементальное обновление индекса при изменении папки
 - Поддержка моделей через OpenAI-совместимый (в т.ч. llama.cpp-сервер), GigaChat
 - Индексация документов в векторную БД, получение контекста из векторного поиска.
-    - SQLite
 """
 
 import hashlib
@@ -28,9 +27,8 @@ ALLOWED_EXTS = {".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"}
 class CollectionConfig(BaseModel):
     """Конфигурация 3/3. Конфигурация одной коллекции документов для векторного поиска."""
 
-    path: Path = Field(
-        description="Путь к папке с документами коллекции.",
-    )  # ! [AI Note] В документации тип `str`.
+    # ! [AI Note] В документации тип `str`.
+    path: Path = Field(description="Путь к папке с документами коллекции.")
 
     top_k: int = Field(default=5, ge=1, description="Сколько наиболее близких чанков возвращать.")
     chunk_size: int = Field(default=512, ge=1, description="Размер чанка (в символах).")

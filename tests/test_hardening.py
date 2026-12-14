@@ -1,7 +1,10 @@
 """Regression tests for the security and reliability fixes in TODO.md."""
 
 import pytest
+from typing import cast
+
 from langchain_core.documents import Document
+from langchain_core.retrievers import BaseRetriever
 from langgraph.graph import END
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
@@ -93,7 +96,7 @@ def test_retrieve_node_does_not_consume_llm_call_budget() -> None:
             return []
 
     agent = object.__new__(ScenarAIstAgent)
-    agent._retrievers = [EmptyRetriever()]
+    agent._retrievers = [cast(BaseRetriever, EmptyRetriever())]
     update = agent._retrieve_node(AgentState())
 
     check(

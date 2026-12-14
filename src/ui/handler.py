@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Protocol
 
 from PySide6.QtCore import (
-    qInstallMessageHandler,
     QMessageLogContext,
     QObject,
     QStandardPaths,
     QtMsgType,
     Signal,
     Slot,
+    qInstallMessageHandler,
 )
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine

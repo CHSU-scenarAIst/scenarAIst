@@ -11,15 +11,18 @@ import re
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import sqlite_vec  # type: ignore[import-untyped]
 from langchain.embeddings import Embeddings
 from langchain_community.vectorstores import SQLiteVec
 from langchain_core.documents import Document
-from langchain_core.retrievers import BaseRetriever
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 

@@ -8,13 +8,32 @@ from datetime import UTC, datetime
 from typing import Any, Self
 
 from langchain.messages import HumanMessage, SystemMessage
+from langchain_core.documents import Document
+from langchain_core.retrievers import BaseRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
+from tenacity import before_sleep_log, retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from src.agent.model import AgentModelBuilder
 from src.agent.tools import AgentState, AgentToolsBuilder
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _is_retryable_api_error(error: BaseException) -> bool:
+    """Return whether an exception is likely to be a transient provider/API failure."""
+    status_code = getattr(error, "status_code", None)
+    if status_code is None:
+        response = getattr(error, "response", None)
+        status_code = getattr(response, "status_code", None)
+
+    if status_code is not None:
+        return status_code in {408, 425, 429, 500, 502, 503, 504}
+
+    error_name = type(error).__name__.casefold()
+    return any(
+        token in error_name for token in ("timeout", "connection", "connect", "temporarilyunavailable")
+    )
 
 
 class ScenarAIstAgent:
@@ -28,6 +47,7 @@ class ScenarAIstAgent:
             SYSTEM_PROMPT + "<user>" + model.chat_cfg.system_prompt + "</user>"
         )  # * Главные инструкции агента
         self._retrievers = model.retrievers  # * Обработчики эмбеддингов документов.
+        self._vector_store = model.vector_store
         self._max_invokes = model.chat_cfg.max_invokes  # * Максимальное число вызовов в одном ответе агента.
         LOGGER.info(model.chat_cfg.model_dump_json())
         if e_cfg := model.embed_cfg:
@@ -82,7 +102,15 @@ class ScenarAIstAgent:
         state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
         state.invokes_max = self._max_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
-        data = self.agent.invoke(input=state)
+        try:
+            data = self.agent.invoke(input=state)
+        except Exception:
+            LOGGER.exception("Не удалось выполнить запрос к агенту.")
+            state.response.answer = (
+                "Не удалось получить ответ от языковой модели. "
+                "Проверьте подключение и настройки провайдера и повторите запрос."
+            )
+            return state.response.serialize()
 
         response = AgentState.model_validate(data)
         scenario = response.response.model_copy(deep=True).serialize()
@@ -92,7 +120,12 @@ class ScenarAIstAgent:
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
-        docs = [doc for r in self._retrievers for doc in r.invoke(response.query)]
+        docs: list[Document] = []
+        for retriever in self._retrievers:
+            try:
+                docs.extend(self._invoke_retriever(retriever, response.query))
+            except Exception:
+                LOGGER.exception("Не удалось получить контекст из одного из RAG-источников.")
         LOGGER.info(
             "Контекст собран из %d документов:\n%s",
             len(docs),
@@ -109,7 +142,6 @@ class ScenarAIstAgent:
         LOGGER.info(LOG_PATTERN, RETRIVE_NODE, sources)
         return {
             "response": response,
-            "invokes_count": 1,
         }
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
@@ -119,7 +151,7 @@ class ScenarAIstAgent:
             mes = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_mes = HumanMessage(mes)
             prompt.append(sys_mes)
-        result = self._agent_llm.invoke(prompt)
+        result = self._invoke_llm(prompt)
         last_message = str(result.content)
         response.answer = last_message
         LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
@@ -128,6 +160,33 @@ class ScenarAIstAgent:
             "response": response,
             "invokes_count": 1,
         }
+
+    @retry(
+        retry=retry_if_exception(_is_retryable_api_error),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential_jitter(initial=1, max=8),
+        before_sleep=before_sleep_log(LOGGER, logging.WARNING),
+        reraise=True,
+    )
+    def _invoke_llm(self, prompt: list[Any]) -> Any:
+        """Invoke the LLM with bounded retries for transient API failures."""
+        return self._agent_llm.invoke(prompt)
+
+    @retry(
+        retry=retry_if_exception(_is_retryable_api_error),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential_jitter(initial=1, max=8),
+        before_sleep=before_sleep_log(LOGGER, logging.WARNING),
+        reraise=True,
+    )
+    def _invoke_retriever(self, retriever: BaseRetriever, query: str) -> list[Document]:
+        """Invoke a vector retriever with retries for transient embedding API failures."""
+        return retriever.invoke(query)
+
+    def close(self) -> None:
+        """Release persistent resources owned by the agent."""
+        if self._vector_store is not None:
+            self._vector_store.close()
 
     def _router_node(self, state: AgentState) -> str:
         invokes_count = state.invokes_count
@@ -138,6 +197,14 @@ class ScenarAIstAgent:
                 return TOOL_NODE
 
             LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+            return END
+
+        if invokes_count >= invokes_max:
+            LOGGER.warning(
+                LOG_ROUTE,
+                f"{invokes_count}/{invokes_max}",
+                END,
+            )
             return END
 
         if self._min_steps > state.response.count_steps():

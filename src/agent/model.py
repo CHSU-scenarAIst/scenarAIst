@@ -5,7 +5,7 @@
 import logging
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol, Self
+from typing import TYPE_CHECKING, Protocol, Self
 
 import yaml
 from langchain.chat_models import BaseChatModel
@@ -16,6 +16,9 @@ from pydantic import BaseModel, Field, SecretStr
 
 from src.agent.vec_db import CollectionConfig, VectoreStoreBuilder
 
+if TYPE_CHECKING:
+    from langchain_core.retrievers import BaseRetriever
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -23,28 +26,54 @@ class AgentModelBuilder:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
     def __init__(self) -> None:
-        with Path("config.yaml").open(encoding="utf-8") as f:
-            raw_cfg = yaml.safe_load(f)
+        cfg_path = Path("config.yaml")
+        try:
+            with cfg_path.open(encoding="utf-8") as f:
+                raw_cfg = yaml.safe_load(f)
+        except FileNotFoundError as e:
+            raise FileNotFoundError(
+                f"Конфигурация не найдена: '{cfg_path}'. Создайте config.yaml "
+                "на основе документации проекта и заполните параметры провайдера."
+            ) from e
+        except yaml.YAMLError as e:
+            raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
+
+        if not isinstance(raw_cfg, dict):
+            raise ValueError(f"Корень конфигурации '{cfg_path}' должен быть YAML-словарём.")
 
         try:
             # * Объект конфигурации модели генерации.
             self.chat_cfg = CompletionConfig.model_validate(raw_cfg["completion"])
         except Exception as e:
-            raise TypeError("Ошибка конфигурации модели генерации.") from e
+            raise ValueError("Ошибка конфигурации модели генерации ('completion').") from e
 
-        with Path(self.chat_cfg.actions_path).open(encoding="utf-8") as f:
-            actions_data = yaml.safe_load(f)
-        if not isinstance(actions_data, dict) or not actions_data:
-            raise ValueError("Файл действий должен содержать непустой словарь.")
+        actions_path = Path(self.chat_cfg.actions_path)
+        try:
+            with actions_path.open(encoding="utf-8") as f:
+                actions_data = yaml.safe_load(f)
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"Файл действий не найден: '{actions_path}'.") from e
+        except yaml.YAMLError as e:
+            raise ValueError(f"Некорректный YAML в '{actions_path}': {e}") from e
+
+        if (
+            not isinstance(actions_data, dict)
+            or not actions_data
+            or not all(isinstance(key, str) and isinstance(value, str) for key, value in actions_data.items())
+        ):
+            raise ValueError(f"Файл действий '{actions_path}' должен содержать непустой словарь строк.")
 
         # * Список стандартизированных действий сотрудников.
         self.actions_data: dict[str, str] = actions_data
         # * Объект конфигурации модели эмбеддингов.
         self.embed_cfg: EmbeddingConfig | None = None
-        try:
-            self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
-        except Exception:
-            LOGGER.info("Нет внешних данных для подключения: 'embeddings'.")
+        self.vector_store: VectoreStoreBuilder | None = None
+        self.retrievers: list[BaseRetriever] = []
+        if raw_cfg.get("embeddings") is not None:
+            try:
+                self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
+            except Exception as e:
+                raise ValueError("Ошибка конфигурации модели эмбеддингов ('embeddings').") from e
 
     def build(self) -> Self:
         """Собрать ИИ-модель."""
@@ -54,13 +83,14 @@ class AgentModelBuilder:
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
         # * Обработчики эмбеддингов
-        self.retrievers = []
+        self.retrievers.clear()
         if self.embed_cfg:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
             embeddings = EMBEDDING_FACTORIES[name](self.embed_cfg)
             db = VectoreStoreBuilder(self.embed_cfg.db_path)
             db.build(embeddings, self.embed_cfg.collections)
+            self.vector_store = db
             self.retrievers = db.retrivers
         return self
 
@@ -80,7 +110,7 @@ class CompletionConfig(BaseModel):
 
     provider: Providers = Field(description="Провайдер LLM.")  # ! [AI Note] В документации тип `str`.
 
-    verify_ssl_certs: bool = Field(default=False, description="Проверять ли SSL-сертификаты.")
+    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     base_url: str | None = Field(default=None, description="Путь API провайдера.")
     api_key: SecretStr = Field(
         default=SecretStr("SECRET"),
@@ -89,7 +119,12 @@ class CompletionConfig(BaseModel):
     model: str | None = Field(default=None, description="Название LLM чата.")
     temperature: float = Field(default=0.1, description="Температура выборки токенов (0..1).")
     max_tokens: int = Field(default=10000, description="Максимальное число токенов в одном ответе агента.")
-    max_invokes: int = Field(default=30, description="Максимальное число вызовов в одном ответе агента.")
+    max_invokes: int = Field(
+        default=30,
+        ge=1,
+        le=100,
+        description="Максимальное число вызовов в одном ответе агента (1–100).",
+    )
     timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
     system_prompt: str = Field(default="You are a helpful assistant.", description="Системный промпт.")
     actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
@@ -107,7 +142,7 @@ class EmbeddingConfig(BaseModel):
     )  # ! [AI Note] В документации тип `str`.
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
-    verify_ssl_certs: bool = Field(default=False, description="Проверять ли SSL-сертификаты.")
+    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
     db_path: str = Field(default="./rag.sqlite3", description="Путь к файлу векторной базы данных.")
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")

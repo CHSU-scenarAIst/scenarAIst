@@ -1,6 +1,8 @@
 import logging
 from pathlib import Path
 
+import pytest
+
 from src.agent.agent import ScenarAIstAgent
 from src.agent.schema import AgentResponse, Scenario, Step
 
@@ -16,6 +18,10 @@ def test_conceptual_error_logging() -> None:
     )
 
 
+@pytest.mark.skipif(
+    not Path("config.yaml").is_file(),
+    reason="Requires a local config.yaml, which is intentionally not tracked.",
+)
 def test_conceptual_agent_from_current_config() -> None:
     """[Надёжность]: агент собирается из текущей конфигурации и готов к запросу."""
     agent = ScenarAIstAgent().build()

@@ -38,8 +38,10 @@
 git clone https://github.com/CHSU-scenarAIst/scenarAIst && cd scenaraist
 rm -rf .venv
 uv sync
-scenaraist      # Запуск с логированием
-uv run -m src   # Запуск без логирования
+scenaraist      # Запуск приложения
+uv run -m src   # Запуск без автоматического сохранения ответов в responses
+
+Лог приложения записывается в `log-scenarAIst.log`.
 ```
 
 ## Модели
@@ -69,9 +71,14 @@ uv run -m src   # Запуск без логирования
 - RAG: SQLite+sqlite-vec, инкрементальная индексация.
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):
-    - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes, actions_path.
+    - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,
+      actions_path и язык встроенного системного промпта (`language: ru|en`, по умолчанию `ru`).
+      Проверка TLS-сертификатов включена по умолчанию.
     - `embeddings` — (опционально) embedding-провайдер, dim, collections[], db_path.
     - Коллекции указываются в `embeddings.collections[].path`.
+    - При обработке документов пропускаются символические ссылки и файлы больше 25 МиБ.
+    - Автосохранение сценариев выполняется в системный каталог данных приложения;
+      перед перезаписью создаётся файл `.bak`.
     - `datasets/actions.yaml` — словарь стандартных действий персонала (ключ → значение),
       используется для динамической генерации StrEnum и схем инструментов.
   - При изменении файлов в папке коллекций — таблица в векторной БД пересоздаётся автоматически.

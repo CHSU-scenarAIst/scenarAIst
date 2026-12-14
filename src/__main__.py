@@ -8,7 +8,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def main(write_response: bool = True) -> int:
-    """Запуск как приложение"""
+    """Запуск приложения."""
     logging.basicConfig(
         filename="log-scenarAIst.log",
         level=logging.INFO,
@@ -17,18 +17,22 @@ def main(write_response: bool = True) -> int:
 
     blank_line = "=" * 26
     LOGGER.info("\n%s\n%s\n%s", blank_line, "=== Запуск СценарИИста ===", blank_line)
+    agent: ScenarAIstAgent | None = None
 
     try:
         agent = ScenarAIstAgent().build()
         invoker = ImplInvoke(agent)
         ui = UserInterface(sys.argv, invoker, write_response)
-        exit_code = ui.run()
-    except Exception as e:
-        LOGGER.critical(e)
+        return ui.run()
+    except Exception:
+        LOGGER.exception("Критическая ошибка приложения.")
         return -1
-
-    LOGGER.info("\n%s\n%s\n%s", blank_line, "== Завершение работы... ==", blank_line)
-    return exit_code
+    finally:
+        if agent is not None:
+            try:
+                agent.close()
+            except Exception:
+                LOGGER.exception("Не удалось корректно закрыть ресурсы агента.")
 
 
 class ImplInvoke(InvokeAgent):
@@ -42,10 +46,4 @@ class ImplInvoke(InvokeAgent):
 
 
 if __name__ == "__main__":
-    """Запуск как модуль"""
-    logging.basicConfig(
-        filename="log-debug.log",
-        level=logging.DEBUG,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
     raise SystemExit(main(False))

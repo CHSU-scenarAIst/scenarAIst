@@ -7,6 +7,7 @@
 
 import hashlib
 import logging
+import re
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,6 +23,7 @@ from pydantic import BaseModel, Field
 LOGGER = logging.getLogger(__name__)
 
 ALLOWED_EXTS = {".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"}
+MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 
 
 class CollectionConfig(BaseModel):
@@ -54,7 +56,10 @@ class VectoreStoreBuilder:
     def build(self, embeddings: Embeddings, collections: list[CollectionConfig]) -> None:
         """Собрать обработчики векторного хранилища."""
         self.embeddings = embeddings
-        self.conn = sqlite3.connect(database=self.db_path, check_same_thread=False)
+        # SQLite connections are thread-affine. The current QML handler invokes the
+        # agent synchronously on the GUI thread, so sharing this connection across
+        # threads is neither needed nor safe.
+        self.conn = sqlite3.connect(database=self.db_path)
         self.conn.row_factory = sqlite3.Row
         self.conn.enable_load_extension(True)
         sqlite_vec.load(self.conn)
@@ -76,23 +81,57 @@ class VectoreStoreBuilder:
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
         )
-        files = [p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in ALLOWED_EXTS]
+        files = sorted(
+            p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in ALLOWED_EXTS
+        )
         for file_path in files:
-            loader = UnstructuredLoader(file_path=str(file_path))
-            for doc in loader.lazy_load():
-                yield from text_splitter.split_documents([doc])
+            if file_path.is_symlink():
+                LOGGER.warning("Символическая ссылка пропущена: '%s'.", file_path)
+                continue
+
+            try:
+                file_size = file_path.stat().st_size
+            except OSError:
+                LOGGER.exception("Не удалось получить размер файла '%s'.", file_path)
+                continue
+
+            if file_size > MAX_DOCUMENT_SIZE:
+                LOGGER.warning(
+                    "Файл '%s' пропущен: размер %d байт превышает лимит %d байт.",
+                    file_path,
+                    file_size,
+                    MAX_DOCUMENT_SIZE,
+                )
+                continue
+
+            try:
+                loader = UnstructuredLoader(file_path=str(file_path))
+                for doc in loader.lazy_load():
+                    yield from text_splitter.split_documents([doc])
+            except Exception:
+                LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
     def _calculate_hash(self, folder_path: Path) -> str:
         """Считает хеш папки на основе относительных путей и содержимого файлов."""
         hasher = hashlib.sha256()
         for file_path in sorted(folder_path.rglob("*")):
-            if not file_path.is_file():
+            if (
+                not file_path.is_file()
+                or file_path.is_symlink()
+                or file_path.suffix.lower() not in ALLOWED_EXTS
+            ):
                 continue
-            hasher.update(file_path.relative_to(folder_path).as_posix().encode("utf-8"))
-            with file_path.open("rb") as f:
-                for chunk in iter(lambda: f.read(65536), b""):
-                    hasher.update(chunk)
+
+            try:
+                if file_path.stat().st_size > MAX_DOCUMENT_SIZE:
+                    continue
+                hasher.update(file_path.relative_to(folder_path).as_posix().encode("utf-8"))
+                with file_path.open("rb") as f:
+                    for chunk in iter(lambda: f.read(65536), b""):
+                        hasher.update(chunk)
+            except OSError:
+                LOGGER.exception("Не удалось вычислить хеш документа '%s'.", file_path)
         return hasher.hexdigest()
 
     def _get_vector_db(self, folder: Path, hash: str, size: int, overlap: int) -> SQLiteVec:
@@ -104,16 +143,23 @@ class VectoreStoreBuilder:
 
         if row and row["current_hash"] == hash:
             active_table = row["active_table_name"]
-            LOGGER.info(f"Коллекция '{folder}' не изменилась, таблица '{active_table}'.")
-            return SQLiteVec(
-                table=active_table,
-                connection=self.conn,
-                embedding=self.embeddings,
-                db_file=self.db_path,
+            if self._is_safe_table_name(active_table):
+                LOGGER.info(f"Коллекция '{folder}' не изменилась, таблица '{active_table}'.")
+                return SQLiteVec(
+                    table=active_table,
+                    connection=self.conn,
+                    embedding=self.embeddings,
+                    db_file=self.db_path,
+                )
+            LOGGER.warning(
+                "Имя таблицы '%s' в метаданных небезопасно; коллекция будет переиндексирована.",
+                active_table,
             )
 
         short_hash = hash[:8]
-        new_table = f"{folder.name}_{short_hash}"
+        collection_id = hashlib.sha256(str(folder.resolve()).encode("utf-8")).hexdigest()[:12]
+        # Never put a user-controlled folder name into an SQL identifier.
+        new_table = f"collection_{collection_id}_{short_hash}"
         LOGGER.info(f"Изменения или новая коллекция в '{folder}' -> '{new_table}'...")
 
         docs = list(self._iter_docs(folder, size, overlap))
@@ -125,6 +171,18 @@ class VectoreStoreBuilder:
         )
         self._update_meta_and_cleanup(folder, hash, new_table)
         return sqlite_db
+
+    @staticmethod
+    def _is_safe_table_name(table_name: str) -> bool:
+        """Check identifiers accepted by SQLiteVec without SQL interpolation risk."""
+        return re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}_[0-9a-f]{8}", table_name) is not None
+
+    @staticmethod
+    def _quote_identifier(identifier: str) -> str:
+        """Safely quote an SQLite identifier (identifiers cannot use SQL parameters)."""
+        if not identifier or "\x00" in identifier:
+            raise ValueError("SQLite identifier must be non-empty and contain no NUL bytes.")
+        return '"' + identifier.replace('"', '""') + '"'
 
     def _update_meta_and_cleanup(self, folder: Path, hash: str, table: str) -> None:
         """Обновляет указатель на активную таблицу и удаляет старую версию таблицы."""
@@ -149,9 +207,17 @@ class VectoreStoreBuilder:
 
         if old_table_name and old_table_name != table:
             try:
-                self.conn.execute(f"DROP TABLE IF EXISTS {old_table_name}")
+                quoted_table_name = self._quote_identifier(old_table_name)
+                self.conn.execute(f"DROP TABLE IF EXISTS {quoted_table_name}")
                 LOGGER.info("Старая таблица '%s' удалена.", old_table_name)
             except Exception as e:
                 LOGGER.warning("Не удалось удалить старую таблицу '%s'", old_table_name, exc_info=e)
 
         self.conn.commit()
+
+
+    def close(self) -> None:
+        """Close the SQLite connection owned by this builder."""
+        conn = getattr(self, "conn", None)
+        if conn is not None:
+            conn.close()

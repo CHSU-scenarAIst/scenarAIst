@@ -2054,6 +2054,7 @@ dependencies = [
     { name = "pyside6" },
     { name = "pyyaml" },
     { name = "sqlite-vec" },
+    { name = "tenacity" },
 ]
 
 [package.dev-dependencies]
@@ -2078,6 +2079,7 @@ requires-dist = [
     { name = "pyside6", specifier = ">=6.10,<6.11" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "sqlite-vec", specifier = ">=0.1.9" },
+    { name = "tenacity", specifier = ">=9.0.0" },
 ]
 
 [package.metadata.requires-dev]

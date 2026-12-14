@@ -97,10 +97,14 @@ class HandlerBackend(QObject):
             file_path = file_path.resolve()
 
         file_path.parent.mkdir(parents=True, exist_ok=True)
+        backup_path = file_path.with_suffix(file_path.suffix + ".bak")
+        if file_path.is_symlink() or backup_path.is_symlink():
+            raise ValueError("Сохранение в символическую ссылку запрещено.")
+
         temporary_path: Path | None = None
         try:
             if file_path.exists():
-                shutil.copy2(file_path, file_path.with_suffix(file_path.suffix + ".bak"))
+                shutil.copy2(file_path, backup_path)
 
             with tempfile.NamedTemporaryFile(
                 mode="w",

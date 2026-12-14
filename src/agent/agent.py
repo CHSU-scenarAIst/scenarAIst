@@ -9,6 +9,7 @@ from typing import Any, Self
 
 from langchain.messages import HumanMessage, SystemMessage
 from langchain_core.documents import Document
+from langchain_core.retrievers import BaseRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 from tenacity import before_sleep_log, retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter
@@ -127,7 +128,7 @@ class ScenarAIstAgent:
         docs: list[Document] = []
         for retriever in self._retrievers:
             try:
-                docs.extend(retriever.invoke(response.query))
+                docs.extend(self._invoke_retriever(retriever, response.query))
             except Exception:
                 LOGGER.exception("Не удалось получить контекст из одного из RAG-источников.")
         LOGGER.info(
@@ -175,6 +176,17 @@ class ScenarAIstAgent:
     def _invoke_llm(self, prompt: list[Any]) -> Any:
         """Invoke the LLM with bounded retries for transient API failures."""
         return self._agent_llm.invoke(prompt)
+
+    @retry(
+        retry=retry_if_exception(_is_retryable_api_error),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential_jitter(initial=1, max=8),
+        before_sleep=before_sleep_log(LOGGER, logging.WARNING),
+        reraise=True,
+    )
+    def _invoke_retriever(self, retriever: BaseRetriever, query: str) -> list[Document]:
+        """Invoke a vector retriever with retries for transient embedding API failures."""
+        return retriever.invoke(query)
 
     def close(self) -> None:
         """Release persistent resources owned by the agent."""

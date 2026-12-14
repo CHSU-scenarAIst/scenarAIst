@@ -1,6 +1,7 @@
 """Regression tests for the security and reliability fixes in TODO.md."""
 
 import pytest
+from langchain_core.documents import Document
 from langgraph.graph import END
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
@@ -88,7 +89,7 @@ def test_router_stops_when_call_budget_is_exhausted() -> None:
 
 def test_retrieve_node_does_not_consume_llm_call_budget() -> None:
     class EmptyRetriever:
-        def invoke(self, _query: str) -> list[object]:
+        def invoke(self, _query: str) -> list[Document]:
             return []
 
     agent = object.__new__(ScenarAIstAgent)

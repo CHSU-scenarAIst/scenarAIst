@@ -138,7 +138,7 @@ class VectoreStoreBuilder:
         """Возвращает имя таблицы ТОЛЬКО если хеш совпал."""
         row: dict[str, str] = self.conn.execute(
             "SELECT current_hash, active_table_name FROM collection_meta WHERE collection_path = ?",
-            (folder,),
+            (str(folder),),
         ).fetchone()
 
         if row and row["current_hash"] == hash:
@@ -202,7 +202,7 @@ class VectoreStoreBuilder:
                 active_table_name=excluded.active_table_name,
                 updated_at=excluded.updated_at
             """,
-            (folder, hash, table),
+            (str(folder), hash, table),
         )
 
         if old_table_name and old_table_name != table:
@@ -214,7 +214,6 @@ class VectoreStoreBuilder:
                 LOGGER.warning("Не удалось удалить старую таблицу '%s'", old_table_name, exc_info=e)
 
         self.conn.commit()
-
 
     def close(self) -> None:
         """Close the SQLite connection owned by this builder."""

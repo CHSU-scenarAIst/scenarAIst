@@ -10,6 +10,7 @@ from typing import Literal, Protocol, Self
 import yaml
 from langchain.chat_models import BaseChatModel
 from langchain.embeddings import Embeddings
+from langchain_core.retrievers import BaseRetriever
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from pydantic import BaseModel, Field, SecretStr
@@ -67,6 +68,7 @@ class AgentModelBuilder:
         self.actions_data: dict[str, str] = actions_data
         self.embed_cfg: EmbeddingConfig | None = None
         self.vector_store: VectoreStoreBuilder | None = None
+        self.retrievers: list[BaseRetriever] = []
         if raw_cfg.get("embeddings") is not None:
             try:
                 self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
@@ -81,7 +83,7 @@ class AgentModelBuilder:
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
         # * Обработчики эмбеддингов
-        self.retrievers = []
+        self.retrievers.clear()
         if self.embed_cfg:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")

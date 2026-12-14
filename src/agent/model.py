@@ -59,14 +59,9 @@ class AgentModelBuilder:
         if (
             not isinstance(actions_data, dict)
             or not actions_data
-            or not all(
-                isinstance(key, str) and isinstance(value, str)
-                for key, value in actions_data.items()
-            )
+            or not all(isinstance(key, str) and isinstance(value, str) for key, value in actions_data.items())
         ):
-            raise ValueError(
-                f"Файл действий '{actions_path}' должен содержать непустой словарь строк."
-            )
+            raise ValueError(f"Файл действий '{actions_path}' должен содержать непустой словарь строк.")
 
         # * Список стандартизированных действий сотрудников.
         self.actions_data: dict[str, str] = actions_data

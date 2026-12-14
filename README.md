@@ -1,12 +1,19 @@
 # scenarAIst
 
-- Актуальность: Генеративный языковой ИИ на один и тот же запрос даёт разные ответы. Важно не столько содержание, сколько структура и формат ответа, отправная точка, раскрытие важных понятий и то, как этот ответ завершился.
+Генеративная система для детерминированной генерации поведенческих инструкций («Сценариев»)
+для персонала в производственной среде (VR-тренажёры). Система обеспечивает структурную
+и смысловую схожесть ответов от одной и той же LLM при одинаковом запросе.
+
+- Актуальность: Генеративный языковой ИИ на один и тот же запрос даёт разные ответы.
+  Важно не столько содержание, сколько структура и формат ответа, отправная точка,
+  раскрытие важных понятий и то, как этот ответ завершился.
 - Проблема: ИИ не подходит для задач, требующих детерминированного механизма решения.
 - Объект: генеративный языковой ИИ.
 - Предмет: Схожесть ответа по структуре и смысловой нагрузке.
 - Цель: Структурирование ответа и схожесть по смысловой нагрузке.
 - Гипотеза: Можно достичь 91% схожести ответов от одной и той же модели при одном и том же запросе.
 - Методы: Наблюдение, эксперименты.
+- Метрика: точность после четвёртой перегенерации на сценариях ~100 шагов.
 
 ## Описание решения
 
@@ -28,19 +35,9 @@
 ## Использовать
 
 ```sh
-# Установить `uv`
-## wget
-wget -qO- https://astral.sh/uv/install.sh | sh
-## curl
-curl -LsSf https://astral.sh/uv/install.sh | sh
-## windows
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-###
-
 git clone https://github.com/CHSU-scenarAIst/scenarAIst && cd scenaraist
 rm -rf .venv
 uv sync
-
 scenaraist      # Запуск с логированием
 uv run -m src   # Запуск без логирования
 ```
@@ -64,6 +61,37 @@ uv run -m src   # Запуск без логирования
 - `https://freerouter.eu.cc/`
 - BotHub,
 - KodikRouter,
+
+## Текущее состояние
+
+- Провайдеры LLM: GigaChat, OpenAI-совместимые.
+- Провайдеры embeddings: OpenAI-совместимые.
+- RAG: SQLite+sqlite-vec, инкрементальная индексация.
+  - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
+  - Файл `config.yaml` (два блока):
+    - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes, actions_path.
+    - `embeddings` — (опционально) embedding-провайдер, dim, collections[], db_path.
+    - Коллекции указываются в `embeddings.collections[].path`.
+    - `datasets/actions.yaml` — словарь стандартных действий персонала (ключ → значение),
+      используется для динамической генерации StrEnum и схем инструментов.
+  - При изменении файлов в папке коллекций — таблица в векторной БД пересоздаётся автоматически.
+- UI: PySide6 QML desktop
+
+## Архитектура
+
+```sh
+src/
+├── __main__.py          # Точка входа, запуск UI
+├── agent/
+│   ├── agent.py         # StateGraph-агент (LangGraph): retrieve → chat → tools → chat → END
+│   ├── model.py         # Фабрики LLM (GigaChat, OpenAI-совместимые) + конфигурация
+│   ├── schema.py        # Pydantic-схемы: Step, Scenario, AgentResponse, AgentState
+│   ├── tools.py         # Инструменты агента: get_scenario, insert_step, update_step, delete_step
+│   └── vec_db.py        # RAG-коллекции: SQLite+sqlite-vec, инкрементальная индексация
+└── ui/
+    ├── handler.py       # Qt6/PySide6: QML-движок, сигналы, HandlerBackend
+    └── qml/             # QML-интерфейс
+```
 
 ## Литература
 
@@ -91,7 +119,7 @@ uv sync --dev   # Install development dependencies
 | `uv tool install pre-commit`           | ...                                   |
 | `pre-commit autoupdate`                | ...                                   |
 | `pre-commit validate-config`           | pre-commit                            |
-| `pre-commit run --all-files --verbose` | запуск принудительно по всему проекту |
+| `pre-commit run --all-files --verbose` | Запуск принудительно по всему проекту |
 
 ### .qmlformat.ini
 

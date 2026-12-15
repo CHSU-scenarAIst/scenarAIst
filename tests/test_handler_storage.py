@@ -1,6 +1,11 @@
-from pathlib import Path
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from src.ui.handler import HandlerBackend
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class StubInvoker:

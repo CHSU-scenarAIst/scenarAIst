@@ -2,9 +2,9 @@
 
 from typing import TYPE_CHECKING, cast
 
+import pytest
 from langchain_core.documents import Document
 from langgraph.graph import END
-import pytest
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers

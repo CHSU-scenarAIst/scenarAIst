@@ -19,26 +19,16 @@ completion:
   system_prompt: |
     - Все данные для генерации ты обязан брать из документации в твоём распоряжении, придумывать факты из головы запрещено.
 
-# необязательно
+# необязательно; для локальной модели установите: uv sync --extra local-embeddings
 embeddings:
-  # обязательно
-  provider: gigachat
-
-  # по умолчанию
-  api_key: None
-  verify_ssl_certs: false # для GigaChat в домашних условиях должен быть 'false'
-  base_url: http://localhost:1234/v1 # для каждого провайдера свой
-  model: intfloat/multilingual-e5-large # для каждого провайдера свой
-  dim: 1024 # для каждой модели свои параметры
+  provider: sentence-transformers
+  model: deepvk/USER2-small
+  dim: 384 # доступны размеры 32, 64, 128, 256 и 384
   db_path: ./qdrant
   batch_size: 4
-  timeout: 60
 
-  # обязательно
   collections:
     - path: ./docs/instruct
-
-      # по умолчанию
       top_k: 5
       chunk_size: 512
       chunk_overlap: 64

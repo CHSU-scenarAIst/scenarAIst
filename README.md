@@ -67,8 +67,10 @@ uv run -m src   # Запуск без автоматического сохра�
 ## Текущее состояние
 
 - Провайдеры LLM: GigaChat, OpenAI-совместимые.
-- Провайдеры embeddings: OpenAI-совместимые.
+- Провайдеры embeddings: OpenAI-совместимые и локальные Sentence Transformers (USER2-small, CPU).
 - RAG: Qdrant Local, инкрементальная индексация.
+  - Локальная модель эмбеддингов: `deepvk/USER2-small`, CPU, размерность 384 (поддерживаются MRL-размеры 32, 64, 128, 256 и 384).
+  - Для установки локального backend: `uv sync --extra local-embeddings`. Веса модели загружаются из Hugging Face при первом запуске и затем используются из локального кэша.
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):
     - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,

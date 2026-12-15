@@ -164,6 +164,7 @@ class EmbeddingConfig(BaseModel):
         if path.is_absolute():
             return path
         return Path(user_data_path("scenarAIst", "CHSU")) / path
+
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
     timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
 

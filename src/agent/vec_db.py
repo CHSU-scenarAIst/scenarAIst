@@ -34,27 +34,27 @@ class CollectionConfig(BaseModel):
 
     # ! [AI Note] В документации тип `str`.
     path: Path = Field(description="Путь к папке с документами коллекции.")
+    top_k: int = Field(default=5, ge=1, description="Сколько наиболее близких чанков возвращать.")
+    chunk_size: int = Field(default=512, ge=1, description="Размер чанка (в символах).")
+    chunk_overlap: int = Field(default=64, ge=0, description="Перекрытие чанков для сохранения контекста.")
 
+    # ! [AI Note] Не_добавлять_в / удалить_из документации
     @field_validator("path")
     @classmethod
     def validate_collection_path(cls, path: Path) -> Path:
         path = path.expanduser()
         if not path.exists():
             raise ValueError(
-                f"Каталог коллекции не найден: '{path}'. "
-                "Проверьте поле `embeddings.collections[].path` в config.yaml. "
-                "Относительные пути отсчитываются от рабочего каталога приложения."
+                f"Каталог коллекции не найден: '{path}'."
+                " Проверьте поле `embeddings.collections[].path` в config.yaml."
+                " Относительные пути отсчитываются от рабочего каталога приложения."
             )
         if not path.is_dir():
             raise ValueError(
-                f"Путь коллекции не является каталогом: '{path}'. "
-                "В поле `embeddings.collections[].path` укажите каталог."
+                f"Путь коллекции не является каталогом: '{path}'."
+                " В поле `embeddings.collections[].path` укажите каталог."
             )
         return path
-
-    top_k: int = Field(default=5, ge=1, description="Сколько наиболее близких чанков возвращать.")
-    chunk_size: int = Field(default=512, ge=1, description="Размер чанка (в символах).")
-    chunk_overlap: int = Field(default=64, ge=0, description="Перекрытие чанков для сохранения контекста.")
 
 
 class VectorStoreBuilder:
@@ -92,9 +92,8 @@ class VectorStoreBuilder:
         try:
             for config in collections:
                 folder_hash = self._calculate_hash(config.path)
-                config_hash = hashlib.sha256(
-                    f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}".encode()
-                ).hexdigest()
+                folder_name = f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}"
+                config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
                 collection_key = str(config.path.expanduser().resolve())
                 state = storage.manifest["collections"].get(collection_key, {})
                 if not isinstance(state, dict):

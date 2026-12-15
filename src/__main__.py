@@ -30,10 +30,7 @@ def main(write_response: bool = True) -> int:
         elif isinstance(existing_application, QApplication):
             application = existing_application
         else:
-            raise RuntimeError(
-                "Ожидался QApplication, получен "
-                f"{type(existing_application).__name__}."
-            )
+            raise RuntimeError(f"Ожидался QApplication, получен {type(existing_application).__name__}.")
 
         application.setApplicationName("scenaraist")
 

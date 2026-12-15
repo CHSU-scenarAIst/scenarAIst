@@ -1,7 +1,7 @@
 """Локальные эмбеддинги Sentence Transformers для семантического поиска."""
 
 from importlib import import_module
-from typing import Any, cast
+from typing import cast
 
 from langchain_core.embeddings import Embeddings
 
@@ -16,8 +16,8 @@ class SentenceTransformerEmbeddings(Embeddings):
         self,
         model_name: str = DEFAULT_SENTENCE_TRANSFORMER_MODEL,
         *,
-        dimensions: int = 384,
-        batch_size: int = 4,
+        dimensions: int,
+        batch_size: int,
     ) -> None:
         if dimensions not in SUPPORTED_SENTENCE_TRANSFORMER_DIMENSIONS:
             supported = ", ".join(str(value) for value in sorted(SUPPORTED_SENTENCE_TRANSFORMER_DIMENSIONS))
@@ -27,19 +27,19 @@ class SentenceTransformerEmbeddings(Embeddings):
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            sentence_transformers = cast("Any", import_module("sentence_transformers"))
+            sentence_transformers = import_module("sentence_transformers")
         except ModuleNotFoundError as error:
             raise RuntimeError(
                 "Для локальных эмбеддингов установите дополнительную зависимость: "
                 "`uv sync --extra local-embeddings`."
             ) from error
 
-        self.model: Any = sentence_transformers.SentenceTransformer(
+        self.model = sentence_transformers.SentenceTransformer(
             model_name,
             device="cpu",
             truncate_dim=dimensions,
         )
-        actual_dimension = self.model.get_sentence_embedding_dimension()
+        actual_dimension = self.model.get_embedding_dimension()
         if actual_dimension != dimensions:
             raise ValueError(
                 f"Модель {model_name!r} выдала размерность {actual_dimension}, ожидалась {dimensions}."

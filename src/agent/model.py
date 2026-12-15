@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Any, Protocol, Self
 import yaml
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from platformdirs import user_data_path
+
+# from platformdirs import user_data_path
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
@@ -185,10 +186,11 @@ class EmbeddingConfig(BaseModel):
 
     def resolve_storage_path(self) -> Path:
         """Resolve relative storage paths under the user's application data directory."""
-        path = self.db_path.expanduser()
-        if path.is_absolute():
-            return path
-        return Path(user_data_path("scenarAIst", "CHSU")) / path
+        # path = self.db_path.expanduser()
+        # if path.is_absolute():
+        #     return path
+        # return Path(user_data_path("scenarAIst", "CHSU")) / path
+        return self.db_path
 
     @property
     def resolved_model(self) -> str:

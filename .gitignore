@@ -40,8 +40,7 @@ htmlcov/
 Thumbs.db
 
 # СценарИИст
-*.sqlite3
-docs/*
-!docs/zhopka
+docs
 config.yaml
 responses
+qdrant*

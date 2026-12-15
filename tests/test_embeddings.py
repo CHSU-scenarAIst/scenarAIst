@@ -8,10 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 
-from src.agent.embeddings import (
-    DEFAULT_SENTENCE_TRANSFORMER_MODEL,
-    SentenceTransformerEmbeddings,
-)
+from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
 from src.agent.model import EmbeddingConfig, Providers
 from src.agent.vec_db import CollectionConfig
 
@@ -80,7 +77,7 @@ def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest
 
 def test_sentence_transformer_rejects_unsupported_dimensions() -> None:
     with pytest.raises(ValueError, match="32, 64, 128, 256"):
-        SentenceTransformerEmbeddings(dimensions=1024)
+        SentenceTransformerEmbeddings(dimensions=1024, batch_size=4)
 
 
 def test_local_provider_defaults_to_user2_small_dimension() -> None:

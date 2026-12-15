@@ -8,7 +8,7 @@
 import hashlib
 import logging
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path  # noqa: TC003  # Pydantic resolves this annotation at runtime.
 from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document

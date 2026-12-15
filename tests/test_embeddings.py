@@ -40,7 +40,7 @@ class FakeSentenceTransformer:
         self.calls: list[dict[str, object]] = []
         FakeSentenceTransformer.instance = self
 
-    def get_sentence_embedding_dimension(self) -> int:
+    def get_embedding_dimension(self) -> int:
         return self.truncate_dim
 
     def encode(self, texts: list[str], **kwargs: Any) -> FakeBatch:

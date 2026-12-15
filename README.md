@@ -68,7 +68,7 @@ uv run -m src   # Запуск без автоматического сохра�
 
 - Провайдеры LLM: GigaChat, OpenAI-совместимые.
 - Провайдеры embeddings: OpenAI-совместимые.
-- RAG: SQLite+sqlite-vec, инкрементальная индексация.
+- RAG: Qdrant Local, инкрементальная индексация.
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):
     - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,
@@ -81,7 +81,7 @@ uv run -m src   # Запуск без автоматического сохра�
       перед перезаписью создаётся файл `.bak`.
     - `datasets/actions.yaml` — словарь стандартных действий персонала (ключ → значение),
       используется для динамической генерации StrEnum и схем инструментов.
-  - При изменении файлов в папке коллекций — таблица в векторной БД пересоздаётся автоматически.
+  - При изменении файлов, параметров чанкинга или модели эмбеддингов коллекция Qdrant пересоздаётся автоматически.\n    - Существующая SQLite-база не импортируется: индекс строится заново из исходных документов.
 - UI: PySide6 QML desktop
 
 ## Архитектура
@@ -104,7 +104,7 @@ src/
 
 - [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview)
 - [LangChain](https://docs.langchain.com/oss/python/langchain/overview)
-- [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/python.html)
+- [Qdrant](https://qdrant.tech/documentation/)
 - [LangChain - Tavily Docs](https://docs.tavily.com/documentation/integrations/langchain)
 - [Tavily API Platform](https://app.tavily.com/home)
 

@@ -36,8 +36,9 @@
 
 ```sh
 git clone https://github.com/CHSU-scenarAIst/scenarAIst && cd scenaraist
+cp examples/config.sentence-transformers.yaml config.yaml
 rm -rf .venv
-uv sync
+uv sync --extra local-embeddings
 scenaraist      # Запуск приложения
 uv run -m src   # Запуск без автоматического сохранения ответов в responses
 
@@ -67,8 +68,12 @@ uv run -m src   # Запуск без автоматического сохра�
 ## Текущее состояние
 
 - Провайдеры LLM: GigaChat, OpenAI-совместимые.
-- Провайдеры embeddings: OpenAI-совместимые.
+- Провайдеры embeddings: OpenAI-совместимые и локальные Sentence Transformers (USER2-small, CPU).
 - RAG: Qdrant Local, инкрементальная индексация.
+  - Локальная модель эмбеддингов: `deepvk/USER2-small`, CPU, размерность 384 (поддерживаются MRL-размеры 32, 64, 128, 256 и 384).
+  - Примеры конфигураций провайдеров эмбеддингов находятся в `examples/`: `config.sentence-transformers.yaml` и `config.openai.yaml`.
+  - Если `embeddings.collections` содержит хотя бы одну коллекцию, а `embeddings.provider` отсутствует, используется локальная USER2-small на CPU.
+  - Для локального backend установите дополнительную зависимость командой `uv sync --extra local-embeddings`. Веса загружаются из Hugging Face при первом запуске и затем используются из локального кэша.
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):
     - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,

@@ -1,0 +1,24 @@
+# Пример с локальной моделью USER2-small.
+# Если collections указаны, отсутствие provider означает локальную модель на CPU.
+# Для установки: uv sync --extra local-embeddings
+
+completion:
+  provider: gigachat
+  api_key: YOUR_GIGACHAT_CREDENTIALS
+  verify_ssl_certs: true
+  model: GigaChat-2
+  temperature: 0.2
+  max_tokens: 4000
+  max_invokes: 10
+  timeout: 60
+
+embeddings:
+  model: deepvk/USER2-small
+  dim: 384
+  db_path: ./qdrant
+  batch_size: 4
+  collections:
+    - path: ./docs/instruct
+      top_k: 5
+      chunk_size: 512
+      chunk_overlap: 64

@@ -5,7 +5,7 @@
 import logging
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 import yaml
 from langchain.chat_models import BaseChatModel
@@ -13,8 +13,9 @@ from langchain.embeddings import Embeddings
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from platformdirs import user_data_path
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 
+from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
 from src.agent.vec_db import CollectionConfig, VectorStoreBuilder
 
 if TYPE_CHECKING:
@@ -33,7 +34,8 @@ class AgentModelBuilder:
                 raw_cfg = yaml.safe_load(f)
         except FileNotFoundError as e:
             raise FileNotFoundError(
-                f"Конфигурация не найдена: '{cfg_path}': `cp datasets/config.example.yaml config.yaml`"
+                f"Конфигурация не найдена: '{cfg_path}': "
+                "`cp examples/config.sentence-transformers.yaml config.yaml`"
             ) from e
         except yaml.YAMLError as e:
             raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
@@ -85,7 +87,7 @@ class AgentModelBuilder:
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
         self.retrievers.clear()
-        if self.embed_cfg:
+        if self.embed_cfg and self.embed_cfg.collections:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
             embeddings = EMBEDDING_FACTORIES[name](self.embed_cfg)
@@ -93,7 +95,7 @@ class AgentModelBuilder:
                 (
                     self.embed_cfg.provider.value,
                     self.embed_cfg.base_url or "",
-                    self.embed_cfg.model or "",
+                    self.embed_cfg.resolved_model,
                     str(self.embed_cfg.dim),
                 )
             )
@@ -114,6 +116,7 @@ class Providers(StrEnum):
 
     OPENAI = "openai"
     GIGACHAT = "gigachat"
+    SENTENCE_TRANSFORMERS = "sentence-transformers"
 
 
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
@@ -167,6 +170,31 @@ class EmbeddingConfig(BaseModel):
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
     timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
 
+    @model_validator(mode="before")
+    @classmethod
+    def set_default_provider_for_collections(cls, values: Any) -> Any:
+        """Use the local CPU model when collections are configured without a provider."""
+        if not isinstance(values, dict):
+            return values
+
+        values = {**values}
+        if values.get("provider") is None and values.get("collections"):
+            values["provider"] = Providers.SENTENCE_TRANSFORMERS
+
+        if values.get("provider") == Providers.SENTENCE_TRANSFORMERS:
+            values.setdefault("dim", 384)
+
+        return values
+
+    @property
+    def resolved_model(self) -> str:
+        """Return the configured model or the local USER2-small default."""
+        if self.model:
+            return self.model
+        if self.provider == Providers.SENTENCE_TRANSFORMERS:
+            return DEFAULT_SENTENCE_TRANSFORMER_MODEL
+        return ""
+
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
@@ -208,10 +236,19 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
     return OpenAIEmbeddings(
         api_key=cfg.api_key,
         base_url=cfg.base_url,
-        model=cfg.model or "",
+        model=cfg.resolved_model,
         dimensions=cfg.dim,
         chunk_size=cfg.batch_size,
         timeout=cfg.timeout,
+    )
+
+
+def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
+    """Create local CPU embeddings using the configured Sentence Transformers model."""
+    return SentenceTransformerEmbeddings(
+        model_name=cfg.resolved_model,
+        dimensions=cfg.dim,
+        batch_size=cfg.batch_size,
     )
 
 
@@ -224,4 +261,5 @@ CHAT_FACTORIES: dict[str, ICreateChat] = {
 """Машина состояний эмбеддингов в функциональном стиле."""
 EMBEDDING_FACTORIES: dict[str, ICreateEmbeddings] = {
     Providers.OPENAI.value: _create_openai_embeddings,
+    Providers.SENTENCE_TRANSFORMERS.value: _create_sentence_transformer_embeddings,
 }

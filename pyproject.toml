@@ -21,6 +21,9 @@ dependencies = [
     "langchain-text-splitters>=1.2.0",
 ]
 
+[project.optional-dependencies]
+local-embeddings = ["sentence-transformers>=6.3.0,<7.0.0"]
+
 [project.scripts]
 scenaraist = "src.__main__:main"
 scenarAIst = "src.__main__:main"
@@ -91,3 +94,11 @@ quote-style = "double"	            # Использовать двойные к�
 indent-style = "space"	            # Использовать пробелы вместо табов
 line-ending = "auto"	            # Автоматически определять окончания строк
 skip-magic-trailing-comma = false	# Всегда добавлять запятую в многострочных структурах
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

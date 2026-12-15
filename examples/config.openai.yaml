@@ -1,0 +1,27 @@
+# Пример OpenAI-совместимого API для чата и эмбеддингов.
+# Укажите реальные endpoint, model и API-ключи своего провайдера.
+
+completion:
+  provider: openai
+  base_url: https://api.openai.com/v1
+  api_key: YOUR_OPENAI_API_KEY
+  model: gpt-4o-mini
+  temperature: 0.2
+  max_tokens: 4000
+  max_invokes: 10
+  timeout: 60
+
+embeddings:
+  provider: openai
+  base_url: https://api.openai.com/v1
+  api_key: YOUR_OPENAI_API_KEY
+  model: text-embedding-3-small
+  dim: 1536
+  batch_size: 4
+  timeout: 60
+  db_path: ./qdrant
+  collections:
+    - path: ./docs/instruct
+      top_k: 5
+      chunk_size: 512
+      chunk_overlap: 64

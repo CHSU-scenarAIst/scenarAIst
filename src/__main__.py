@@ -1,6 +1,8 @@
 import logging
 import sys
 
+from PySide6.QtWidgets import QApplication, QMessageBox
+
 from src.agent.agent import ScenarAIstAgent
 from src.ui.handler import InvokeAgent, UserInterface
 
@@ -19,14 +21,25 @@ def main(write_response: bool = True) -> int:
     blank_line = "=" * 26
     LOGGER.info("\n%s\n%s\n%s", blank_line, "=== Запуск СценарИИста ===", blank_line)
     agent: ScenarAIstAgent | None = None
+    application: QApplication | None = None
 
     try:
+        application = QApplication.instance() or QApplication(sys.argv)
+        application.setApplicationName("scenaraist")
+
         agent = ScenarAIstAgent().build()
         invoker = ImplInvoke(agent)
         ui = UserInterface(sys.argv, invoker, write_response)
         return ui.run()
-    except Exception:
+    except Exception as error:
         LOGGER.exception("Критическая ошибка приложения.")
+        message = str(error).strip() or type(error).__name__
+        print(f"Не удалось запустить ScenarAIst:\n\n{message}", file=sys.stderr)
+        if application is not None:
+            try:
+                QMessageBox.critical(None, "Ошибка запуска ScenarAIst", message)
+            except Exception:
+                LOGGER.exception("Не удалось показать сообщение об ошибке запуска.")
         return -1
     finally:
         if agent is not None:

@@ -47,7 +47,7 @@ class AgentModelBuilder:
             # * Объект конфигурации модели генерации.
             self.chat_cfg = CompletionConfig.model_validate(raw_cfg["completion"])
         except Exception as e:
-            raise ValueError("Ошибка конфигурации модели генерации ('completion').") from e
+            raise ValueError(f"Ошибка конфигурации модели генерации ('completion'):\n{e}") from e
 
         actions_path = Path(self.chat_cfg.actions_path)
         try:
@@ -77,7 +77,7 @@ class AgentModelBuilder:
             try:
                 self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
             except Exception as e:
-                raise ValueError("Ошибка конфигурации модели эмбеддингов ('embeddings').") from e
+                raise ValueError(f"Ошибка конфигурации модели эмбеддингов ('embeddings'):\n{e}") from e
 
     def build(self) -> Self:
         """Собрать ИИ-модель."""

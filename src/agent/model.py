@@ -12,6 +12,7 @@ from langchain.chat_models import BaseChatModel
 from langchain.embeddings import Embeddings
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from platformdirs import user_data_path
 from pydantic import BaseModel, Field, SecretStr
 
 from src.agent.vec_db import CollectionConfig, VectorStoreBuilder
@@ -88,7 +89,19 @@ class AgentModelBuilder:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
             embeddings = EMBEDDING_FACTORIES[name](self.embed_cfg)
-            db = VectorStoreBuilder(self.embed_cfg.resolve_storage_path(), self.embed_cfg.dim)
+            embedding_id = "|".join(
+                (
+                    self.embed_cfg.provider.value,
+                    self.embed_cfg.base_url or "",
+                    self.embed_cfg.model or "",
+                    str(self.embed_cfg.dim),
+                )
+            )
+            db = VectorStoreBuilder(
+                self.embed_cfg.resolve_storage_path(),
+                self.embed_cfg.dim,
+                embedding_id,
+            )
             db.build(embeddings, self.embed_cfg.collections)
             self.vector_store = db
             self.retrievers = db.retrievers
@@ -142,12 +155,12 @@ class EmbeddingConfig(BaseModel):
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
-    db_path: str = Field(default="./qdrant", description="Путь к каталогу Qdrant Local.")
+    # * Каталог сохранения локального векторного хранилища.
+    db_path: Path = Field(default=Path("./qdrant"), description="Путь к каталогу Qdrant Local.")
+
     def resolve_storage_path(self) -> Path:
         """Resolve relative storage paths under the user's application data directory."""
-        from platformdirs import user_data_path
-
-        path = Path(self.db_path).expanduser()
+        path = self.db_path.expanduser()
         if path.is_absolute():
             return path
         return Path(user_data_path("scenarAIst", "CHSU")) / path

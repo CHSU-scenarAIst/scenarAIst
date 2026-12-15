@@ -6,8 +6,9 @@ import src.app_paths
 from src.ui.handler import HandlerBackend
 
 if TYPE_CHECKING:
-    import pytest
     from pathlib import Path
+
+    import pytest
 
 
 class StubInvoker:

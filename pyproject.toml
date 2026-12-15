@@ -22,7 +22,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-local-embeddings = ["sentence-transformers>=6.3.0,<7.0.0"]
+local-embeddings = [
+    "sentence-transformers>=6.3.0,<7.0.0",
+    "torch>=2.11.0", # Direct dependency so uv applies the CPU-only index source.
+]
 
 [project.scripts]
 scenaraist = "src.__main__:main"

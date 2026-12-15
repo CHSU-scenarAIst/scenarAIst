@@ -72,7 +72,7 @@ uv run -m src   # Запуск без автоматического сохра�
 - RAG: Qdrant Local, инкрементальная индексация.
   - Локальная модель эмбеддингов: `deepvk/USER2-small`, CPU, размерность 384 (поддерживаются MRL-размеры 32, 64, 128, 256 и 384).
   - Примеры конфигураций провайдеров эмбеддингов находятся в `examples/`: `config.sentence-transformers.yaml` и `config.openai.yaml`.
-  - Если `embeddings.collections` задан, а `embeddings.provider` отсутствует, используется локальная USER2-small на CPU.
+  - Если `embeddings.collections` содержит хотя бы одну коллекцию, а `embeddings.provider` отсутствует, используется локальная USER2-small на CPU.
   - Для локального backend установите дополнительную зависимость командой `uv sync --extra local-embeddings`. Веса загружаются из Hugging Face при первом запуске и затем используются из локального кэша.
   - Поддерживаемые форматы: `.txt`, `.docx`, `.pdf`, `.md`, `.csv`, `.xls`, `.xlsx`.
   - Файл `config.yaml` (два блока):

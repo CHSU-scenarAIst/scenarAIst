@@ -250,10 +250,10 @@ def test_connectable_source_formats() -> None:
     )
 
 
-def test_context_search_accuracy_configurable() -> None:
+def test_context_search_accuracy_configurable(tmp_path: Path) -> None:
     """[Управление данными файлового хранилища]: настройка точности поиска контекста (top_k коллекции)."""
     check_context_search = 3
-    collection = CollectionConfig(path=Path("./docs"), top_k=3)
+    collection = CollectionConfig(path=tmp_path, top_k=3)
     check(
         collection.top_k == check_context_search,
         "Точность поиска контекста (top_k) не настраивается конфигурацией коллекции.",

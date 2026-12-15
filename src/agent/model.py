@@ -235,12 +235,6 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
     )
 
 
-"""Машина состояний чата в функциональном стиле."""
-CHAT_FACTORIES: dict[str, ICreateChat] = {
-    Providers.OPENAI.value: _create_openai_compatible_chat,
-    Providers.GIGACHAT.value: _create_gigachat_chat,
-}
-
 def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
     """Create local CPU embeddings using the configured Sentence Transformers model."""
     return SentenceTransformerEmbeddings(
@@ -249,6 +243,12 @@ def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
         batch_size=cfg.batch_size,
     )
 
+
+"""Машина состояний чата в функциональном стиле."""
+CHAT_FACTORIES: dict[str, ICreateChat] = {
+    Providers.OPENAI.value: _create_openai_compatible_chat,
+    Providers.GIGACHAT.value: _create_gigachat_chat,
+}
 
 """Машина состояний эмбеддингов в функциональном стиле."""
 EMBEDDING_FACTORIES: dict[str, ICreateEmbeddings] = {

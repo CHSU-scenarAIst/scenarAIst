@@ -1,9 +1,11 @@
 import logging
 import sys
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 
 from src.agent.agent import ScenarAIstAgent
+from src.app_paths import resolve_application_path
 from src.ui.handler import InvokeAgent, UserInterface
 
 LOGGER = logging.getLogger(__name__)
@@ -13,7 +15,7 @@ LOGGER = logging.getLogger(__name__)
 def main(write_response: bool = True) -> int:
     """Запуск приложения."""
     logging.basicConfig(
-        filename="log-scenarAIst.log",
+        filename=resolve_application_path("log-scenarAIst.log"),
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
@@ -22,6 +24,7 @@ def main(write_response: bool = True) -> int:
     LOGGER.info("\n%s\n%s\n%s", blank_line, "=== Запуск СценарИИста ===", blank_line)
     agent: ScenarAIstAgent | None = None
     application: QApplication | None = None
+    progress_dialog: QProgressDialog | None = None
 
     try:
         existing_application = QApplication.instance()
@@ -34,7 +37,26 @@ def main(write_response: bool = True) -> int:
 
         application.setApplicationName("scenaraist")
 
-        agent = ScenarAIstAgent().build()
+        progress_dialog = QProgressDialog("Подготовка базы знаний...", None, 0, 0)
+        progress_dialog.setWindowTitle("Подготовка базы знаний")
+        progress_dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
+        progress_dialog.setMinimumDuration(0)
+        progress_dialog.setAutoClose(False)
+        progress_dialog.setAutoReset(False)
+
+        def update_index_progress(current: int, total: int, message: str) -> None:
+            if progress_dialog is None:
+                return
+            progress_dialog.setLabelText(message)
+            progress_dialog.setRange(0, total)
+            if total > 0:
+                progress_dialog.setValue(min(current, total))
+            if not progress_dialog.isVisible():
+                progress_dialog.show()
+            application.processEvents()
+
+        agent = ScenarAIstAgent(progress_callback=update_index_progress).build()
+        progress_dialog.close()
         invoker = ImplInvoke(agent)
         ui = UserInterface(sys.argv, invoker, write_response)
         return ui.run()
@@ -49,6 +71,8 @@ def main(write_response: bool = True) -> int:
                 LOGGER.exception("Не удалось показать сообщение об ошибке запуска.")
         return -1
     finally:
+        if progress_dialog is not None:
+            progress_dialog.close()
         if agent is not None:
             try:
                 agent.close()

@@ -14,7 +14,7 @@
   },
 
   "[toml]": {
-    "editor.defaultFormatter": "charliermarsh.ruff"
+    "editor.defaultFormatter": "tamasfe.even-better-toml"
   },
 
   "[qml]": {

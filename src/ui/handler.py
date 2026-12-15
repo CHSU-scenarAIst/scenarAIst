@@ -22,81 +22,47 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 LOGGER = logging.getLogger(__name__)
 
-
-def _resolve_app_data_save_path(path: str, name: str) -> Path:
-    relative_dir = Path(path)
-    if relative_dir.is_absolute():
-        raise ValueError("Каталог сохранения должен быть относительным.")
-
-    app_data_location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-    if not app_data_location:
-        raise RuntimeError("Qt не определил системный каталог данных приложения.")
-
-    app_data = Path(app_data_location).resolve()
-    path_dir = (app_data / relative_dir).resolve()
-    if not path_dir.is_relative_to(app_data):
-        raise ValueError("Путь сохранения выходит за пределы каталога приложения.")
-
-    if Path(name).name != name or "/" in name or chr(92) in name:
-        raise ValueError("Имя файла не должно содержать путь или разделители.")
-
-    file_name = Path(name)
-    if file_name.suffix.lower() != ".json":
-        file_name = file_name.with_suffix(".json")
-    return path_dir / file_name
+RESPONSE_TYPE = ".json"
 
 
-def _resolve_absolute_save_path(name: str) -> Path:
+# ! [AI Note] Не_добавлять_в / удалить_из документации
+def _resolve_save_path(path: str, name: str) -> Path:
+    if not name or name in {".", ".."}:
+        raise ValueError("Не задано корректное имя файла.")
+    if path:
+        relative_dir = Path(path)
+        if relative_dir.is_absolute():
+            raise ValueError("Каталог сохранения должен быть относительным.")
+
+        app_data_location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+        if not app_data_location:
+            raise RuntimeError("Qt не определил системный каталог данных приложения.")
+
+        app_data = Path(app_data_location).resolve()
+        path_dir = (app_data / relative_dir).resolve()
+        if not path_dir.is_relative_to(app_data):
+            raise ValueError("Путь сохранения выходит за пределы каталога приложения.")
+
+        if Path(name).name != name or "/" in name or chr(92) in name:
+            raise ValueError("Имя файла не должно содержать путь или разделители.")
+
+        file_name = Path(name)
+        if file_name.suffix.lower() != RESPONSE_TYPE:
+            file_name = file_name.with_suffix(RESPONSE_TYPE)
+        return path_dir / file_name
+
     file_path = Path(name).expanduser()
     if not file_path.is_absolute():
         raise ValueError("Для пустого каталога требуется абсолютный путь к файлу.")
 
     if not file_path.suffix:
-        file_path = file_path.with_suffix(".json")
-    if file_path.suffix.lower() != ".json":
+        file_path = file_path.with_suffix(RESPONSE_TYPE)
+    if file_path.suffix.lower() != RESPONSE_TYPE:
         raise ValueError("Разрешено сохранять только файлы JSON.")
     if file_path.is_symlink():
         raise ValueError("Сохранение в символическую ссылку запрещено.")
 
     return file_path.parent.resolve() / file_path.name
-
-
-def _resolve_save_path(path: str, name: str) -> Path:
-    if not name or name in {".", ".."}:
-        raise ValueError("Не задано корректное имя файла.")
-    if path:
-        return _resolve_app_data_save_path(path, name)
-    return _resolve_absolute_save_path(name)
-
-
-def _write_response_atomically(file_path: Path, response: str) -> None:
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    backup_path = file_path.with_suffix(file_path.suffix + ".bak")
-    if file_path.is_symlink() or backup_path.is_symlink():
-        raise ValueError("Сохранение в символическую ссылку запрещено.")
-
-    temporary_path: Path | None = None
-    try:
-        if file_path.exists():
-            shutil.copy2(file_path, backup_path)
-
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=file_path.parent,
-            prefix=f".{file_path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as temporary_file:
-            temporary_path = Path(temporary_file.name)
-            temporary_file.write(response)
-
-        os.replace(temporary_path, file_path)
-    except Exception:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
-        LOGGER.exception("Не удалось сохранить ответ в '%s'.", file_path)
-        raise
 
 
 class InvokeAgent(Protocol):
@@ -114,8 +80,10 @@ class HandlerBackend(QObject):
     def __init__(self, invoker: InvokeAgent, write_response: bool, parent: QObject | None = None) -> None:
         """Конструктор обработчика сигналов пользовательского интерфейса."""
         super().__init__(parent)
-        self._invoker = invoker  # * Объект вызова агента-Сценариста.
-        self._write_response = write_response  # ! [AI Note] Не_добавлять_в / удалить_из документации
+        # * Объект вызова агента-Сценариста.
+        self._invoker = invoker
+        # ! [AI Note] Не_добавлять_в / удалить_из документации
+        self._write_response = write_response
 
     @Slot(str, str, str, str)
     def createOne(self, uid: str, task: str, min_steps: str, instruct: str) -> None:  # noqa: N802
@@ -137,7 +105,33 @@ class HandlerBackend(QObject):
     def save(self, path: str, name: str, response: str) -> None:
         """Сохранить ответ атомарно; прежнюю версию сохранить в .bak."""
         file_path = _resolve_save_path(path, name)
-        _write_response_atomically(file_path, response)
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        backup_path = file_path.with_suffix(file_path.suffix + ".bak")
+        if file_path.is_symlink() or backup_path.is_symlink():
+            raise ValueError("Сохранение в символическую ссылку запрещено.")
+
+        temporary_path: Path | None = None
+        try:
+            if file_path.exists():
+                shutil.copy2(file_path, backup_path)
+
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=file_path.parent,
+                prefix=f".{file_path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                temporary_file.write(response)
+
+            os.replace(temporary_path, file_path)
+        except Exception:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            LOGGER.exception("Не удалось сохранить ответ в '%s'.", file_path)
+            raise
 
     @Slot(str, result="QVariantList")
     def readAsCSV(self, text: str) -> list[str | int]:  # noqa: N802
@@ -164,6 +158,7 @@ class HandlerBackend(QObject):
             return ""
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
     responseReady = Signal(str, str, bool)  # noqa: N815
 
     @Slot(str)
@@ -199,11 +194,14 @@ class UserInterface:
                 raise RuntimeError("Необработанное исключение из QML: %s", out)
 
         qInstallMessageHandler(qt_message_handler)
-        self._app = QGuiApplication(argv)  # * Объект UI.
+        # * Объект UI.
+        self._app = QGuiApplication(argv)
         self._app.setApplicationName("scenaraist")
-        self._engine = QQmlApplicationEngine()  # * Объект движка UI.
+        # * Объект движка UI.
+        self._engine = QQmlApplicationEngine()
         self._engine.addImportPath(qml_dir)
-        self._handler_backend = HandlerBackend(invoker, write_response)  # * Объект обработчика сигналов UI.
+        # * Объект обработчика сигналов UI.
+        self._handler_backend = HandlerBackend(invoker, write_response)
         self._engine.rootContext().setContextProperty("handlerBackend", self._handler_backend)
         self._engine.load(qml_main_path)
 

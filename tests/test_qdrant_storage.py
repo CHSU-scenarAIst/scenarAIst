@@ -6,7 +6,7 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from qdrant_client import models
 
-from src.storage.qdrant import QdrantStorage
+from src.agent.storage import QdrantStorage
 
 EXPECTED_DOCUMENT_COUNT = 2
 

@@ -4,7 +4,7 @@ completion:
   api_key: sk-or-v1-...
 
   # по умолчанию
-  verify_ssl_certs: false # для GigaChat в домашних условиях должен быть 'false'
+  verify_ssl_certs: true # для GigaChat в домашних условиях должен быть 'false'
   base_url: ... # для каждого провайдера свой
   # LM-Studio: http://localhost:1234/v1
   # GigaChat: -

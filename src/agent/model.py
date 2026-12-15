@@ -127,7 +127,7 @@ class CompletionConfig(BaseModel):
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     base_url: str | None = Field(default=None, description="Путь API провайдера.")
     # ! [AI Note] В документации `api_key` тип `str`.
-    api_key: SecretStr = Field(default=SecretStr("SECRET"), description="Ключ API провайдера.")
+    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера.")
     model: str | None = Field(default=None, description="Название LLM чата.")
     temperature: float = Field(default=0.1, description="Температура выборки токенов (0..1).")
     max_tokens: int = Field(default=10000, description="Максимальное число токенов в одном ответе агента.")
@@ -150,13 +150,12 @@ class EmbeddingConfig(BaseModel):
 
     base_url: str | None = Field(default=None, description="Путь API провайдера LLM эмбеддингов.")
     # ! [AI Note] В документации `api_key` тип `str`.
-    api_key: SecretStr = Field(default=SecretStr("SECRET"), description="Ключ API провайдера эмбеддингов.")
+    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера эмбеддингов.")
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
-    # * Каталог сохранения локального векторного хранилища.
-    db_path: Path = Field(default=Path("./qdrant"), description="Путь к каталогу Qdrant Local.")
+    db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
 
     def resolve_storage_path(self) -> Path:
         """Resolve relative storage paths under the user's application data directory."""

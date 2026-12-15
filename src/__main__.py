@@ -7,6 +7,7 @@ from src.ui.handler import InvokeAgent, UserInterface
 LOGGER = logging.getLogger(__name__)
 
 
+# TODO передавать write_response как аргумент в терминале
 def main(write_response: bool = True) -> int:
     """Запуск приложения."""
     logging.basicConfig(

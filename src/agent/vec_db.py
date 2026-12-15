@@ -9,17 +9,17 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 from pydantic import BaseModel, Field
 
-from src.storage.qdrant import QdrantStorage
+from src.agent.storage import QdrantStorage
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
     from langchain_core.documents import Document
     from langchain_core.embeddings import Embeddings
@@ -49,14 +49,16 @@ class VectorStoreBuilder:
         self,
         storage_path: Path,
         vector_size: int,
-        embedding_id: str = "",
+        embedding_id: str,
     ) -> None:
         # * Путь сохранения векторного хранилища.
         self.storage_path = storage_path
+        # * Размерность вектора эмбеддинга.
         self.vector_size = vector_size
+        # * ID эмбеддинга.
         self.embedding_id = embedding_id
+        # * Хранилище эмбеддингов.
         self.storage: QdrantStorage | None = None
-
         # * Обработчики эмбеддингов.
         self.retrievers: list[BaseRetriever] = []
 
@@ -101,42 +103,11 @@ class VectorStoreBuilder:
             self.retrievers.clear()
             raise
 
-    def _reindex(
-        self,
-        config: CollectionConfig,
-        digest: str,
-        key: str,
-        previous: dict[str, object],
-    ) -> str:
-        if self.storage is None:
-            raise RuntimeError("Векторное хранилище не инициализировано.")
-
-        name = "collection_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:12] + "_" + digest[:16]
-        documents = list(self._iter_docs(config.path, config.chunk_size, config.chunk_overlap))
-        self.storage.create_collection(name, recreate=True)
-        try:
-            if documents:
-                self.storage.add_documents(name, documents)
-            self.storage.manifest["collections"][key] = {
-                "current_hash": digest,
-                "collection_name": name,
-                "document_count": len(documents),
-                "source_path": key,
-                "chunk_size": config.chunk_size,
-                "chunk_overlap": config.chunk_overlap,
-                "embedding_id": self.embedding_id,
-            }
-            self.storage.save_manifest()
-        except Exception:
-            self.storage.delete_collection(name)
-            raise
-
-        old_name = previous.get("collection_name")
-        if isinstance(old_name, str) and old_name != name:
-            self.storage.delete_collection(old_name)
-
-        LOGGER.info("Индекс '%s' обновлён: %d фрагментов.", key, len(documents))
-        return name
+    def close(self) -> None:
+        """Корректно закрыть векторное хранилище."""
+        if self.storage is not None:
+            self.storage.close()
+            self.storage = None
 
     def _iter_docs(self, path: Path, chunk_size: int, chunk_overlap: int) -> Iterator[Document]:
         """Загрузить документы из указанной директории."""
@@ -189,6 +160,43 @@ class VectorStoreBuilder:
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
+    def _reindex(
+        self,
+        config: CollectionConfig,
+        digest: str,
+        key: str,
+        previous: dict[str, object],
+    ) -> str:
+        if self.storage is None:
+            raise RuntimeError("Векторное хранилище не инициализировано.")
+
+        name = "collection_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:12] + "_" + digest[:16]
+        documents = list(self._iter_docs(config.path, config.chunk_size, config.chunk_overlap))
+        self.storage.create_collection(name, recreate=True)
+        try:
+            if documents:
+                self.storage.add_documents(name, documents)
+            self.storage.manifest["collections"][key] = {
+                "current_hash": digest,
+                "collection_name": name,
+                "document_count": len(documents),
+                "source_path": key,
+                "chunk_size": config.chunk_size,
+                "chunk_overlap": config.chunk_overlap,
+                "embedding_id": self.embedding_id,
+            }
+            self.storage.save_manifest()
+        except Exception:
+            self.storage.delete_collection(name)
+            raise
+
+        old_name = previous.get("collection_name")
+        if isinstance(old_name, str) and old_name != name:
+            self.storage.delete_collection(old_name)
+
+        LOGGER.info("Индекс '%s' обновлён: %d фрагментов.", key, len(documents))
+        return name
+
     @staticmethod
     def _calculate_hash(folder_path: Path) -> str:
         """Считает хеш папки на основе относительных путей и содержимого файлов."""
@@ -211,13 +219,3 @@ class VectorStoreBuilder:
             except OSError:
                 LOGGER.exception("Не удалось вычислить хеш документа '%s'.", file_path)
         return hasher.hexdigest()
-
-    def close(self) -> None:
-        """Close the Qdrant client owned by this builder."""
-        if self.storage is not None:
-            self.storage.close()
-            self.storage = None
-
-
-# Backward-compatible import alias.
-VectoreStoreBuilder = VectorStoreBuilder

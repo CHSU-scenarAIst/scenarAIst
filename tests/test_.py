@@ -2,8 +2,6 @@
 
 import json
 import logging
-import os
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -28,7 +26,7 @@ from src.agent.tools import (
     insert_step,
     update_step,
 )
-from src.agent.vec_db import ALLOWED_EXTS, CollectionConfig, VectoreStoreBuilder
+from src.agent.vec_db import ALLOWED_EXTS, CollectionConfig, VectorStoreBuilder
 from src.ui.handler import HandlerBackend, InvokeAgent
 
 LOGGER = logging.getLogger(__name__)
@@ -204,20 +202,15 @@ def test_duplicate_step_ids_keep_first_index() -> None:
     )
 
 
-def test_folder_hash_detects_content_change() -> None:
+def test_folder_hash_detects_content_change(tmp_path: Path) -> None:
     """[Переиндексирование векторного хранилища]: хеш папки изменяется при изменении содержимого файлов."""
-    builder = VectoreStoreBuilder(db_path=":memory:")
-    with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        (folder / "doc.txt").write_text("исходный текст", encoding="utf-8")
-        hash_before = builder._calculate_hash(folder)
-        (folder / "doc.txt").write_text("новый текст!!", encoding="utf-8")
-        stat = (folder / "doc.txt").stat()
-        os.utime(folder / "doc.txt", ns=(stat.st_atime_ns, stat.st_mtime_ns))
-        check(
-            builder._calculate_hash(folder) != hash_before,
-            "Хеш папки не изменился при изменении содержимого файла.",
-        )
+    (tmp_path / "doc.txt").write_text("исходный текст", encoding="utf-8")
+    hash_before = VectorStoreBuilder._calculate_hash(tmp_path)
+    (tmp_path / "doc.txt").write_text("новый текст!!", encoding="utf-8")
+    check(
+        VectorStoreBuilder._calculate_hash(tmp_path) != hash_before,
+        "Хеш папки не изменился при изменении содержимого файла.",
+    )
 
 
 def test_scenario_roundtrip_serialization() -> None:

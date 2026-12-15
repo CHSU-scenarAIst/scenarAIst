@@ -11,11 +11,11 @@ import yaml
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-# from platformdirs import user_data_path
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
-from src.agent.vec_db import CollectionConfig, VectorStoreBuilder
+from src.agent.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
+from src.app_paths import resolve_application_path
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
@@ -28,8 +28,9 @@ LOGGER = logging.getLogger(__name__)
 class AgentModelBuilder:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
-    def __init__(self) -> None:
-        cfg_path = Path("config.yaml")
+    def __init__(self, progress_callback: ProgressCallback | None = None) -> None:
+        self.progress_callback = progress_callback
+        cfg_path = resolve_application_path("config.yaml")
         try:
             with cfg_path.open(encoding="utf-8") as f:
                 raw_cfg = yaml.safe_load(f)
@@ -50,7 +51,7 @@ class AgentModelBuilder:
         except Exception as e:
             raise ValueError(f"Ошибка конфигурации модели генерации ('completion'):\n{e}") from e
 
-        actions_path = Path(self.chat_cfg.actions_path)
+        actions_path = resolve_application_path(self.chat_cfg.actions_path)
         try:
             with actions_path.open(encoding="utf-8") as f:
                 actions_data = yaml.safe_load(f)
@@ -104,6 +105,7 @@ class AgentModelBuilder:
                 self.embed_cfg.resolve_storage_path(),
                 self.embed_cfg.dim,
                 embedding_id,
+                progress_callback=self.progress_callback,
             )
             db.build(embeddings, self.embed_cfg.collections)
             self.vector_store = db
@@ -186,11 +188,7 @@ class EmbeddingConfig(BaseModel):
 
     def resolve_storage_path(self) -> Path:
         """Resolve relative storage paths under the user's application data directory."""
-        # path = self.db_path.expanduser()
-        # if path.is_absolute():
-        #     return path
-        # return Path(user_data_path("scenarAIst", "CHSU")) / path
-        return self.db_path
+        return resolve_application_path(self.db_path)
 
     @property
     def resolved_model(self) -> str:

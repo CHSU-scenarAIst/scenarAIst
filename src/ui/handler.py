@@ -10,7 +10,6 @@ from typing import Protocol
 from PySide6.QtCore import (
     QMessageLogContext,
     QObject,
-    QStandardPaths,
     QtMsgType,
     Signal,
     Slot,
@@ -19,6 +18,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication
+
+from src.app_paths import application_directory
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,13 +35,9 @@ def _resolve_save_path(path: str, name: str) -> Path:
         if relative_dir.is_absolute():
             raise ValueError("Каталог сохранения должен быть относительным.")
 
-        app_data_location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-        if not app_data_location:
-            raise RuntimeError("Qt не определил системный каталог данных приложения.")
-
-        app_data = Path(app_data_location).resolve()
-        path_dir = (app_data / relative_dir).resolve()
-        if not path_dir.is_relative_to(app_data):
+        app_dir = application_directory().resolve()
+        path_dir = (app_dir / relative_dir).resolve()
+        if not path_dir.is_relative_to(app_dir):
             raise ValueError("Путь сохранения выходит за пределы каталога приложения.")
 
         if Path(name).name != name or "/" in name or chr(92) in name:

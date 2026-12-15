@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import src.app_paths
+import src.ui.handler
 from src.ui.handler import HandlerBackend
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ def test_relative_response_directory_is_next_to_application(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(src.app_paths, "application_directory", lambda: tmp_path)
+    monkeypatch.setattr(src.ui.handler, "application_directory", lambda: tmp_path)
     backend = HandlerBackend(invoker=StubInvoker(), write_response=False)
 
     backend.save("responses", "scenario-001", '{"answer": "saved"}')

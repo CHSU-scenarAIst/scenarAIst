@@ -40,6 +40,13 @@ jobs:
       - name: Resolve dependencies and install project
         run: uv sync --all-groups
 
+      - name: Upload resolved lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: uv-lock
+          path: uv.lock
+          retention-days: 1
+
       - name: Ruff lint
         run: uv run ruff check .
 

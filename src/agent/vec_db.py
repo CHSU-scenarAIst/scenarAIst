@@ -20,7 +20,7 @@ from src.agent.storage import QdrantStorage
 from src.app_paths import resolve_application_path
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
 
     from langchain_core.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever
@@ -212,6 +212,7 @@ class VectorStoreBuilder:
                 relative_path = file_path.relative_to(path).as_posix()
                 document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
 
+                source_documents: Iterable[Document]
                 if file_path.suffix.lower() in TEXT_EXTS:
                     content = file_path.read_text(encoding="utf-8-sig")
                     source_documents = (

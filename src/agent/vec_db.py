@@ -7,26 +7,32 @@
 
 import hashlib
 import logging
-from pathlib import Path  # noqa: TC003
+from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 from pydantic import BaseModel, Field, field_validator
 
 from src.agent.storage import QdrantStorage
+from src.app_paths import resolve_application_path
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from langchain_core.documents import Document
     from langchain_core.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 
 ALLOWED_EXTS = {".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"}
+TEXT_EXTS = {".txt", ".md", ".csv"}
 MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
+
+ProgressCallback = Callable[[int, int, str], None]
+FileProgressCallback = Callable[[Path], None]
 
 
 class CollectionConfig(BaseModel):
@@ -42,12 +48,12 @@ class CollectionConfig(BaseModel):
     @field_validator("path")
     @classmethod
     def validate_collection_path(cls, path: Path) -> Path:
-        path = path.expanduser()
+        path = resolve_application_path(path)
         if not path.exists():
             raise ValueError(
                 f"Каталог коллекции не найден: '{path}'."
                 " Проверьте поле `embeddings.collections[].path` в config.yaml."
-                " Относительные пути отсчитываются от рабочего каталога приложения."
+                " Относительные пути отсчитываются от каталога приложения."
             )
         if not path.is_dir():
             raise ValueError(
@@ -58,41 +64,53 @@ class CollectionConfig(BaseModel):
 
 
 class VectorStoreBuilder:
-    """ВекторноеХранилище. Обработчики векторного хранилища."""
+    """Векторное хранилище и обработчики документов для RAG."""
 
     def __init__(
         self,
         storage_path: Path,
         vector_size: int,
         embedding_id: str,
+        progress_callback: ProgressCallback | None = None,
     ) -> None:
-        # * Путь сохранения векторного хранилища.
         self.storage_path = storage_path
-        # * Размерность вектора эмбеддинга.
         self.vector_size = vector_size
-        # * ID эмбеддинга.
         self.embedding_id = embedding_id
-        # * Хранилище эмбеддингов.
+        self.progress_callback = progress_callback
         self.storage: QdrantStorage | None = None
-        # * Обработчики эмбеддингов.
         self.retrievers: list[BaseRetriever] = []
 
+    def _notify_progress(self, current: int, total: int, message: str) -> None:
+        if self.progress_callback is not None:
+            self.progress_callback(current, total, message)
+
     def build(self, embeddings: Embeddings, collections: list[CollectionConfig]) -> None:
-        """Собрать обработчики векторного хранилища."""
+        """Создать или обновить коллекции и поисковые обработчики."""
         if self.storage is not None:
             raise RuntimeError("Векторное хранилище уже инициализировано.")
 
+        self._notify_progress(0, 0, "Проверка модели эмбеддингов...")
         dimension = len(embeddings.embed_query("ScenarAIst dimension check"))
         if dimension != self.vector_size:
             raise ValueError(f"Размерность embeddings={dimension}, ожидалось {self.vector_size}.")
 
+        prepared = [(config, self._list_files(config.path)) for config in collections]
+        total_files = sum(len(files) for _, files in prepared)
+        progress_total = max(total_files, 1)
+        self._notify_progress(0, progress_total, f"Найдено документов: {total_files}")
+
         storage = QdrantStorage(self.storage_path, embeddings, self.vector_size)
         self.storage = storage
         self.retrievers.clear()
+        processed_files = 0
+
         try:
-            for config in collections:
-                folder_hash = self._calculate_hash(config.path)
-                folder_name = f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}"
+            for config, files in prepared:
+                folder_hash = self._calculate_hash(config.path, files)
+                folder_name = (
+                    f"{folder_hash}:{config.chunk_size}:"
+                    f"{config.chunk_overlap}:{self.embedding_id}"
+                )
                 config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
                 collection_key = str(config.path.expanduser().resolve())
                 state = storage.manifest["collections"].get(collection_key, {})
@@ -100,17 +118,40 @@ class VectorStoreBuilder:
                     state = {}
 
                 collection_name = state.get("collection_name")
-                if (
+                needs_reindex = (
                     state.get("current_hash") != config_hash
                     or not isinstance(collection_name, str)
                     or not storage.collection_exists(collection_name)
-                ):
-                    collection_name = self._reindex(config, config_hash, collection_key, state)
+                )
+
+                if needs_reindex:
+                    collection_name = self._reindex(
+                        config,
+                        config_hash,
+                        collection_key,
+                        state,
+                        files,
+                        processed_files,
+                        progress_total,
+                    )
+                else:
+                    processed_files += len(files)
+                    self._notify_progress(
+                        processed_files,
+                        progress_total,
+                        f"Коллекция актуальна: {config.path.name}",
+                    )
 
                 if not isinstance(collection_name, str):
                     raise RuntimeError("Не удалось определить имя коллекции Qdrant.")
+
                 vector_store = storage.get_vector_store(collection_name)
                 self.retrievers.append(vector_store.as_retriever(search_kwargs={"k": config.top_k}))
+
+            if total_files == 0:
+                self._notify_progress(1, 1, "В коллекциях нет поддерживаемых документов.")
+            else:
+                self._notify_progress(progress_total, progress_total, "Индексация завершена.")
         except Exception:
             storage.close()
             self.storage = None
@@ -123,56 +164,80 @@ class VectorStoreBuilder:
             self.storage.close()
             self.storage = None
 
-    def _iter_docs(self, path: Path, chunk_size: int, chunk_overlap: int) -> Iterator[Document]:
-        """Загрузить документы из указанной директории."""
-        # ? Сам по себе Генератор/Итератор не имеет смысла, так как приводится к list для работы Qdrant.
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
-        )
-        files = sorted(
+    @staticmethod
+    def _list_files(path: Path) -> list[Path]:
+        """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
+        return sorted(
             file_path
             for file_path in path.rglob("*")
             if file_path.is_file() and file_path.suffix.lower() in ALLOWED_EXTS
         )
+
+    def _iter_docs(
+        self,
+        path: Path,
+        chunk_size: int,
+        chunk_overlap: int,
+        files: list[Path],
+        on_file_processed: FileProgressCallback | None = None,
+    ) -> Iterator[Document]:
+        """Загрузить и разбить документы на фрагменты."""
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
+
         for file_path in files:
-            if file_path.is_symlink():
-                LOGGER.warning("Символическая ссылка пропущена: '%s'.", file_path)
-                continue
-
             try:
-                file_size = file_path.stat().st_size
-            except OSError:
-                LOGGER.exception("Не удалось получить размер файла '%s'.", file_path)
-                continue
+                if file_path.is_symlink():
+                    LOGGER.warning("Символическая ссылка пропущена: '%s'.", file_path)
+                    continue
 
-            if file_size > MAX_DOCUMENT_SIZE:
-                LOGGER.warning(
-                    "Файл '%s' пропущен: размер %d байт превышает лимит %d байт.",
-                    file_path,
-                    file_size,
-                    MAX_DOCUMENT_SIZE,
-                )
-                continue
+                try:
+                    file_size = file_path.stat().st_size
+                except OSError:
+                    LOGGER.exception("Не удалось получить размер файла '%s'.", file_path)
+                    continue
 
-            try:
+                if file_size > MAX_DOCUMENT_SIZE:
+                    LOGGER.warning(
+                        "Файл '%s' пропущен: размер %d байт превышает лимит %d байт.",
+                        file_path,
+                        file_size,
+                        MAX_DOCUMENT_SIZE,
+                    )
+                    continue
+
                 relative_path = file_path.relative_to(path).as_posix()
                 document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
-                loader = UnstructuredLoader(file_path=str(file_path))
-                for document in loader.lazy_load():
-                    chunks = text_splitter.split_documents([document])
-                    for index, chunk in enumerate(chunks):
+
+                if file_path.suffix.lower() in TEXT_EXTS:
+                    content = file_path.read_text(encoding="utf-8-sig")
+                    source_documents = (
+                        [Document(page_content=content, metadata={"source": str(file_path)})]
+                        if content.strip()
+                        else []
+                    )
+                else:
+                    loader = UnstructuredLoader(file_path=str(file_path))
+                    source_documents = loader.lazy_load()
+
+                chunk_index = 0
+                for document in source_documents:
+                    for chunk in text_splitter.split_documents([document]):
                         chunk.metadata = {
                             **chunk.metadata,
                             "document_id": document_id,
                             "source_file": relative_path,
-                            "chunk_index": index,
+                            "chunk_index": chunk_index,
                         }
                         yield chunk
+                        chunk_index += 1
             except Exception:
                 LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
-
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+            finally:
+                if on_file_processed is not None:
+                    on_file_processed(file_path)
 
     def _reindex(
         self,
@@ -180,12 +245,45 @@ class VectorStoreBuilder:
         digest: str,
         key: str,
         previous: dict[str, object],
+        files: list[Path],
+        progress_start: int,
+        progress_total: int,
     ) -> str:
         if self.storage is None:
             raise RuntimeError("Векторное хранилище не инициализировано.")
 
         name = "collection_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:12] + "_" + digest[:16]
-        documents = list(self._iter_docs(config.path, config.chunk_size, config.chunk_overlap))
+        processed = 0
+
+        def on_file_processed(file_path: Path) -> None:
+            nonlocal processed
+            processed += 1
+            self._notify_progress(
+                progress_start + processed,
+                progress_total,
+                f"Обработка: {file_path.name}",
+            )
+
+        documents = list(
+            self._iter_docs(
+                config.path,
+                config.chunk_size,
+                config.chunk_overlap,
+                files,
+                on_file_processed,
+            )
+        )
+        if files and not documents:
+            raise RuntimeError(
+                f"В каталоге '{config.path}' найдено {len(files)} поддерживаемых файлов, "
+                "но не удалось извлечь из них текст. Проверьте кодировку и установку "
+                "локальных парсеров для форматов PDF, DOCX и XLS/XLSX. "
+                "Существующий индекс сохранён."
+            )
+
+        if not files:
+            LOGGER.warning("В каталоге '%s' нет поддерживаемых документов для индексации.", config.path)
+
         self.storage.create_collection(name, recreate=True)
         try:
             if documents:
@@ -208,19 +306,20 @@ class VectorStoreBuilder:
         if isinstance(old_name, str) and old_name != name:
             self.storage.delete_collection(old_name)
 
-        LOGGER.info("Индекс '%s' обновлён: %d фрагментов.", key, len(documents))
+        LOGGER.info(
+            "Индекс '%s' обновлён: %d фрагментов из %d файлов.",
+            key,
+            len(documents),
+            len(files),
+        )
         return name
 
-    @staticmethod
-    def _calculate_hash(folder_path: Path) -> str:
-        """Считает хеш папки на основе относительных путей и содержимого файлов."""
+    @classmethod
+    def _calculate_hash(cls, folder_path: Path, files: list[Path] | None = None) -> str:
+        """Посчитать хеш относительных путей и содержимого всех поддерживаемых файлов."""
         hasher = hashlib.sha256()
-        for file_path in sorted(folder_path.rglob("*")):
-            if (
-                not file_path.is_file()
-                or file_path.is_symlink()
-                or file_path.suffix.lower() not in ALLOWED_EXTS
-            ):
+        for file_path in files if files is not None else cls._list_files(folder_path):
+            if file_path.is_symlink():
                 continue
 
             try:

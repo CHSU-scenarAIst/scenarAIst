@@ -76,11 +76,11 @@ select = [
 	"S",	    # bandit security
 	"B",	    # flake8-bugbear
 	"PL",	    # Pylint
-	"SIM",	    # flake8-simplify
+	"SIM",	  # flake8-simplify
 	"TC",	    # flake8-type-checking
 	"C4",	    # flake8-comprehensions
-	"RET",	    # flake8-return
-	"RUF",	    # собственные правила Ruff
+	"RET",	  # flake8-return
+	"RUF",	  # собственные правила Ruff
 	"ANN201",	# missing-return-type-undocumented-public-function
 ]
 
@@ -90,8 +90,8 @@ select = [
 [tool.ruff.format]
 quote-style = "double"	            # Использовать двойные кавычки
 indent-style = "space"	            # Использовать пробелы вместо табов
-line-ending = "auto"	            # Автоматически определять окончания строк
-skip-magic-trailing-comma = false	# Всегда добавлять запятую в многострочных структурах
+line-ending = "auto"	              # Автоматически определять окончания строк
+skip-magic-trailing-comma = false   # Всегда добавлять запятую в многострочных структурах
 
 [tool.uv.sources]
 torch = [

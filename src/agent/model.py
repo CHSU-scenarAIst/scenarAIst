@@ -2,8 +2,6 @@
 - Настройка работы программы через конфигурационный файл (Completion, Embedding).
 """
 
-from __future__ import annotations
-
 import logging
 from enum import StrEnum
 from pathlib import Path
@@ -166,7 +164,7 @@ class EmbeddingConfig(BaseModel):
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
-    TRANSFORMERS = {Providers.SENTENCE_TRANSFORMERS}
+    _TRANSFORMERS = {Providers.SENTENCE_TRANSFORMERS}
 
     @model_validator(mode="before")
     @classmethod
@@ -179,7 +177,7 @@ class EmbeddingConfig(BaseModel):
         if values.get("provider") is None and values.get("collections"):
             values["provider"] = Providers.SENTENCE_TRANSFORMERS
 
-        if values.get("provider") in cls.TRANSFORMERS:
+        if values.get("provider") in cls._TRANSFORMERS:
             values.setdefault("dim", 384)
 
         return values
@@ -196,7 +194,7 @@ class EmbeddingConfig(BaseModel):
         """Return the configured model or the local USER2-small default."""
         if self.model:
             return self.model
-        if self.provider in self.TRANSFORMERS:
+        if self.provider in self._TRANSFORMERS:
             return DEFAULT_SENTENCE_TRANSFORMER_MODEL
         return ""
 

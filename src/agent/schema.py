@@ -5,6 +5,7 @@ import operator
 import uuid
 from typing import Annotated, Self
 
+# AnyMessage must remain a runtime import.
 from langchain.messages import AnyMessage  # noqa: TC002
 from langgraph.graph import add_messages
 from pydantic import BaseModel, Field, PrivateAttr, model_validator

@@ -94,7 +94,7 @@ src/
 │   ├── model.py         # Фабрики LLM (GigaChat, OpenAI-совместимые) + конфигурация
 │   ├── schema.py        # Pydantic-схемы: Step, Scenario, AgentResponse, AgentState
 │   ├── tools.py         # Инструменты агента: get_scenario, insert_step, update_step, delete_step
-│   └── vec_db.py        # RAG-коллекции: SQLite+sqlite-vec, инкрементальная индексация
+│   └── vec_db.py        # RAG-коллекции: Qdrant Local, инкрементальная индексация
 └── ui/
     ├── handler.py       # Qt6/PySide6: QML-движок, сигналы, HandlerBackend
     └── qml/             # QML-интерфейс

@@ -86,7 +86,7 @@ uv run -m src   # Запуск без автоматического сохра�
       перед перезаписью создаётся файл `.bak`.
     - `datasets/actions.yaml` — словарь стандартных действий персонала (ключ → значение),
       используется для динамической генерации StrEnum и схем инструментов.
-  - При изменении файлов, параметров чанкинга или модели эмбеддингов коллекция Qdrant пересоздаётся автоматически.\n    - Существующая SQLite-база не импортируется: индекс строится заново из исходных документов.
+  - При изменении файлов, параметров чанкинга или модели эмбеддингов коллекция Qdrant пересоздаётся автоматически.\n - Существующая SQLite-база не импортируется: индекс строится заново из исходных документов.
 - UI: PySide6 QML desktop
 
 ## Архитектура
@@ -117,38 +117,23 @@ src/
 
 ```sh
 rm -rf .venv
-uv sync --dev   # Install development dependencies
+uv sync --dev                     # Install development dependencies
+uv sync --extra local-embeddings  # ???
 ```
 
 ### Команды
 
-| Command                                | Description                           |
-| -------------------------------------- | ------------------------------------- |
-| `pytest`                               | Run tests with coverage               |
-| `ruff check --fix`                     | Lint the codebase                     |
-| `ruff format`                          | Format the codebase                   |
-| `mypy`                                 | Type-check the codebase               |
-| `uv tool install pre-commit`           | ...                                   |
-| `pre-commit autoupdate`                | ...                                   |
-| `pre-commit validate-config`           | pre-commit                            |
-| `pre-commit run --all-files --verbose` | Запуск принудительно по всему проекту |
-
-### .qmlformat.ini
-
-TODO - нужен ли он мне?
-
-```ini
-[General]
-FunctionsSpacing=false
-IndentWidth=4
-MaxColumnWidth=100
-NewlineType=native
-NormalizeOrder=false
-ObjectsSpacing=false
-SemicolonRule=always
-SortImports=false
-UseTabs=false
-```
+| Command                                                                              | Description                           |
+| ------------------------------------------------------------------------------------ | ------------------------------------- |
+| `pytest`                                                                             | Run tests with coverage               |
+| `ruff check --fix`                                                                   | Lint the codebase                     |
+| `ruff format`                                                                        | Format the codebase                   |
+| `mypy`                                                                               | Type-check the codebase               |
+| `uv tool install pre-commit`                                                         | TODO                                  |
+| `pre-commit autoupdate`                                                              | TODO                                  |
+| `pre-commit validate-config`                                                         | pre-commit                            |
+| `pre-commit run --all-files --verbose`                                               | Запуск принудительно по всему проекту |
+| uv run python -c "import torch; print(torch.**version**, torch.cuda.is_available())" | TODO                                  |
 
 ### Генерация датасета
 

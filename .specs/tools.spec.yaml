@@ -1,0 +1,111 @@
+module: src/agent/tools.py
+version: "1.0"
+last_updated: "2026-12-15"
+status: draft
+description: "Инструменты LangGraph: get_scenario, insert_step, update_step, delete_step"
+goal: >
+  Инструменты LangGraph для управления сценариями.
+  Все инструменты работают через Command и получают ToolRuntime[None, AgentState].
+
+public_api:
+  - name: AgentToolsBuilder
+    type: class
+    methods:
+      - "build(data: dict[str, str]) -> list[BaseTool]"
+    build_returns:
+      - "get_scenario"
+      - "delete_step"
+      - "insert_step"
+      - "update_step"
+    build_notes: >
+      Создаёт динамический StrEnum Action из действий.
+      Параметризованные Step[ActionT] для строгой типизации.
+      args_schema использует InsertStepsSchema[DynamicStep] / UpdateStepsSchema[DynamicStep]
+
+  - name: DeleteStepSchema
+    type: class
+    extends: "BaseModel"
+    params:
+      id: "str"
+
+  - name: InsertStepSchema
+    type: class
+    extends: "BaseModel"
+    generic: "StepT: Step[Any]"
+    params:
+      step_after_id: "str | None (default=None)"
+      step: "StepT"
+
+  - name: InsertStepsSchema
+    type: class
+    extends: "BaseModel"
+    generic: "StepT: Step[Any]"
+    params:
+      steps: "list[InsertStepSchema[StepT]]"
+
+  - name: UpdateStepSchema
+    type: class
+    extends: "BaseModel"
+    generic: "StepT: Step[Any]"
+    params:
+      id: "str"
+      new_step: "StepT"
+
+  - name: UpdateStepsSchema
+    type: class
+    extends: "BaseModel"
+    generic: "StepT: Step[Any]"
+    params:
+      steps: "list[UpdateStepSchema[StepT]]"
+
+tools:
+  - name: get_scenario
+    signature: "get_scenario(rtm: ToolRuntime[None, AgentState]) -> Command[Any]"
+    behavior: >
+      1. Копирует rtm.state.response
+      2. Вызывает response.serialize()
+      3. Возвращает Command(update={steps_count: 1, messages: [ToolMessage]})
+
+  - name: delete_step
+    signature: "delete_step(rtm, steps: list[DeleteStepSchema]) -> Command[Any]"
+    behavior: >
+      1. Копирует rtm.state.response
+      2. Проверяет существование всех ID через response.find()
+      3. Если найдены отсутствующие → ToolMessage с предупреждением
+      4. Фильтрует response.steps
+      5. Вызывает response._rebuild_indexes()
+      6. Command(update={steps_count: 1, response: response, messages: [ToolMessage]})
+
+  - name: insert_step
+    signature: "insert_step(rtm, steps: list[InsertStepSchema[Step[str]]]) -> Command[Any]"
+    behavior: >
+      1. Копирует rtm.state.response
+      2. Для каждого шага: None -> конец, ID найден -> после, не найден -> предупреждение
+      3. Сортирует вставки по (target_idx, order) в обратном порядке
+      4. Вставляет шаги в scenario.steps
+      5. Command(update={steps_count: 1, response: scenario, messages: [ToolMessage]})
+
+  - name: update_step
+    signature: "update_step(rtm, steps: list[UpdateStepSchema[Step[str]]]) -> Command[Any]"
+    behavior: >
+      1. Копирует rtm.state.response
+      2. Ищет индекс через response.find()
+      3. Если не найден → ToolMessage с предупреждением
+      4. Создаёт Step[str](id=s.id, **s.new_step.model_dump(exclude={id}))
+      5. Применяет: response.steps[index] = step
+      6. Command(update={steps_count: 1, response: response, messages: [ToolMessage]})
+
+dependencies:
+  - "enum.StrEnum"
+  - "pydantic.BaseModel, Field"
+  - "langchain.messages.ToolMessage"
+  - "langchain.tools.BaseTool, tool"
+  - "langgraph.prebuilt.ToolRuntime"
+  - "langgraph.types.Command"
+  - "langgraph.prebuilt.ToolNode"
+  - "src.agent.schema (AgentResponse, AgentState, Step)"
+
+immutable:
+  - "Сигнатуры инструментов (получают ToolRuntime)"
+  - "Формат Command(update={steps_count: 1, ...})"
+  - "Поведение insert_step (обратная сортировка)"

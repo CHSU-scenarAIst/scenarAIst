@@ -1,0 +1,81 @@
+module: src/agent/vec_db.py
+version: "1.0"
+last_updated: "2026-12-15"
+status: draft
+description: "Загрузка документов, чанкинг, инкрементальная индексация в Qdrant"
+goal: >
+  Загрузка документов, чанкинг, инкрементальная индексация в векторное хранилище.
+  Поддержка: pdf, txt, md, csv, docx, xls, xlsx (макс 25MB).
+
+public_api:
+  - name: CollectionConfig
+    type: class
+    extends: "BaseModel"
+    params:
+      path: "Path"
+      top_k: "int (default=5, >=1)"
+      chunk_size: "int (default=512, >=1)"
+      chunk_overlap: "int (default=64, >=0)"
+
+  - name: VectorStoreBuilder
+    type: class
+    init: >
+      __init__(storage_path: Path, vector_size: int, embedding_id: str)
+    attributes:
+      - "storage_path: Path"
+      - "vector_size: int"
+      - "embedding_id: str"
+      - "storage: QdrantStorage | None"
+      - "retrievers: list[BaseRetriever]"
+    methods:
+      - "build(embeddings, collections) -> None"
+      - "close() -> None"
+      - "_iter_docs(path, chunk_size, chunk_overlap) -> Iterator[Document]"
+      - "_reindex(config, digest, key, previous) -> str"
+      - "_calculate_hash(folder_path) -> str"
+    build_behavior: >
+      1. Проверяет storage ещё не инициализирован
+      2. Проверяет размерность эмбеддингов
+      3. Создаёт QdrantStorage
+      4. Для каждой коллекции: вычисляет hash, сравнивает с manifest,
+         при изменении вызывает _reindex(), создаёт as_retriever
+      5. При ошибке: закрывает storage, очищает retrievers, бросает исключение
+    iter_docs_behavior: >
+      1. Сортирует файлы по пути (rglob)
+      2. Фильтрует по ALLOWED_EXTS и размеру (MAX_DOCUMENT_SIZE)
+      3. Пропускает символические ссылки (WARNING)
+      4. Для каждого файла: document_id из относительного пути,
+         UnstructuredLoader, RecursiveCharacterTextSplitter,
+         метаданные: document_id, source_file, chunk_index
+    reindex_behavior: >
+      1. Имя коллекции: collection_{key_hash[:12]}_{config_hash[:16]}
+      2. Загружает документы через _iter_docs
+      3. Создаёт коллекцию с recreate=True
+      4. Добавляет документы, обновляет манифест
+      5. При ошибке: удаляет коллекцию, бросает исключение
+      6. Удаляет старую коллекцию с другим именем
+    calculate_hash_behavior: >
+      Итерирует файлы рекурсивно (sorted),
+      собирает хеш из относительных путей + содержимого,
+      пропускает symlink, неподдерживаемые форматы, файлы > 25MB
+
+constants:
+  ALLOWED_EXTS: '[".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"]'
+  MAX_DOCUMENT_SIZE: "25 * 1024 * 1024 (25 MB)"
+
+dependencies:
+  - "hashlib"
+  - "langchain_text_splitters.RecursiveCharacterTextSplitter"
+  - "langchain_unstructured.UnstructuredLoader"
+  - "pydantic.BaseModel, Field"
+  - "src.agent.storage.QdrantStorage"
+
+immutable:
+  - "Формат имени коллекции: collection_{key_hash[:12]}_{config_hash[:16]}"
+  - "Пропуск символических ссылок"
+  - "Лимит размера документа: 25MB"
+  - "Расстояние в storage: EUCLID"
+
+notes:
+  - "CollectionConfig экспортируется в model.py — обратная зависимость"
+  - "Инкрементальная индексация по хешу"

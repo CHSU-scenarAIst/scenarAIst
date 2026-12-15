@@ -22,19 +22,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-local-embeddings = ["sentence-transformers>=6.3.0,<7.0.0"]
-
-[project.scripts]
-scenaraist = "src.__main__:main"
-scenarAIst = "src.__main__:main"
-
-[tool.coverage.run]
-source = ["src"]                    # ???
-
-[tool.hatch.build.targets.wheel]
-packages = ["src"]                  # ???
-# include = ["src/ui/qml"]
-
+local-embeddings = [
+    "sentence-transformers>=6.3.0",
+]
 
 [dependency-groups]
 dev = [
@@ -47,7 +37,17 @@ dev = [
     "types-pyyaml>=6.0.12.20261030",            # ???
 ]
 
-# Настройки mypy
+[project.scripts]
+scenaraist = "src.__main__:main"
+scenarAIst = "src.__main__:main"
+
+[tool.coverage.run]
+source = ["src"]                    # ???
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]                  # ???
+# include = ["src/ui/qml"]
+
 [tool.mypy]
 python_version = "3.13"         # Версия Python для анализа
 strict = true                   # Максимально строгий режим проверки
@@ -55,13 +55,11 @@ warn_unused_configs = true      # Предупреждать о неисполь
 ignore_missing_imports = false  # Все импорты должны быть валидны
 files = ["src", "tests"]        # ???
 
-# Настройки pytest
 [tool.pytest.ini_options]
 pythonpath = ["src"]                # ???
 testpaths = ["tests"]               # Где искать тесты
 python_files = ["test_*.py"]        # Какие файлы считать тестами
 addopts = "--strict-markers -ra"    # ???
-
 
 [tool.ruff]
 target-version = "py313"	# Версия Python, под которую проверяется код
@@ -96,7 +94,12 @@ line-ending = "auto"	            # Автоматически определят
 skip-magic-trailing-comma = false	# Всегда добавлять запятую в многострочных структурах
 
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = [
+  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

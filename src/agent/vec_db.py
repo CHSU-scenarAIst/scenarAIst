@@ -7,17 +7,17 @@
 
 import hashlib
 import logging
+from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from src.agent.storage import QdrantStorage
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     from langchain_core.documents import Document
     from langchain_core.embeddings import Embeddings
@@ -34,6 +34,23 @@ class CollectionConfig(BaseModel):
 
     # ! [AI Note] В документации тип `str`.
     path: Path = Field(description="Путь к папке с документами коллекции.")
+
+    @field_validator("path")
+    @classmethod
+    def validate_collection_path(cls, path: Path) -> Path:
+        path = path.expanduser()
+        if not path.exists():
+            raise ValueError(
+                f"Каталог коллекции не найден: '{path}'. "
+                "Проверьте поле `embeddings.collections[].path` в config.yaml. "
+                "Относительные пути отсчитываются от рабочего каталога приложения."
+            )
+        if not path.is_dir():
+            raise ValueError(
+                f"Путь коллекции не является каталогом: '{path}'. "
+                "В поле `embeddings.collections[].path` укажите каталог."
+            )
+        return path
 
     top_k: int = Field(default=5, ge=1, description="Сколько наиболее близких чанков возвращать.")
     chunk_size: int = Field(default=512, ge=1, description="Размер чанка (в символах).")

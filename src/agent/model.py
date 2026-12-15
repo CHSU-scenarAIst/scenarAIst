@@ -47,7 +47,7 @@ class AgentModelBuilder:
             # * Объект конфигурации модели генерации.
             self.chat_cfg = CompletionConfig.model_validate(raw_cfg["completion"])
         except Exception as e:
-            raise ValueError("Ошибка конфигурации модели генерации ('completion').") from e
+            raise ValueError(f"Ошибка конфигурации модели генерации ('completion'):\n{e}") from e
 
         actions_path = Path(self.chat_cfg.actions_path)
         try:
@@ -77,7 +77,7 @@ class AgentModelBuilder:
             try:
                 self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
             except Exception as e:
-                raise ValueError("Ошибка конфигурации модели эмбеддингов ('embeddings').") from e
+                raise ValueError(f"Ошибка конфигурации модели эмбеддингов ('embeddings'):\n{e}") from e
 
     def build(self) -> Self:
         """Собрать ИИ-модель."""
@@ -119,6 +119,9 @@ class Providers(StrEnum):
     SENTENCE_TRANSFORMERS = "sentence-transformers"
 
 
+TRANSFORMER_PROVIDERS = {Providers.SENTENCE_TRANSFORMERS}
+
+
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
 # ! один класс """.Конфигурация. Конфигурация работы программы и МоделиИИ."""
 class CompletionConfig(BaseModel):
@@ -157,14 +160,12 @@ class EmbeddingConfig(BaseModel):
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
+    dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
     db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
     timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
-
-    _TRANSFORMERS = {Providers.SENTENCE_TRANSFORMERS}
 
     @model_validator(mode="before")
     @classmethod
@@ -177,7 +178,7 @@ class EmbeddingConfig(BaseModel):
         if values.get("provider") is None and values.get("collections"):
             values["provider"] = Providers.SENTENCE_TRANSFORMERS
 
-        if values.get("provider") in cls._TRANSFORMERS:
+        if values.get("provider") in TRANSFORMER_PROVIDERS:
             values.setdefault("dim", 384)
 
         return values
@@ -194,7 +195,7 @@ class EmbeddingConfig(BaseModel):
         """Return the configured model or the local USER2-small default."""
         if self.model:
             return self.model
-        if self.provider in self._TRANSFORMERS:
+        if self.provider in TRANSFORMER_PROVIDERS:
             return DEFAULT_SENTENCE_TRANSFORMER_MODEL
         return ""
 

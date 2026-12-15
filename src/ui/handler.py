@@ -18,6 +18,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtWidgets import QApplication
 
 LOGGER = logging.getLogger(__name__)
 
@@ -195,7 +196,7 @@ class UserInterface:
 
         qInstallMessageHandler(qt_message_handler)
         # * Объект UI.
-        self._app = QGuiApplication(argv)
+        self._app = QApplication.instance() or QApplication(argv)
         self._app.setApplicationName("scenaraist")
         # * Объект движка UI.
         self._engine = QQmlApplicationEngine()

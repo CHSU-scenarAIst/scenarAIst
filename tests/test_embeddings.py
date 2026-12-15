@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from types import ModuleType
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 
@@ -13,6 +13,10 @@ from src.agent.embeddings import (
     SentenceTransformerEmbeddings,
 )
 from src.agent.model import EmbeddingConfig, Providers
+from src.agent.vec_db import CollectionConfig
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TEST_VECTOR_DIMENSION = 128
 LOCAL_DEFAULT_DIMENSION = 384
@@ -88,10 +92,10 @@ def test_local_provider_defaults_to_user2_small_dimension() -> None:
     check(remote.dim == REMOTE_DEFAULT_DIMENSION, "The OpenAI embeddings default must remain unchanged.")
 
 
-def test_collections_without_provider_default_to_local_cpu_model() -> None:
+def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path) -> None:
     config = EmbeddingConfig.model_validate(
         {
-            "collections": [{"path": "./docs/instruct"}],
+            "collections": [{"path": tmp_path}],
         }
     )
 
@@ -104,6 +108,21 @@ def test_collections_without_provider_default_to_local_cpu_model() -> None:
         config.resolved_model == DEFAULT_SENTENCE_TRANSFORMER_MODEL,
         "The local USER2-small model must be selected by default.",
     )
+
+
+def test_collection_path_must_exist(tmp_path: Path) -> None:
+    missing_path = tmp_path / "missing"
+
+    with pytest.raises(ValueError, match="Каталог коллекции не найден"):
+        CollectionConfig(path=missing_path)
+
+
+def test_collection_path_must_be_directory(tmp_path: Path) -> None:
+    file_path = tmp_path / "document.txt"
+    file_path.write_text("not a directory", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="не является каталогом"):
+        CollectionConfig(path=file_path)
 
 
 def test_provider_remains_required_without_collections() -> None:

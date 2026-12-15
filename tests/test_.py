@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -30,6 +29,8 @@ from src.agent.vec_db import ALLOWED_EXTS, CollectionConfig, VectorStoreBuilder
 from src.ui.handler import HandlerBackend, InvokeAgent
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from langgraph.prebuilt import ToolRuntime
     from langgraph.types import Command
 
@@ -250,10 +251,10 @@ def test_connectable_source_formats() -> None:
     )
 
 
-def test_context_search_accuracy_configurable() -> None:
+def test_context_search_accuracy_configurable(tmp_path: Path) -> None:
     """[Управление данными файлового хранилища]: настройка точности поиска контекста (top_k коллекции)."""
     check_context_search = 3
-    collection = CollectionConfig(path=Path("./docs"), top_k=3)
+    collection = CollectionConfig(path=tmp_path, top_k=3)
     check(
         collection.top_k == check_context_search,
         "Точность поиска контекста (top_k) не настраивается конфигурацией коллекции.",

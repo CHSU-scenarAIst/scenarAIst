@@ -4,6 +4,7 @@
 """
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Self
 
@@ -41,8 +42,11 @@ def _is_retryable_api_error(error: BaseException) -> bool:
 class ScenarAIstAgent:
     """АгентСценарист. Модель ИИ-Сценариста."""
 
-    def __init__(self) -> None:
-        model = AgentModelBuilder().build()
+    def __init__(
+        self,
+        progress_callback: Callable[[int, int, str], None] | None = None,
+    ) -> None:
+        model = AgentModelBuilder(progress_callback=progress_callback).build()
         # * Инструменты агента.
         self._tools = AgentToolsBuilder().build(data=model.actions_data)
         # * Агент-Сценарист.
@@ -146,6 +150,8 @@ class ScenarAIstAgent:
             for i, d in enumerate(docs, start=1)
         }
         response.sources = sources
+        if self._retrievers and not docs:
+            LOGGER.warning("По запросу не найдено документов в подключённых базах знаний.")
         LOGGER.info(LOG_PATTERN, RETRIVE_NODE, sources)
         return {
             "response": response,
@@ -153,7 +159,28 @@ class ScenarAIstAgent:
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
-        prompt = [*state.messages, HumanMessage(str(response.sources))]
+        prompt = [*state.messages]
+        if response.sources:
+            prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
+        elif self._retrievers:
+            prompt.append(
+                HumanMessage(
+                    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>\n"
+                    "Поиск по подключённым базам знаний не вернул документов. "
+                    "Не утверждай, что знаешь содержимое или охват базы. "
+                    "Если вопрос касается её содержимого или конкретного устройства, "
+                    "прямо сообщи, что релевантные документы не найдены. "
+                    "Общие сведения можно приводить только с явной пометкой, "
+                    "что они не получены из базы знаний."
+                )
+            )
+        else:
+            prompt.append(
+                HumanMessage(
+                    "<retrieval_status>NOT_CONFIGURED</retrieval_status>\n"
+                    "Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
+                )
+            )
         if self._min_steps > response.count_steps():
             mes = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_mes = HumanMessage(mes)
@@ -237,6 +264,9 @@ SYSTEM_PROMPT = (
     " performed by personnel; it encompasses information regarding the situation, the environment,"
     " the individuals involved, the actions to be taken, and the available choices."
     "- If there is no data available for generation, you are required to state this."
+    "- Never invent the contents, topics, or coverage of the connected knowledge base."
+    "- When retrieval returns no documents, explicitly say that no relevant documents were found."
+    "- Clearly distinguish general knowledge from facts retrieved from the knowledge base."
     "- You still have the opportunity to talk about various topics."
     "</system>"
     f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"

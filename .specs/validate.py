@@ -52,6 +52,38 @@ def load_definitions(
     return definitions, errors
 
 
+def validate_class_methods(
+    path: Path,
+    name: str,
+    methods: list[str],
+    definition: ast.AST,
+) -> list[str]:
+    """Validate methods on a documented class."""
+    if not isinstance(definition, ast.ClassDef):
+        return [f"{path.name}: class {name!r} не найден на верхнем уровне исходного модуля."]
+
+    available_methods = {
+        node.name for node in definition.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    return [
+        f"{path.name}: метод {name}.{method} не найден в исходном модуле."
+        for method in methods
+        if method not in available_methods
+    ]
+
+
+def validate_function_definition(
+    path: Path,
+    name: str,
+    methods: list[str],
+    definition: ast.AST,
+) -> list[str]:
+    """Validate a documented module-level function."""
+    if not isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return [f"{path.name}: function {name!r} не найден на верхнем уровне исходного модуля."]
+    return [f"{path.name}: у функции {name!r} не может быть списка methods."] if methods else []
+
+
 def validate_api_item(path: Path, item: Any, definitions: dict[str, ast.AST]) -> list[str]:
     """Check one public API declaration against the parsed source module."""
     if not isinstance(item, dict):
@@ -63,24 +95,16 @@ def validate_api_item(path: Path, item: Any, definitions: dict[str, ast.AST]) ->
         return [f"{path.name}: у элемента public_api требуются name и kind."]
 
     definition = definitions.get(name)
-    expected = ast.ClassDef if kind == "class" else (ast.FunctionDef, ast.AsyncFunctionDef)
-    if not isinstance(definition, expected):
+    if definition is None:
         return [f"{path.name}: {kind} {name!r} не найден на верхнем уровне исходного модуля."]
 
     methods = item.get("methods", [])
     if not isinstance(methods, list) or not all(isinstance(method, str) for method in methods):
         return [f"{path.name}: methods для {name!r} должен быть списком имён."]
-    if kind == "function":
-        return [f"{path.name}: у функции {name!r} не может быть списка methods."] if methods else []
 
-    available_methods = {
-        node.name for node in definition.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    return [
-        f"{path.name}: метод {name}.{method} не найден в исходном модуле."
-        for method in methods
-        if method not in available_methods
-    ]
+    if kind == "class":
+        return validate_class_methods(path, name, methods, definition)
+    return validate_function_definition(path, name, methods, definition)
 
 
 def validate_public_api(

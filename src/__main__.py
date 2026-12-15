@@ -1,6 +1,5 @@
 import logging
 import sys
-from typing import cast
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -25,9 +24,17 @@ def main(write_response: bool = True) -> int:
     application: QApplication | None = None
 
     try:
-        application = cast("QApplication | None", QApplication.instance())
-        if application is None:
+        existing_application = QApplication.instance()
+        if existing_application is None:
             application = QApplication(sys.argv)
+        elif isinstance(existing_application, QApplication):
+            application = existing_application
+        else:
+            raise RuntimeError(
+                "Ожидался QApplication, получен "
+                f"{type(existing_application).__name__}."
+            )
+
         application.setApplicationName("scenaraist")
 
         agent = ScenarAIstAgent().build()

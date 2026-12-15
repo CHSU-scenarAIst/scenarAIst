@@ -1,7 +1,5 @@
 """Tests for the Qdrant Local storage adapter."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document

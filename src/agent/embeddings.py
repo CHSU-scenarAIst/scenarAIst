@@ -1,49 +1,45 @@
-"""Локальные эмбеддинги Sentence Transformers для семантического поиска."""
-
-from importlib import import_module
-from typing import cast
+"""Локальные эмбеддинги для семантического поиска."""
 
 from langchain_core.embeddings import Embeddings
 
-DEFAULT_SENTENCE_TRANSFORMER_MODEL = "deepvk/USER2-small"
-SUPPORTED_SENTENCE_TRANSFORMER_DIMENSIONS = frozenset({32, 64, 128, 256, 384})
+DEFAULT_MODEL = "deepvk/USER2-small"
+SUPPORTED_DIMENSIONS = frozenset({32, 64, 128, 256, 384})
 
 
-class SentenceTransformerEmbeddings(Embeddings):
+class LocalTransformerEmbeddings(Embeddings):
     """Создаёт USER2-эмбеддинги на CPU с префиксами для retrieval-задач."""
 
     def __init__(
         self,
-        model_name: str = DEFAULT_SENTENCE_TRANSFORMER_MODEL,
+        model_name: str = DEFAULT_MODEL,
         *,
-        dimensions: int,
+        dims: int,
         batch_size: int,
     ) -> None:
-        if dimensions not in SUPPORTED_SENTENCE_TRANSFORMER_DIMENSIONS:
-            supported = ", ".join(str(value) for value in sorted(SUPPORTED_SENTENCE_TRANSFORMER_DIMENSIONS))
+        if dims not in SUPPORTED_DIMENSIONS:
+            supported = ", ".join(str(value) for value in sorted(SUPPORTED_DIMENSIONS))
             raise ValueError(f"Размерность USER2-small должна быть одной из: {supported}.")
 
         if batch_size < 1:
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            sentence_transformers = import_module("sentence_transformers")
+            from sentence_transformers import SentenceTransformer  # noqa: PLC0415
+
+            self.model = SentenceTransformer(
+                model_name_or_path=model_name,
+                device="cpu",
+                truncate_dim=dims,
+            )
         except ModuleNotFoundError as error:
             raise RuntimeError(
                 "Для локальных эмбеддингов установите дополнительную зависимость: "
                 "`uv sync --extra local-embeddings`."
             ) from error
 
-        self.model = sentence_transformers.SentenceTransformer(
-            model_name,
-            device="cpu",
-            truncate_dim=dimensions,
-        )
-        actual_dimension = self.model.get_embedding_dimension()
-        if actual_dimension != dimensions:
-            raise ValueError(
-                f"Модель {model_name!r} выдала размерность {actual_dimension}, ожидалась {dimensions}."
-            )
+        actual_dim = self.model.get_embedding_dimension()
+        if actual_dim != dims:
+            raise ValueError(f"Модель {model_name!r} выдала размерность {actual_dim}, ожидалась {dims}.")
 
         self.batch_size = batch_size
 
@@ -51,25 +47,17 @@ class SentenceTransformerEmbeddings(Embeddings):
         """Преобразовать документы в нормализованные векторы для индексации."""
         if not texts:
             return []
-
-        vectors = self.model.encode(
-            texts,
-            prompt_name="search_document",
-            batch_size=self.batch_size,
-            normalize_embeddings=True,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-        )
-        return cast("list[list[float]]", vectors.tolist())
+        return self._encode(texts, prompt_name="search_document")
 
     def embed_query(self, text: str) -> list[float]:
         """Преобразовать поисковый запрос в нормализованный вектор."""
-        vectors = self.model.encode(
-            [text],
-            prompt_name="search_query",
+        return self._encode([text], prompt_name="search_query")[0]
+
+    def _encode(self, texts: list[str], *, prompt_name: str) -> list[list[float]]:
+        vectors: list[list[float]] = self.model.encode(
+            texts,
+            prompt_name=prompt_name,
             batch_size=self.batch_size,
             normalize_embeddings=True,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-        )
-        return cast("list[list[float]]", vectors.tolist())[0]
+        ).tolist()
+        return vectors

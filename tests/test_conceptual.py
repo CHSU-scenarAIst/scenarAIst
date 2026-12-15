@@ -24,7 +24,8 @@ def test_conceptual_error_logging() -> None:
 )
 def test_conceptual_agent_from_current_config() -> None:
     """[Надёжность]: агент собирается из текущей конфигурации и готов к запросу."""
-    agent = ScenarAIstAgent().build()
+    agent = ScenarAIstAgent()
+    agent.build()
     nodes = set(agent.agent.get_graph().nodes)
     check = "chat_node" in nodes and "__start__" in nodes and "__end__" in nodes
     print(

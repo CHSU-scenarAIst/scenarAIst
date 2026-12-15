@@ -5,7 +5,7 @@
 
 import logging
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any
 
 from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
+# ! [AI Note] Секция не_добавлять_в / удалить_из документации
 def _is_retryable_api_error(error: BaseException) -> bool:
     """Return whether an exception is likely to be a transient provider/API failure."""
     status_code = getattr(error, "status_code", None)
@@ -36,7 +37,13 @@ def _is_retryable_api_error(error: BaseException) -> bool:
 
     error_name = type(error).__name__.casefold()
     return any(
-        token in error_name for token in ("timeout", "connection", "connect", "temporarilyunavailable")
+        token in error_name
+        for token in (
+            "timeout",
+            "connection",
+            "connect",
+            "temporarilyunavailable",
+        )
     )
 
 
@@ -45,32 +52,27 @@ class ScenarAIstAgent:
 
     def __init__(
         self,
-        progress_callback: Callable[[int, int, str], None] | None = None,
+        on_progress: Callable[[int, int, str], None] | None = None,
     ) -> None:
-        model = AgentModelBuilder(progress_callback=progress_callback).build()
+        self.model = AgentModelBuilder()
+        self.model.build(on_progress)
         # * Инструменты агента.
-        self._tools = AgentToolsBuilder().build(data=model.actions_data)
+        self._tools = AgentToolsBuilder().build(data=self.model.actions_data)
         # * Агент-Сценарист.
-        self._agent_llm = model.chat.bind_tools(self._tools)
+        self._agent_llm = self.model.chat.bind_tools(self._tools)
         # * Главные инструкции агента
-        self._system_prompt = SYSTEM_PROMPT + "<user>" + model.chat_cfg.system_prompt + "</user>"
-        # * Обработчики эмбеддингов документов.
-        self._retrievers = model.retrievers
-        # * Векторное хранилище эмбеддингов
-        self._vector_store = model.vector_store
-        # * Максимальное число вызовов в одном ответе агента.
-        self._max_invokes = model.chat_cfg.max_invokes
-        LOGGER.info(model.chat_cfg.model_dump_json())
-        if e_cfg := model.embed_cfg:
+        self.system_prompt = SYSTEM_PROMPT + "<user>" + self.model.chat_cfg.system_prompt + "</user>"
+        LOGGER.info(self.model.chat_cfg.model_dump_json())
+        if e_cfg := self.model.embed_cfg:
             LOGGER.info(e_cfg.model_dump_json())
 
-    def build(self) -> Self:
+    def build(self) -> None:
         """Сборка ИИ-агента."""
 
         builder = StateGraph(AgentState)
         builder.add_node(CHAT_NODE, self._chat_node)
 
-        if self._retrievers:
+        if self.model.retrievers:
             builder.add_node(RETRIVE_NODE, self._retrieve_node)
             builder.add_edge(START, RETRIVE_NODE)
             builder.add_edge(RETRIVE_NODE, CHAT_NODE)
@@ -88,19 +90,14 @@ class ScenarAIstAgent:
 
         self.agent = builder.compile()
         LOGGER.debug("StateGraph (mermaid)\n%s", self.agent.get_graph().draw_mermaid())
-        return self
 
     def invoke(self, task: str, min_steps: int, instruct: str) -> str:
         """API для отправки запросов ИИ-агенту."""
 
-        LOGGER.info(
-            "[invoke] -- Task: '%.90s...', min_step: '%s', instruct: '%s'",
-            task,
-            min_steps,
-            instruct,
-        )
+        msg = "[invoke] -- Task: '%.90s...', min_step: '%s', instruct: '%s'"
+        LOGGER.info(msg, task, min_steps, instruct)
         # * Минимальное число Шагов в Сценарии.
-        self._min_steps = min_steps
+        self._min_steps = max(0, min_steps)
         try:
             state = AgentState.from_back_request(task, instruct)
             if (count := state.response.count_steps()) <= 0:
@@ -111,16 +108,16 @@ class ScenarAIstAgent:
             task += f"<instruct>{instruct}</instruct>" if instruct else ""
             state = AgentState.from_task(task)
 
-        state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
-        state.invokes_max = self._max_invokes
+        state.messages = [SystemMessage(self.system_prompt), HumanMessage(task)]
+        state.invokes_max = self.model.chat_cfg.max_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
             data = self.agent.invoke(input=state)
-        except Exception:
-            LOGGER.exception("Не удалось выполнить запрос к агенту.")
+        except Exception as e:
+            LOGGER.exception("Не удалось выполнить запрос к агенту.", exc_info=e)
             state.response.answer = (
-                "Не удалось получить ответ от языковой модели. "
-                "Проверьте подключение и настройки провайдера и повторите запрос."
+                "Не удалось получить ответ от языковой модели."
+                " Проверьте подключение и настройки провайдера и повторите запрос."
             )
             return state.response.serialize()
 
@@ -130,17 +127,23 @@ class ScenarAIstAgent:
         return scenario
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    def close(self) -> None:
+        self.model.close()
+
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
         docs: list[Document] = []
-        for retriever in self._retrievers:
+        for retriever in self.model.retrievers:
             try:
                 docs.extend(self._invoke_retriever(retriever, response.query))
             except Exception:
                 LOGGER.exception("Не удалось получить контекст из одного из RAG-источников.")
+        # TODO дополнительно ранжировать суммарно топ 5 релевантных чанков из всех источников.
         LOGGER.info(
             "Контекст собран из %d документов:\n%s",
             len(docs),
+            # TODO "..." при длинне чанка больше 50
             "\n".join(f"- {d} [{len(d.page_content)} симв.]" for d in docs),
         )
         sources = {
@@ -151,7 +154,7 @@ class ScenarAIstAgent:
             for i, d in enumerate(docs, start=1)
         }
         response.sources = sources
-        if self._retrievers and not docs:
+        if self.model.retrievers and not docs:
             LOGGER.warning("По запросу не найдено документов в подключённых базах знаний.")
         LOGGER.info(LOG_PATTERN, RETRIVE_NODE, sources)
         return {
@@ -163,29 +166,29 @@ class ScenarAIstAgent:
         prompt = [*state.messages]
         if response.sources:
             prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
-        elif self._retrievers:
+        elif self.model.retrievers:
             prompt.append(
                 HumanMessage(
-                    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>\n"
-                    "Поиск по подключённым базам знаний не вернул документов. "
-                    "Не утверждай, что знаешь содержимое или охват базы. "
-                    "Если вопрос касается её содержимого или конкретного устройства, "
-                    "прямо сообщи, что релевантные документы не найдены. "
-                    "Общие сведения можно приводить только с явной пометкой, "
-                    "что они не получены из базы знаний."
+                    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"
+                    " Поиск по подключённым базам знаний не вернул документов."
+                    " Не утверждай, что знаешь содержимое или охват базы."
+                    " Если вопрос касается её содержимого или конкретного устройства,"
+                    " прямо сообщи, что релевантные документы не найдены."
+                    " Общие сведения можно приводить только с явной пометкой,"
+                    " что они не получены из базы знаний."
                 )
             )
         else:
             prompt.append(
                 HumanMessage(
-                    "<retrieval_status>NOT_CONFIGURED</retrieval_status>\n"
-                    "Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
+                    "<retrieval_status>NOT_CONFIGURED</retrieval_status>"
+                    " Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
                 )
             )
         if self._min_steps > response.count_steps():
-            mes = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
-            sys_mes = HumanMessage(mes)
-            prompt.append(sys_mes)
+            msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
+            sys_msg = HumanMessage(msg)
+            prompt.append(sys_msg)
         result = self._invoke_llm(prompt)
         last_message = str(result.content)
         response.answer = last_message
@@ -218,11 +221,6 @@ class ScenarAIstAgent:
         """Invoke a vector retriever with retries for transient embedding API failures."""
         return retriever.invoke(query)
 
-    def close(self) -> None:
-        """Release persistent resources owned by the agent."""
-        if self._vector_store is not None:
-            self._vector_store.close()
-
     def _router_node(self, state: AgentState) -> str:
         invokes_count = state.invokes_count
         invokes_max = state.invokes_max
@@ -249,6 +247,8 @@ class ScenarAIstAgent:
         LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
         return END
 
+
+# ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 LOG_PATTERN = "[%s] -- %s"
 LOG_ROUTE = "[%s] --> [%s]"

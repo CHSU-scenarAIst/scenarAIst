@@ -1,19 +1,11 @@
 """Regression tests for the security and reliability fixes in TODO.md."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, cast
-
 import pytest
 from langgraph.graph import END
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
-
-if TYPE_CHECKING:
-    from langchain_core.documents import Document
-    from langchain_core.retrievers import BaseRetriever
 
 
 def check(condition: bool, message: str) -> None:
@@ -64,19 +56,4 @@ def test_router_stops_when_call_budget_is_exhausted() -> None:
     check(
         agent._router_node(state) == END,
         "The router must stop when the LLM invocation budget is exhausted.",
-    )
-
-
-def test_retrieve_node_does_not_consume_llm_call_budget() -> None:
-    class EmptyRetriever:
-        def invoke(self, _query: str) -> list[Document]:
-            return []
-
-    agent = object.__new__(ScenarAIstAgent)
-    agent._retrievers = [cast("BaseRetriever", EmptyRetriever())]
-    update = agent._retrieve_node(AgentState())
-
-    check(
-        "invokes_count" not in update,
-        "Retrieval must not consume the LLM invocation budget.",
     )

@@ -1,6 +1,6 @@
 """
 Qdrant Local adapter for application-level vector operations.
-! [AI Note]: Не добавляй ы документацию этот модуль.
+! [AI Note]: Не добавляй в документацию этот модуль.
 """
 
 import json

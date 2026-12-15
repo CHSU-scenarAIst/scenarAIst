@@ -1,14 +1,12 @@
 """Тесты локального backend эмбеддингов Sentence Transformers."""
 
-from __future__ import annotations
-
 import sys
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 
-from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
+from src.agent.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
 from src.agent.model import EmbeddingConfig, Providers
 from src.agent.vec_db import CollectionConfig
 
@@ -53,7 +51,7 @@ def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest
     module.__dict__["SentenceTransformer"] = FakeSentenceTransformer
     monkeypatch.setitem(sys.modules, "sentence_transformers", module)
 
-    embeddings = SentenceTransformerEmbeddings(dimensions=TEST_VECTOR_DIMENSION, batch_size=8)
+    embeddings = LocalTransformerEmbeddings(dims=TEST_VECTOR_DIMENSION, batch_size=8)
     document_vectors = embeddings.embed_documents(["doc"])
     query_vector = embeddings.embed_query("q")
 
@@ -61,7 +59,7 @@ def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest
     if model is None:
         raise AssertionError("Fake SentenceTransformer was not initialized.")
 
-    check(model.model_name == DEFAULT_SENTENCE_TRANSFORMER_MODEL, "Unexpected model name.")
+    check(model.model_name == DEFAULT_MODEL, "Unexpected model name.")
     check(model.device == "cpu", "The local model must run on CPU.")
     check(model.truncate_dim == TEST_VECTOR_DIMENSION, "The configured vector dimension was not applied.")
     check(document_vectors == [[3.0] * TEST_VECTOR_DIMENSION], "Unexpected document embedding.")
@@ -77,7 +75,7 @@ def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest
 
 def test_sentence_transformer_rejects_unsupported_dimensions() -> None:
     with pytest.raises(ValueError, match="32, 64, 128, 256"):
-        SentenceTransformerEmbeddings(dimensions=1024, batch_size=4)
+        LocalTransformerEmbeddings(dims=1024, batch_size=4)
 
 
 def test_local_provider_defaults_to_user2_small_dimension() -> None:
@@ -85,7 +83,7 @@ def test_local_provider_defaults_to_user2_small_dimension() -> None:
     remote = EmbeddingConfig(provider=Providers.OPENAI)
 
     check(local.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small must default to its native vector dimension.")
-    check(local.resolved_model == DEFAULT_SENTENCE_TRANSFORMER_MODEL, "USER2-small default model is missing.")
+    check(local.resolved_model == DEFAULT_MODEL, "USER2-small default model is missing.")
     check(remote.dim == REMOTE_DEFAULT_DIMENSION, "The OpenAI embeddings default must remain unchanged.")
 
 
@@ -102,7 +100,7 @@ def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path)
     )
     check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small must use its native default dimension.")
     check(
-        config.resolved_model == DEFAULT_SENTENCE_TRANSFORMER_MODEL,
+        config.resolved_model == DEFAULT_MODEL,
         "The local USER2-small model must be selected by default.",
     )
 

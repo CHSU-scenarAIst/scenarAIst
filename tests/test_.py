@@ -1,7 +1,5 @@
 """Тесты соответствия работы программы требованиям из ТЗ"""
 
-from __future__ import annotations
-
 import json
 import logging
 from types import SimpleNamespace
@@ -26,7 +24,6 @@ from src.agent.tools import (
     update_step,
 )
 from src.agent.vec_db import ALLOWED_EXTS, CollectionConfig, VectorStoreBuilder
-from src.ui.handler import HandlerBackend, InvokeAgent
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -71,17 +68,6 @@ def get_update(result: Command[Any]) -> dict[str, Any]:
     if not isinstance(update, dict):
         raise TypeError(f"Обновление состояния не словарь: {type(update)}.")
     return update
-
-
-def make_handler() -> HandlerBackend:
-    """Создать обработчик сигналов UI с каталогом ответов во временном каталоге."""
-
-    class TestInvoke(InvokeAgent):
-        def invoke(self, task: str, min_steps: int, add_instruct: str) -> str:
-            return f"Вызов агента с параметрами: {task}, {min_steps}, {add_instruct}"
-
-    invoker = TestInvoke()
-    return HandlerBackend(invoker=invoker, write_response=False)
 
 
 # * Требования к функциональным характеристикам.

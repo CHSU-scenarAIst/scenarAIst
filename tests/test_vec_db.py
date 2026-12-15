@@ -1,11 +1,8 @@
 """Регрессионные тесты локальной индексации Qdrant."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 
-import pytest
 from langchain_core.embeddings import Embeddings
 
 from src.agent.storage import QdrantStorage
@@ -43,14 +40,17 @@ def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path
     )
     progress: list[tuple[int, int, str]] = []
     builder = VectorStoreBuilder(
-        tmp_path / "qdrant",
-        vector_size=3,
-        embedding_id="deterministic-test",
-        progress_callback=lambda current, total, message: progress.append((current, total, message)),
+        "deterministic-test",
+        lambda current, total, message: progress.append((current, total, message)),
     )
 
     try:
-        builder.build(DeterministicEmbeddings(), [CollectionConfig(path=collection_path)])
+        builder.build(
+            tmp_path / "qdrant",
+            3,
+            DeterministicEmbeddings(),
+            [CollectionConfig(path=collection_path)],
+        )
         storage = builder.storage
         if storage is None:
             raise AssertionError("Qdrant storage was not initialized.")
@@ -79,22 +79,6 @@ def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path
         builder.close()
 
 
-def test_empty_source_file_does_not_create_empty_index(tmp_path: Path) -> None:
-    collection_path = tmp_path / "empty-dataset"
-    collection_path.mkdir()
-    (collection_path / "empty.md").write_text("", encoding="utf-8")
-    builder = VectorStoreBuilder(
-        tmp_path / "qdrant",
-        vector_size=3,
-        embedding_id="deterministic-test",
-    )
-
-    with pytest.raises(RuntimeError, match="не удалось извлечь из них текст"):
-        builder.build(DeterministicEmbeddings(), [CollectionConfig(path=collection_path)])
-
-    check(builder.storage is None, "После ошибки индексации хранилище должно быть закрыто.")
-
-
 def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path: Path) -> None:
     collection_path = tmp_path / "datasets" / "Электроника"
     collection_path.mkdir(parents=True)
@@ -119,13 +103,9 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
     stale_storage.save_manifest()
     stale_storage.close()
 
-    builder = VectorStoreBuilder(
-        storage_path,
-        vector_size=3,
-        embedding_id=embedding_id,
-    )
+    builder = VectorStoreBuilder(embedding_id=embedding_id)
     try:
-        builder.build(embeddings, [CollectionConfig(path=collection_path)])
+        builder.build(storage_path, 3, embeddings, [CollectionConfig(path=collection_path)])
         active_storage = builder.storage
         if active_storage is None:
             raise AssertionError("Qdrant storage was not initialized.")

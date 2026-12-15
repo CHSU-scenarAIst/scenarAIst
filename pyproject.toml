@@ -4,7 +4,7 @@ build-backend = "hatchling.build"   # Бэкенд сборки
 
 [project]
 name = "scenaraist"
-version = "0.4.0"
+version = "0.6.0"
 requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
@@ -46,7 +46,6 @@ source = ["src"]                    # ???
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]                  # ???
-# include = ["src/ui/qml"]
 
 [tool.mypy]
 python_version = "3.14"         # Версия Python для анализа

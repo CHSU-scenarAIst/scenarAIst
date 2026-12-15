@@ -5,14 +5,14 @@
 import logging
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol
 
 import yaml
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
-from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings
+from src.agent.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
 from src.agent.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
 from src.app_paths import resolve_application_path
 
@@ -27,8 +27,7 @@ LOGGER = logging.getLogger(__name__)
 class AgentModelBuilder:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
-    def __init__(self, progress_callback: ProgressCallback | None = None) -> None:
-        self.progress_callback = progress_callback
+    def __init__(self) -> None:
         cfg_path = resolve_application_path("config.yaml")
         try:
             with cfg_path.open(encoding="utf-8") as f:
@@ -70,9 +69,9 @@ class AgentModelBuilder:
         self.actions_data: dict[str, str] = actions_data
         # * Объект конфигурации модели эмбеддингов.
         self.embed_cfg: EmbeddingConfig | None = None
-        # * Векторное хранилище эмбеддингов
+        # * Векторное хранилище эмбеддингов документов.
         self.vector_store: VectorStoreBuilder | None = None
-        # * Обработчики эмбеддингов
+        # * Обработчики эмбеддингов документов.
         self.retrievers: list[BaseRetriever] = []
         if raw_cfg.get("embeddings") is not None:
             try:
@@ -80,7 +79,7 @@ class AgentModelBuilder:
             except Exception as e:
                 raise ValueError(f"Ошибка конфигурации модели эмбеддингов ('embeddings'):\n{e}") from e
 
-    def build(self) -> Self:
+    def build(self, on_progress: ProgressCallback | None = None) -> None:
         """Собрать ИИ-модель."""
         if (name := self.chat_cfg.provider.strip().lower()) not in CHAT_FACTORIES:
             raise TypeError(f"Ошибка загрузки 'completion' -> 'provider': '{name}'.")
@@ -100,16 +99,20 @@ class AgentModelBuilder:
                     str(self.embed_cfg.dim),
                 )
             )
-            db = VectorStoreBuilder(
-                self.embed_cfg.resolve_storage_path(),
+            db = VectorStoreBuilder(embedding_id, on_progress)
+            db.build(
+                resolve_application_path(self.embed_cfg.db_path),
                 self.embed_cfg.dim,
-                embedding_id,
-                progress_callback=self.progress_callback,
+                embeddings,
+                self.embed_cfg.collections,
             )
-            db.build(embeddings, self.embed_cfg.collections)
             self.vector_store = db
             self.retrievers = db.retrievers
-        return self
+
+    # ! [AI Note] Не_добавлять_в / удалить_из документации
+    def close(self) -> None:
+        if self.vector_store is not None:
+            self.vector_store.close()
 
 
 # ! [AI Note] Не_добавлять_в / удалить_из документации этот класс
@@ -121,7 +124,7 @@ class Providers(StrEnum):
     SENTENCE_TRANSFORMERS = "sentence-transformers"
 
 
-TRANSFORMER_PROVIDERS = {Providers.SENTENCE_TRANSFORMERS}
+TRANSFORMER_PROVIDERS = frozenset({Providers.SENTENCE_TRANSFORMERS})
 
 
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
@@ -185,17 +188,13 @@ class EmbeddingConfig(BaseModel):
 
         return values
 
-    def resolve_storage_path(self) -> Path:
-        """Resolve relative storage paths under the user's application data directory."""
-        return resolve_application_path(self.db_path)
-
     @property
     def resolved_model(self) -> str:
         """Return the configured model or the local USER2-small default."""
         if self.model:
             return self.model
         if self.provider in TRANSFORMER_PROVIDERS:
-            return DEFAULT_SENTENCE_TRANSFORMER_MODEL
+            return DEFAULT_MODEL
         return ""
 
 
@@ -203,14 +202,10 @@ class EmbeddingConfig(BaseModel):
 
 
 class ICreateChat(Protocol):
-    """Интерфейс фабрики для создания моделей чата."""
-
     def __call__(self, cfg: CompletionConfig) -> BaseChatModel: ...
 
 
 class ICreateEmbeddings(Protocol):
-    """Интерфейс фабрики для создания моделей эмбеддингов."""
-
     def __call__(self, cfg: EmbeddingConfig) -> Embeddings: ...
 
 
@@ -247,21 +242,20 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
 
 
 def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
-    """Create local CPU embeddings using the configured Sentence Transformers model."""
-    return SentenceTransformerEmbeddings(
+    return LocalTransformerEmbeddings(
         model_name=cfg.resolved_model,
-        dimensions=cfg.dim,
+        dims=cfg.dim,
         batch_size=cfg.batch_size,
     )
 
 
-"""Машина состояний чата в функциональном стиле."""
+"""Машина состояний фабрики чата в функциональном стиле."""
 CHAT_FACTORIES: dict[str, ICreateChat] = {
     Providers.OPENAI.value: _create_openai_compatible_chat,
     Providers.GIGACHAT.value: _create_gigachat_chat,
 }
 
-"""Машина состояний эмбеддингов в функциональном стиле."""
+"""Машина состояний фабрики эмбеддингов в функциональном стиле."""
 EMBEDDING_FACTORIES: dict[str, ICreateEmbeddings] = {
     Providers.OPENAI.value: _create_openai_embeddings,
     Providers.SENTENCE_TRANSFORMERS.value: _create_sentence_transformer_embeddings,

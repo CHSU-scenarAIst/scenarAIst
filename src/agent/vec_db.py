@@ -8,7 +8,6 @@
 import hashlib
 import logging
 from collections.abc import Callable
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document
@@ -21,18 +20,18 @@ from src.app_paths import resolve_application_path
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
+    from pathlib import Path
 
     from langchain_core.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 
-ALLOWED_EXTS = {".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"}
-TEXT_EXTS = {".txt", ".md", ".csv"}
+ALLOWED_EXTS = frozenset({".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"})
+TEXT_EXTS = frozenset({".txt", ".md", ".csv"})
 MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 
 ProgressCallback = Callable[[int, int, str], None]
-FileProgressCallback = Callable[[Path], None]
 
 
 class CollectionConfig(BaseModel):
@@ -40,7 +39,7 @@ class CollectionConfig(BaseModel):
 
     # ! [AI Note] В документации тип `str`.
     path: Path = Field(description="Путь к папке с документами коллекции.")
-    top_k: int = Field(default=5, ge=1, description="Сколько наиболее близких чанков возвращать.")
+    top_k: int = Field(default=3, ge=1, description="Сколько наиболее близких чанков возвращать.")
     chunk_size: int = Field(default=512, ge=1, description="Размер чанка (в символах).")
     chunk_overlap: int = Field(default=64, ge=0, description="Перекрытие чанков для сохранения контекста.")
 
@@ -68,31 +67,29 @@ class VectorStoreBuilder:
 
     def __init__(
         self,
-        storage_path: Path,
-        vector_size: int,
         embedding_id: str,
-        progress_callback: ProgressCallback | None = None,
+        on_progress: ProgressCallback | None = None,
     ) -> None:
-        self.storage_path = storage_path
-        self.vector_size = vector_size
         self.embedding_id = embedding_id
-        self.progress_callback = progress_callback
+        self.on_progress = on_progress
         self.storage: QdrantStorage | None = None
         self.retrievers: list[BaseRetriever] = []
 
-    def _notify_progress(self, current: int, total: int, message: str) -> None:
-        if self.progress_callback is not None:
-            self.progress_callback(current, total, message)
-
-    def build(self, embeddings: Embeddings, collections: list[CollectionConfig]) -> None:
+    def build(
+        self,
+        path: Path,
+        dim: int,
+        embeddings: Embeddings,
+        collections: list[CollectionConfig],
+    ) -> None:
         """Создать или обновить коллекции и поисковые обработчики."""
         if self.storage is not None:
             raise RuntimeError("Векторное хранилище уже инициализировано.")
 
         self._notify_progress(0, 0, "Проверка модели эмбеддингов...")
         dimension = len(embeddings.embed_query("ScenarAIst dimension check"))
-        if dimension != self.vector_size:
-            raise ValueError(f"Размерность embeddings={dimension}, ожидалось {self.vector_size}.")
+        if dimension != dim:
+            raise ValueError(f"Размерность embeddings={dimension}, ожидалось {dim}.")
 
         prepared = [(config, self._list_files(config.path)) for config in collections]
         total_files = sum(len(files) for _, files in prepared)
@@ -100,7 +97,7 @@ class VectorStoreBuilder:
         progress_total = max(total_steps, 1)
         self._notify_progress(0, progress_total, f"Найдено документов: {total_files}")
 
-        storage = QdrantStorage(self.storage_path, embeddings, self.vector_size)
+        storage = QdrantStorage(path, embeddings, dim)
         self.storage = storage
         self.retrievers.clear()
         processed_files = 0
@@ -161,26 +158,11 @@ class VectorStoreBuilder:
                 self._notify_progress(1, 1, "Коллекции для индексации не настроены.")
             else:
                 self._notify_progress(progress_total, progress_total, "Индексация завершена.")
-        except Exception:
+        except Exception as e:
             storage.close()
             self.storage = None
             self.retrievers.clear()
-            raise
-
-    def close(self) -> None:
-        """Корректно закрыть векторное хранилище."""
-        if self.storage is not None:
-            self.storage.close()
-            self.storage = None
-
-    @staticmethod
-    def _list_files(path: Path) -> list[Path]:
-        """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
-        return sorted(
-            file_path
-            for file_path in path.rglob("*")
-            if file_path.is_file() and file_path.suffix.lower() in ALLOWED_EXTS
-        )
+            raise e
 
     def _iter_docs(
         self,
@@ -188,7 +170,7 @@ class VectorStoreBuilder:
         chunk_size: int,
         chunk_overlap: int,
         files: list[Path],
-        on_file_processed: FileProgressCallback | None = None,
+        on_processed: Callable[[Path], None] | None = None,
     ) -> Iterator[Document]:
         """Загрузить и разбить документы на фрагменты."""
         text_splitter = RecursiveCharacterTextSplitter(
@@ -246,8 +228,29 @@ class VectorStoreBuilder:
             except Exception:
                 LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
             finally:
-                if on_file_processed is not None:
-                    on_file_processed(file_path)
+                if on_processed is not None:
+                    on_processed(file_path)
+
+    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    def close(self) -> None:
+        """Корректно закрыть векторное хранилище."""
+        if self.storage is not None:
+            self.storage.close()
+            self.storage = None
+
+    def _notify_progress(self, current: int, total: int, message: str) -> None:
+        if self.on_progress is not None:
+            self.on_progress(current, total, message)
+
+    @staticmethod
+    def _list_files(path: Path) -> list[Path]:
+        """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
+        return sorted(
+            file_path
+            for file_path in path.rglob("*")
+            if file_path.is_file() and file_path.suffix.lower() in ALLOWED_EXTS
+        )
 
     def _reindex(
         self,
@@ -298,6 +301,7 @@ class VectorStoreBuilder:
         try:
             if documents:
                 self.storage.add_documents(name, documents)
+
             self.storage.manifest["collections"][key] = {
                 "current_hash": digest,
                 "collection_name": name,
@@ -308,9 +312,9 @@ class VectorStoreBuilder:
                 "embedding_id": self.embedding_id,
             }
             self.storage.save_manifest()
-        except Exception:
+        except Exception as e:
             self.storage.delete_collection(name)
-            raise
+            raise e
 
         old_name = previous.get("collection_name")
         if isinstance(old_name, str) and old_name != name:
@@ -326,7 +330,6 @@ class VectorStoreBuilder:
 
     @classmethod
     def _calculate_hash(cls, folder_path: Path, files: list[Path] | None = None) -> str:
-        """Посчитать хеш относительных путей и содержимого всех поддерживаемых файлов."""
         hasher = hashlib.sha256()
         for file_path in files if files is not None else cls._list_files(folder_path):
             if file_path.is_symlink():

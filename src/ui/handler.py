@@ -2,8 +2,8 @@
 
 import csv
 import logging
-import secrets
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Protocol
 
@@ -114,22 +114,15 @@ class HandlerBackend(QObject):
             if file_path.exists():
                 shutil.copy2(file_path, backup_path)
 
-            for _ in range(10):
-                candidate_path = file_path.with_name(f".{file_path.name}.{secrets.token_hex(16)}.tmp")
-                try:
-                    candidate_path.touch(mode=0o600, exist_ok=False)
-                except FileExistsError:
-                    continue
-
-                temporary_path = candidate_path
-                break
-            else:
-                raise FileExistsError("Не удалось создать уникальный временный файл.")
-
-            if temporary_path is None:
-                raise RuntimeError("Не удалось создать временный файл для сохранения.")
-
-            with temporary_path.open("w", encoding="utf-8") as temporary_file:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=file_path.parent,
+                prefix=f".{file_path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
                 temporary_file.write(response)
 
             temporary_path.replace(file_path)

@@ -29,7 +29,7 @@ class SentenceTransformerEmbeddings(Embeddings):
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            sentence_transformers = cast(Any, import_module("sentence_transformers"))
+            sentence_transformers = cast("Any", import_module("sentence_transformers"))
         except ModuleNotFoundError as error:
             raise RuntimeError(
                 "Для локальных эмбеддингов установите дополнительную зависимость: "
@@ -62,7 +62,7 @@ class SentenceTransformerEmbeddings(Embeddings):
             show_progress_bar=False,
             convert_to_numpy=True,
         )
-        return cast(list[list[float]], vectors.tolist())
+        return cast("list[list[float]]", vectors.tolist())
 
     def embed_query(self, text: str) -> list[float]:
         """Преобразовать поисковый запрос в нормализованный вектор."""

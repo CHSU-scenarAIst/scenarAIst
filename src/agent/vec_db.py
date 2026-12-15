@@ -108,10 +108,7 @@ class VectorStoreBuilder:
         try:
             for config, files in prepared:
                 folder_hash = self._calculate_hash(config.path, files)
-                folder_name = (
-                    f"{folder_hash}:{config.chunk_size}:"
-                    f"{config.chunk_overlap}:{self.embedding_id}"
-                )
+                folder_name = f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}"
                 config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
                 collection_key = str(config.path.expanduser().resolve())
                 state = storage.manifest["collections"].get(collection_key, {})

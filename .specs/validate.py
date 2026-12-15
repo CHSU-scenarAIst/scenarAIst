@@ -13,25 +13,28 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = Path(__file__).resolve().parent
 
 
-def validate_spec(path: Path, seen_modules: set[str]) -> list[str]:
-    """Check YAML structure and that documented symbols exist in the source module."""
-    errors: list[str] = []
+def load_spec(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """Load one YAML specification."""
     try:
         spec: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as error:
-        return [f"{path.name}: не удалось прочитать YAML: {error}"]
-
+        return None, f"{path.name}: не удалось прочитать YAML: {error}"
     if not isinstance(spec, dict):
-        return [f"{path.name}: корень спецификации должен быть YAML-словарём."]
+        return None, f"{path.name}: корень спецификации должен быть YAML-словарём."
+    return spec, None
 
-    module = spec.get("module")
-    if not isinstance(module, str) or not module:
-        return [f"{path.name}: требуется строковое поле module."]
 
+def load_definitions(
+    path: Path,
+    module: str,
+    seen_modules: set[str],
+) -> tuple[dict[str, ast.AST] | None, list[str]]:
+    """Parse a source module and return its top-level class/function definitions."""
     source_path = (ROOT / module).resolve()
     if not source_path.is_relative_to(ROOT) or not source_path.is_file():
-        return [f"{path.name}: исходный модуль не найден или выходит за пределы проекта: {module}"]
+        return None, [f"{path.name}: исходный модуль не найден или выходит за пределы проекта: {module}"]
 
+    errors: list[str] = []
     if module in seen_modules:
         errors.append(f"{path.name}: модуль {module} описан более одного раза.")
     seen_modules.add(module)
@@ -39,54 +42,81 @@ def validate_spec(path: Path, seen_modules: set[str]) -> list[str]:
     try:
         source_tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=module)
     except (OSError, SyntaxError) as error:
-        return [*errors, f"{path.name}: не удалось разобрать {module}: {error}"]
+        return None, [*errors, f"{path.name}: не удалось разобрать {module}: {error}"]
 
     definitions = {
         node.name: node
         for node in source_tree.body
         if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
     }
+    return definitions, errors
 
-    api = spec.get("public_api")
+
+def validate_api_item(path: Path, item: Any, definitions: dict[str, ast.AST]) -> list[str]:
+    """Check one public API declaration against the parsed source module."""
+    if not isinstance(item, dict):
+        return [f"{path.name}: каждый элемент public_api должен быть словарём."]
+
+    name = item.get("name")
+    kind = item.get("kind")
+    if not isinstance(name, str) or not isinstance(kind, str) or kind not in {"class", "function"}:
+        return [f"{path.name}: у элемента public_api требуются name и kind."]
+
+    definition = definitions.get(name)
+    expected = ast.ClassDef if kind == "class" else (ast.FunctionDef, ast.AsyncFunctionDef)
+    if not isinstance(definition, expected):
+        return [f"{path.name}: {kind} {name!r} не найден на верхнем уровне исходного модуля."]
+
+    methods = item.get("methods", [])
+    if not isinstance(methods, list) or not all(isinstance(method, str) for method in methods):
+        return [f"{path.name}: methods для {name!r} должен быть списком имён."]
+    if kind == "function" and methods:
+        return [f"{path.name}: у функции {name!r} не может быть списка methods."]
+    if kind == "function":
+        return []
+
+    available_methods = {
+        node.name
+        for node in definition.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    return [
+        f"{path.name}: метод {name}.{method} не найден в исходном модуле."
+        for method in methods
+        if method not in available_methods
+    ]
+
+
+def validate_public_api(
+    path: Path,
+    api: Any,
+    definitions: dict[str, ast.AST],
+) -> list[str]:
+    """Validate all public API declarations in a specification."""
     if not isinstance(api, list) or not api:
-        return [*errors, f"{path.name}: public_api должен быть непустым списком."]
-
+        return [f"{path.name}: public_api должен быть непустым списком."]
+    errors: list[str] = []
     for item in api:
-        if not isinstance(item, dict):
-            errors.append(f"{path.name}: каждый элемент public_api должен быть словарём.")
-            continue
-
-        name = item.get("name")
-        kind = item.get("kind")
-        if not isinstance(name, str) or not isinstance(kind, str) or kind not in {"class", "function"}:
-            errors.append(f"{path.name}: у элемента public_api требуются name и kind.")
-            continue
-
-        definition = definitions.get(name)
-        expected = ast.ClassDef if kind == "class" else (ast.FunctionDef, ast.AsyncFunctionDef)
-        if not isinstance(definition, expected):
-            errors.append(f"{path.name}: {kind} {name!r} не найден на верхнем уровне {module}.")
-            continue
-
-        methods = item.get("methods", [])
-        if not isinstance(methods, list) or not all(isinstance(method, str) for method in methods):
-            errors.append(f"{path.name}: methods для {name!r} должен быть списком имён.")
-            continue
-        if kind == "function" and methods:
-            errors.append(f"{path.name}: у функции {name!r} не может быть списка methods.")
-            continue
-
-        if kind == "class":
-            available_methods = {
-                node.name
-                for node in definition.body
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            }
-            for method in methods:
-                if method not in available_methods:
-                    errors.append(f"{path.name}: метод {name}.{method} не найден в {module}.")
-
+        errors.extend(validate_api_item(path, item, definitions))
     return errors
+
+
+def validate_spec(path: Path, seen_modules: set[str]) -> list[str]:
+    """Check YAML structure and that documented symbols exist in the source module."""
+    spec, error = load_spec(path)
+    if error is not None:
+        return [error]
+    if spec is None:
+        return []
+
+    module = spec.get("module")
+    if not isinstance(module, str) or not module:
+        return [f"{path.name}: требуется строковое поле module."]
+
+    definitions, errors = load_definitions(path, module, seen_modules)
+    if definitions is None:
+        return errors
+    return [*errors, *validate_public_api(path, spec.get("public_api"), definitions)]
 
 
 def main() -> int:

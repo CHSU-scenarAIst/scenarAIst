@@ -119,6 +119,9 @@ class Providers(StrEnum):
     SENTENCE_TRANSFORMERS = "sentence-transformers"
 
 
+TRANSFORMER_PROVIDERS = {Providers.SENTENCE_TRANSFORMERS}
+
+
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
 # ! один класс """.Конфигурация. Конфигурация работы программы и МоделиИИ."""
 class CompletionConfig(BaseModel):
@@ -164,8 +167,6 @@ class EmbeddingConfig(BaseModel):
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
-    _TRANSFORMERS = {Providers.SENTENCE_TRANSFORMERS}
-
     @model_validator(mode="before")
     @classmethod
     def set_default_provider_for_collections(cls, values: Any) -> Any:
@@ -177,7 +178,7 @@ class EmbeddingConfig(BaseModel):
         if values.get("provider") is None and values.get("collections"):
             values["provider"] = Providers.SENTENCE_TRANSFORMERS
 
-        if values.get("provider") in cls._TRANSFORMERS:
+        if values.get("provider") in TRANSFORMER_PROVIDERS:
             values.setdefault("dim", 384)
 
         return values
@@ -194,7 +195,7 @@ class EmbeddingConfig(BaseModel):
         """Return the configured model or the local USER2-small default."""
         if self.model:
             return self.model
-        if self.provider in self._TRANSFORMERS:
+        if self.provider in TRANSFORMER_PROVIDERS:
             return DEFAULT_SENTENCE_TRANSFORMER_MODEL
         return ""
 

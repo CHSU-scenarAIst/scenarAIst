@@ -74,9 +74,7 @@ def validate_api_item(path: Path, item: Any, definitions: dict[str, ast.AST]) ->
         return [f"{path.name}: у функции {name!r} не может быть списка methods."] if methods else []
 
     available_methods = {
-        node.name
-        for node in definition.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        node.name for node in definition.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     return [
         f"{path.name}: метод {name}.{method} не найден в исходном модуле."

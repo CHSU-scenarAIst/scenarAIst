@@ -74,4 +74,4 @@ class SentenceTransformerEmbeddings(Embeddings):
             show_progress_bar=False,
             convert_to_numpy=True,
         )
-        return cast(list[list[float]], vectors.tolist())[0]
+        return cast("list[list[float]]", vectors.tolist())[0]

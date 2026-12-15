@@ -95,7 +95,6 @@ def test_empty_source_file_does_not_create_empty_index(tmp_path: Path) -> None:
     check(builder.storage is None, "После ошибки индексации хранилище должно быть закрыто.")
 
 
-
 def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path: Path) -> None:
     collection_path = tmp_path / "datasets" / "Электроника"
     collection_path.mkdir(parents=True)

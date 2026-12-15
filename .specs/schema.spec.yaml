@@ -1,0 +1,79 @@
+module: src/agent/schema.py
+version: "1.0"
+last_updated: "2026-12-15"
+status: draft
+description: "Схемы данных: Step, Scenario, AgentResponse, AgentState, SerializedResponse"
+goal: >
+  Определить структуры данных для сценариев, шагов и состояния агента.
+  Ядро контрактов данных — все остальные модули зависят от этих схем.
+
+public_api:
+  - name: Step
+    type: class
+    params:
+      id: "str (auto UUID)"
+      actor: "str"
+      target: "str"
+      action: "ActionT (StrEnum)"
+    invariants:
+      - "id уникален в рамках Scenario"
+      - "action строго типизирован через StrEnum"
+
+  - name: Scenario
+    type: class
+    params:
+      steps: "list[Step[str]]"
+
+  - name: AgentResponse
+    type: class
+    params:
+      query: "str"
+      answer: "str"
+      sources: "dict[int, dict[str, str]]"
+      scenario: "Scenario"
+    properties:
+      - "steps (getter/setter)"
+      - "find(id) -> int | None"
+      - "count_steps() -> int"
+      - "serialize() -> str"
+    invariants:
+      - "Индексы перестраиваются через _rebuild_indexes()"
+      - "Дубликаты ID логируются WARNING"
+
+  - name: AgentState
+    type: class
+    params:
+      messages: "list[AnyMessage] (annotated add_messages)"
+      response: "AgentResponse"
+      invokes_count: "int (annotated operator.add)"
+      invokes_max: "int"
+    factory_methods:
+      - "from_back_request(task, instruct) -> Self"
+      - "from_task(task) -> Self"
+
+  - name: SerializedResponse
+    type: class
+    params:
+      query: "str"
+      answer: "str"
+      sources: "dict[int, dict[str, str]]"
+      steps: "list[SerStep]"
+
+  - name: SerStep
+    type: class
+    extends: "Step[str]"
+    params:
+      order: "int (1-based)"
+
+dependencies:
+  - "langchain.messages.AnyMessage"
+  - "langgraph.graph.add_messages"
+  - "pydantic.BaseModel, Field, PrivateAttr, model_validator"
+  - "uuid"
+  - "operator"
+  - "logging"
+
+immutable:
+  - "Сигнатуры публичных полей (контракт с UI и API)"
+  - "Поведение _steps_indexes (O(1) поиск)"
+  - "Формат serialize() (контракт с тренером)"

@@ -142,7 +142,7 @@ class CompletionConfig(BaseModel):
         le=100,
         description="Максимальное число вызовов в одном ответе агента (1–100).",
     )
-    timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
+    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
     system_prompt: str = Field(default="You are a helpful assistant.", description="Системный промпт.")
     actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
 
@@ -159,18 +159,14 @@ class EmbeddingConfig(BaseModel):
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
+    dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
     db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
-
-    def resolve_storage_path(self) -> Path:
-        """Resolve relative storage paths under the user's application data directory."""
-        path = self.db_path.expanduser()
-        if path.is_absolute():
-            return path
-        return Path(user_data_path("scenarAIst", "CHSU")) / path
-
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
-    timeout: int = Field(default=60, description="Время ожидания ответа от запроса к API, в секундах.")
+    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
+
+    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    TRANSFORMERS = {Providers.SENTENCE_TRANSFORMERS}
 
     @model_validator(mode="before")
     @classmethod
@@ -183,17 +179,24 @@ class EmbeddingConfig(BaseModel):
         if values.get("provider") is None and values.get("collections"):
             values["provider"] = Providers.SENTENCE_TRANSFORMERS
 
-        if values.get("provider") == Providers.SENTENCE_TRANSFORMERS:
+        if values.get("provider") in cls.TRANSFORMERS:
             values.setdefault("dim", 384)
 
         return values
+
+    def resolve_storage_path(self) -> Path:
+        """Resolve relative storage paths under the user's application data directory."""
+        path = self.db_path.expanduser()
+        if path.is_absolute():
+            return path
+        return Path(user_data_path("scenarAIst", "CHSU")) / path
 
     @property
     def resolved_model(self) -> str:
         """Return the configured model or the local USER2-small default."""
         if self.model:
             return self.model
-        if self.provider == Providers.SENTENCE_TRANSFORMERS:
+        if self.provider in self.TRANSFORMERS:
             return DEFAULT_SENTENCE_TRANSFORMER_MODEL
         return ""
 

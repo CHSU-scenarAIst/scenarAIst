@@ -23,8 +23,18 @@ dependencies = [
 
 [project.optional-dependencies]
 local-embeddings = [
-    "sentence-transformers>=6.3.0,<7.0.0",
-    "torch>=2.11.0", # Direct dependency so uv applies the CPU-only index source.
+    "sentence-transformers>=6.3.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.2.0",                              # Статическая проверка типов
+    "pre-commit>=4.6.0",                        # Git hooks
+    "pytest>=9.1.1",                            # Тестирование
+    "pytest-cov>=7.1.0",                        # Покрытие тестами
+    "ruff>=0.17.1",                             # Линтер и форматтер
+    "types-python-dateutil>=2.9.0.20260807",    # Типы для python-dateutil
+    "types-pyyaml>=6.0.12.20261030",            # ???
 ]
 
 [project.scripts]
@@ -38,19 +48,6 @@ source = ["src"]                    # ???
 packages = ["src"]                  # ???
 # include = ["src/ui/qml"]
 
-
-[dependency-groups]
-dev = [
-    "mypy>=2.2.0",                              # Статическая проверка типов
-    "pre-commit>=4.6.0",                        # Git hooks
-    "pytest>=9.1.1",                            # Тестирование
-    "pytest-cov>=7.1.0",                        # Покрытие тестами
-    "ruff>=0.17.1",                             # Линтер и форматтер
-    "types-python-dateutil>=2.9.0.20260807",    # Типы для python-dateutil
-    "types-pyyaml>=6.0.12.20261030",            # ???
-]
-
-# Настройки mypy
 [tool.mypy]
 python_version = "3.14"         # Версия Python для анализа
 strict = true                   # Максимально строгий режим проверки
@@ -58,13 +55,11 @@ warn_unused_configs = true      # Предупреждать о неисполь
 ignore_missing_imports = false  # Все импорты должны быть валидны
 files = ["src", "tests"]        # ???
 
-# Настройки pytest
 [tool.pytest.ini_options]
 pythonpath = ["src"]                # ???
 testpaths = ["tests"]               # Где искать тесты
 python_files = ["test_*.py"]        # Какие файлы считать тестами
 addopts = "--strict-markers -ra"    # ???
-
 
 [tool.ruff]
 target-version = "py314"	# Версия Python, под которую проверяется код
@@ -99,7 +94,12 @@ line-ending = "auto"	            # Автоматически определят
 skip-magic-trailing-comma = false	# Всегда добавлять запятую в многострочных структурах
 
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = [
+  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

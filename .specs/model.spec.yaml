@@ -1,0 +1,98 @@
+module: src/agent/model.py
+version: "1.0"
+last_updated: "2026-12-15"
+status: draft
+description: "Сборщик LLM-модели: конфигурация, фабрики провайдеров, загрузка config.yaml"
+goal: >
+  Сборка LLM-модели: парсинг конфигурации, фабрики провайдеров,
+  инициализация векторного хранилища.
+
+public_api:
+  - name: AgentModelBuilder
+    type: class
+    init: >
+      Загружает config.yaml и actions.yaml.
+      config.yaml обязателен (FileNotFoundError), actions.yaml обязателен.
+      Парсит completion и embeddings через Pydantic model_validate.
+    attributes:
+      - "chat_cfg: CompletionConfig"
+      - "actions_data: dict[str, str]"
+      - "embed_cfg: EmbeddingConfig | None"
+      - "vector_store: VectorStoreBuilder | None"
+      - "retrievers: list[BaseRetriever]"
+    methods:
+      - "build() -> Self"
+    exceptions:
+      - "FileNotFoundError — config.yaml или actions.yaml не найдены"
+      - "ValueError — некорректный YAML или структура"
+      - "TypeError — неизвестный провайдер"
+
+  - name: CompletionConfig
+    type: class
+    extends: "BaseModel"
+    params:
+      provider: "Providers"
+      verify_ssl_certs: "bool (default=True)"
+      base_url: "str | None (default=None)"
+      api_key: "SecretStr (default=SecretStr(api_key))"
+      model: "str | None (default=None)"
+      temperature: "float (default=0.1, 0..1)"
+      max_tokens: "int (default=10000)"
+      max_invokes: "int (default=30, 1..100)"
+      timeout: "int (default=60)"
+      system_prompt: "str (default=You are a helpful assistant.)"
+      actions_path: "str (default=./datasets/actions.yaml)"
+
+  - name: EmbeddingConfig
+    type: class
+    extends: "BaseModel"
+    params:
+      provider: "Providers"
+      base_url: "str | None (default=None)"
+      api_key: "SecretStr (default=SecretStr(api_key))"
+      model: "str | None (default=None)"
+      collections: "list[CollectionConfig] (default=[])"
+      verify_ssl_certs: "bool (default=True)"
+      dim: "int (default=1024, >=1)"
+      db_path: "Path (default=./qdrant)"
+      batch_size: "int (default=4, >=1)"
+      timeout: "int (default=60)"
+    methods:
+      - "resolve_storage_path() -> Path"
+
+  - name: Providers
+    type: class
+    extends: "StrEnum"
+    values:
+      OPENAI: "openai"
+      GIGACHAT: "gigachat"
+
+factories:
+  CHAT_FACTORIES:
+    openai: "_create_openai_compatible_chat(cfg) -> ChatOpenAI"
+    gigachat: "_create_gigachat_chat(cfg) -> GigaChat"
+  EMBEDDING_FACTORIES:
+    openai: "_create_openai_embeddings(cfg) -> OpenAIEmbeddings"
+
+protocols:
+  - name: ICreateChat
+    signature: "def __call__(self, cfg: CompletionConfig) -> BaseChatModel"
+  - name: ICreateEmbeddings
+    signature: "def __call__(self, cfg: EmbeddingConfig) -> Embeddings"
+
+dependencies:
+  - "yaml.safe_load"
+  - "pydantic.BaseModel, Field, SecretStr, model_validator"
+  - "platformdirs.user_data_path"
+  - "langchain_gigachat.GigaChat"
+  - "langchain_openai.ChatOpenAI, OpenAIEmbeddings"
+  - "src.agent.vec_db.CollectionConfig, VectorStoreBuilder"
+
+immutable:
+  - "Формат config.yaml (два блока: completion, embeddings)"
+  - "Поведение resolve_storage_path() (относительные -> user_data_path)"
+  - "Ключи в CHAT_FACTORIES и EMBEDDING_FACTORIES"
+
+notes:
+  - "api_key по умолчанию api_key — это заглушка, не реальный ключ"
+  - "CollectionConfig импортируется из vec_db — обратная зависимость"

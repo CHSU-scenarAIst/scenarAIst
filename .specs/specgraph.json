@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "description": "Граф зависимостей модулей scenarAIst",
+  "nodes": {
+    "schema": {
+      "file": "src/agent/schema.py",
+      "description": "Схемы данных: Step, Scenario, AgentResponse, AgentState, SerializedResponse",
+      "dependencies": [],
+      "depended_by": ["tools", "model", "agent"]
+    },
+    "model": {
+      "file": "src/agent/model.py",
+      "description": "Сборщик LLM-модели: конфигурация, фабрики провайдеров, загрузка config.yaml",
+      "dependencies": ["vec_db"],
+      "depended_by": ["agent"]
+    },
+    "storage": {
+      "file": "src/agent/storage.py",
+      "description": "Адаптер Qdrant Local: CRUD коллекций, манифест, поиск по ID",
+      "dependencies": [],
+      "depended_by": ["vec_db"]
+    },
+    "vec_db": {
+      "file": "src/agent/vec_db.py",
+      "description": "Векторное хранилище: загрузка документов, чанкинг, инкрементальная индексация",
+      "dependencies": ["storage"],
+      "depended_by": ["model"]
+    },
+    "tools": {
+      "file": "src/agent/tools.py",
+      "description": "Инструменты LangGraph: get_scenario, insert_step, update_step, delete_step",
+      "dependencies": ["schema"],
+      "depended_by": ["agent"]
+    },
+    "agent": {
+      "file": "src/agent/agent.py",
+      "description": "LangGraph StateGraph: retrieve_node, chat_node, tool_node, router",
+      "dependencies": ["schema", "model", "tools"],
+      "depended_by": ["handler"]
+    },
+    "handler": {
+      "file": "src/ui/handler.py",
+      "description": "UI-слой: HandlerBackend, UserInterface, Qt сигналы/слоты",
+      "dependencies": ["agent"],
+      "depended_by": []
+    }
+  },
+  "entry_points": ["handler"],
+  "data_flow": [
+    "config.yaml -> model -> vec_db",
+    "model -> agent",
+    "agent -> tools -> schema",
+    "handler -> agent -> model",
+    "vec_db -> storage -> qdrant"
+  ]
+}

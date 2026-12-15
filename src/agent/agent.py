@@ -4,7 +4,6 @@
 """
 
 import logging
-from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Self
 
@@ -17,6 +16,8 @@ from src.agent.model import AgentModelBuilder
 from src.agent.tools import AgentState, AgentToolsBuilder
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from langchain_core.documents import Document
     from langchain_core.retrievers import BaseRetriever
 

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"   # Бэкенд сборки
 [project]
 name = "scenaraist"
 version = "0.4.0"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
     "tenacity>=9.0.0",
@@ -49,7 +49,7 @@ dev = [
 
 # Настройки mypy
 [tool.mypy]
-python_version = "3.13"         # Версия Python для анализа
+python_version = "3.14"         # Версия Python для анализа
 strict = true                   # Максимально строгий режим проверки
 warn_unused_configs = true      # Предупреждать о неиспользуемых настройках
 ignore_missing_imports = false  # Все импорты должны быть валидны
@@ -64,7 +64,7 @@ addopts = "--strict-markers -ra"    # ???
 
 
 [tool.ruff]
-target-version = "py313"	# Версия Python, под которую проверяется код
+target-version = "py314"	# Версия Python, под которую проверяется код
 line-length = 110	        # Максимальная длина строки
 
 [tool.ruff.lint]

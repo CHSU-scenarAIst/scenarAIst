@@ -171,9 +171,19 @@ class VectorStoreBuilder:
                 continue
 
             try:
+                relative_path = file_path.relative_to(path).as_posix()
+                document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
                 loader = UnstructuredLoader(file_path=str(file_path))
                 for document in loader.lazy_load():
-                    yield from text_splitter.split_documents([document])
+                    chunks = text_splitter.split_documents([document])
+                    for index, chunk in enumerate(chunks):
+                        chunk.metadata = {
+                            **chunk.metadata,
+                            "document_id": document_id,
+                            "source_file": relative_path,
+                            "chunk_index": index,
+                        }
+                        yield chunk
             except Exception:
                 LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
 

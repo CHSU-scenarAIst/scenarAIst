@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
 class DeterministicEmbeddings(Embeddings):
     """Небольшая детерминированная модель для тестов без сети."""
 
@@ -53,14 +58,21 @@ def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path
         collection_name = manifest_entry["collection_name"]
         count = storage.client.count(collection_name=collection_name, exact=True).count
 
-        assert count > 0
-        assert manifest_entry["document_count"] == count
-        assert progress[-1][0] == progress[-1][1]
-        assert "завершена" in progress[-1][2].lower()
+        check(count > 0, "Qdrant не сохранил ни одного фрагмента.")
+        check(
+            manifest_entry["document_count"] == count,
+            "Количество фрагментов в манифесте не совпадает с Qdrant.",
+        )
+        check(
+            progress[-1][0] == progress[-1][1],
+            "Индексация не сообщила о завершении прогресса.",
+        )
+        check("завершена" in progress[-1][2].lower(), "Не получено финальное сообщение прогресса.")
 
         results = storage.search(collection_name, "Колонки Bassilisk 666", limit=3)
-        assert results
-        assert "Bassilisk 666" in results[0].page_content
+        if not results:
+            raise AssertionError("Поиск по проиндексированному паспорту не вернул документы.")
+        check("Bassilisk 666" in results[0].page_content, "В выдаче отсутствует ожидаемый паспорт.")
     finally:
         builder.close()
 
@@ -78,4 +90,4 @@ def test_empty_source_file_does_not_create_empty_index(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="не удалось извлечь из них текст"):
         builder.build(DeterministicEmbeddings(), [CollectionConfig(path=collection_path)])
 
-    assert builder.storage is None
+    check(builder.storage is None, "После ошибки индексации хранилище должно быть закрыто.")

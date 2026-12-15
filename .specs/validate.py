@@ -70,10 +70,8 @@ def validate_api_item(path: Path, item: Any, definitions: dict[str, ast.AST]) ->
     methods = item.get("methods", [])
     if not isinstance(methods, list) or not all(isinstance(method, str) for method in methods):
         return [f"{path.name}: methods для {name!r} должен быть списком имён."]
-    if kind == "function" and methods:
-        return [f"{path.name}: у функции {name!r} не может быть списка methods."]
     if kind == "function":
-        return []
+        return [f"{path.name}: у функции {name!r} не может быть списка methods."] if methods else []
 
     available_methods = {
         node.name

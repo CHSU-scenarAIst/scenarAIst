@@ -263,7 +263,7 @@ def test_context_search_accuracy_configurable() -> None:
 def test_llm_provider_validation() -> None:
     """[Поддержка провайдеров LLM-агентов - OpenAI, GigaChat]: неизвестный провайдер отвергается."""
     check(
-        {p.value for p in Providers} == {"openai", "gigachat"},
+        {p.value for p in Providers} == {"openai", "gigachat", "sentence-transformers"},
         f"Набор провайдеров неверен: {Providers}.",
     )
 

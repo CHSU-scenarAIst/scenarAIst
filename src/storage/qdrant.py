@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.documents import Document
@@ -106,9 +107,9 @@ class QdrantStorage:
         self._ensure_open()
         return self.get_vector_store(name).add_documents(documents)
 
-    def delete_documents(self, name: str, ids: list[str | int]) -> bool | None:
+    def delete_documents(self, name: str, ids: Sequence[str | int]) -> bool | None:
         self._ensure_open()
-        return self.get_vector_store(name).delete(ids=ids)
+        return self.get_vector_store(name).delete(ids=list(ids))
 
     def search(
         self,
@@ -123,11 +124,11 @@ class QdrantStorage:
             raise ValueError("Лимит поиска должен быть положительным.")
         return self.get_vector_store(name).similarity_search(query, k=limit, filter=filter)
 
-    def get_by_ids(self, name: str, ids: list[str | int]) -> list[Document]:
+    def get_by_ids(self, name: str, ids: Sequence[str | int]) -> list[Document]:
         self._ensure_open()
         points = self.client.retrieve(
             collection_name=name,
-            ids=ids,
+            ids=list(ids),
             with_payload=True,
             with_vectors=False,
         )

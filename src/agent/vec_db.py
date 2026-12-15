@@ -76,9 +76,7 @@ class VectorStoreBuilder:
             for config in collections:
                 folder_hash = self._calculate_hash(config.path)
                 config_hash = hashlib.sha256(
-                    f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}".encode(
-                        "utf-8"
-                    )
+                    f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}".encode()
                 ).hexdigest()
                 collection_key = str(config.path.expanduser().resolve())
                 state = storage.manifest["collections"].get(collection_key, {})

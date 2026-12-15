@@ -8,6 +8,8 @@ from qdrant_client import models
 
 from src.storage.qdrant import QdrantStorage
 
+EXPECTED_DOCUMENT_COUNT = 2
+
 
 class DeterministicEmbeddings(Embeddings):
     """Small deterministic embedding implementation for isolated tests."""
@@ -34,7 +36,7 @@ def test_qdrant_add_search_filter_and_delete(tmp_path: Path) -> None:
                 Document(page_content="beta", metadata={"kind": "other"}),
             ],
         )
-        if len(ids) != 2:
+        if len(ids) != EXPECTED_DOCUMENT_COUNT:
             raise AssertionError(f"Ожидались два ID документов, получено: {len(ids)}.")
 
         filtered = storage.search(

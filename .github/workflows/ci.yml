@@ -5,79 +5,53 @@ on:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+  workflow_dispatch:
 
-env:
-  PYTHONUNBUFFERED: "1"
-  FORCE_COLOR: "1"
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # ─── lint & format ───────────────────────────────────────────────
-  lint:
-    name: lint
+  checks:
+    name: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: "3.13"
           enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
 
-      - name: Install dependencies
-        run: uv sync --frozen
-
-      - name: Ruff check
-        run: uv run ruff check --output-format=github
-
-      - name: Ruff format
-        run: uv run ruff format --check
-
-  # ─── type checking ──────────────────────────────────────────────
-  typecheck:
-    name: typecheck
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.13"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
-
-      - name: mypy
-        run: uv run mypy
-
-  # ─── tests ──────────────────────────────────────────────────────
-  test:
-    name: test (py${{ matrix.python }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.13"]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          python-version: ${{ matrix.python }}
-          enable-cache: true
+      - name: Install project Python
+        run: uv python install
 
       - name: Install Qt runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes libegl1 libgl1
+          sudo apt-get install --no-install-recommends --yes libegl1 libgl1 libxkbcommon0
 
-      - name: Install dependencies
-        run: uv sync --frozen
+      - name: Resolve dependencies and install project
+        run: uv sync --all-groups
 
-      - name: Run tests with coverage
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy
+
+      - name: Tests with coverage
         run: |
           uv run pytest \
             --strict-markers \
@@ -87,55 +61,8 @@ jobs:
             --cov-report=xml \
             -v
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
-        with:
-          fail_ci_if_error: false
-          files: ./coverage.xml
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-  # ─── pre-commit hooks ───────────────────────────────────────────
-  precommit:
-    name: pre-commit
-    runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # needed for pre-commit run --all-files
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.13"
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --frozen
-
       - name: Pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure
 
-  # ─── build wheel ────────────────────────────────────────────────
-  build:
-    name: build
-    runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.13"
-          enable-cache: true
-
-      - name: Build wheel
+      - name: Build distributions
         run: uv build
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
-          retention-days: 7

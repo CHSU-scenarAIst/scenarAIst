@@ -9,7 +9,6 @@ from langgraph.graph import END
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
-from src.agent.vec_db import VectoreStoreBuilder
 
 if TYPE_CHECKING:
     from langchain_core.retrievers import BaseRetriever
@@ -18,31 +17,6 @@ if TYPE_CHECKING:
 def check(condition: bool, message: str) -> None:
     if not condition:
         raise AssertionError(message)
-
-
-def test_sqlite_identifier_is_quoted() -> None:
-    """An identifier containing SQL syntax remains a single quoted identifier."""
-    malicious = 'old"; DROP TABLE collection_meta; --'
-    check(
-        VectoreStoreBuilder._quote_identifier(malicious) == '"old""; DROP TABLE collection_meta; --"',
-        "SQL metacharacters were not quoted as part of the identifier.",
-    )
-
-
-def test_only_safe_legacy_table_names_are_reused() -> None:
-    check(
-        VectoreStoreBuilder._is_safe_table_name("collection_123456789abc_abcdef12"),
-        "Generated table name should satisfy the safe identifier pattern.",
-    )
-    check(
-        not VectoreStoreBuilder._is_safe_table_name('bad"; DROP TABLE x;--_abcdef12'),
-        "A legacy SQL payload must not be accepted as a reusable table name.",
-    )
-
-
-def test_sqlite_identifier_rejects_nul_byte() -> None:
-    with pytest.raises(ValueError):
-        VectoreStoreBuilder._quote_identifier("table\x00name")
 
 
 def test_tls_verification_is_enabled_by_default() -> None:

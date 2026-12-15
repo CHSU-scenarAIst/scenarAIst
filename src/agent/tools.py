@@ -6,7 +6,9 @@ from typing import Any
 
 from langchain.messages import ToolMessage
 from langchain.tools import BaseTool, tool
-from langgraph.prebuilt import ToolRuntime
+
+# ToolRuntime must remain a runtime import for LangGraph tool argument injection.
+from langgraph.prebuilt import ToolRuntime  # noqa: TC002
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 

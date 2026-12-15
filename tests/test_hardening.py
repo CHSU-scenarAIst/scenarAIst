@@ -1,9 +1,10 @@
 """Regression tests for the security and reliability fixes in TODO.md."""
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from langchain_core.documents import Document
 from langgraph.graph import END
 
 from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
@@ -11,6 +12,7 @@ from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
 
 if TYPE_CHECKING:
+    from langchain_core.documents import Document
     from langchain_core.retrievers import BaseRetriever
 
 

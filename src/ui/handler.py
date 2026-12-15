@@ -2,7 +2,6 @@
 
 import csv
 import logging
-import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -126,7 +125,8 @@ class HandlerBackend(QObject):
                 temporary_path = Path(temporary_file.name)
                 temporary_file.write(response)
 
-            os.replace(temporary_path, file_path)
+            temporary_path.replace(file_path)
+            temporary_path = None
         except Exception:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)

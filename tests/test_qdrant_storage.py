@@ -1,12 +1,17 @@
 """Tests for the Qdrant Local storage adapter."""
 
-from pathlib import Path
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from qdrant_client import models
 
 from src.agent.storage import QdrantStorage
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 EXPECTED_DOCUMENT_COUNT = 2
 

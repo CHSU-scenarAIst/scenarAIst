@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING, cast
 
+import pytest
+
 from langchain_core.documents import Document
 from langgraph.graph import END
 

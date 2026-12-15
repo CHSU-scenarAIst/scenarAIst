@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any, Protocol, Self
 import yaml
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTransformerEmbeddings

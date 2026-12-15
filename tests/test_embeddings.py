@@ -94,3 +94,27 @@ def test_local_provider_defaults_to_user2_small_dimension() -> None:
     check(local.dim == 384, "USER2-small must default to its native vector dimension.")
     check(local.resolved_model == DEFAULT_SENTENCE_TRANSFORMER_MODEL, "USER2-small default model is missing.")
     check(remote.dim == 1024, "The OpenAI embeddings default must remain unchanged.")
+
+
+
+def test_collections_without_provider_default_to_local_cpu_model() -> None:
+    config = EmbeddingConfig.model_validate(
+        {
+            "collections": [{"path": "./docs/instruct"}],
+        }
+    )
+
+    check(
+        config.provider == Providers.SENTENCE_TRANSFORMERS,
+        "Collections without a provider must select the local Sentence Transformers backend.",
+    )
+    check(config.dim == 384, "USER2-small must use its native default dimension.")
+    check(
+        config.resolved_model == DEFAULT_SENTENCE_TRANSFORMER_MODEL,
+        "The local USER2-small model must be selected by default.",
+    )
+
+
+def test_provider_remains_required_without_collections() -> None:
+    with pytest.raises(ValueError):
+        EmbeddingConfig.model_validate({})

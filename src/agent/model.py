@@ -34,7 +34,7 @@ class AgentModelBuilder:
                 raw_cfg = yaml.safe_load(f)
         except FileNotFoundError as e:
             raise FileNotFoundError(
-                f"Конфигурация не найдена: '{cfg_path}': `cp datasets/config.example.yaml config.yaml`"
+                f"Конфигурация не найдена: '{cfg_path}': `cp examples/config.sentence-transformers.yaml config.yaml`"
             ) from e
         except yaml.YAMLError as e:
             raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
@@ -86,7 +86,7 @@ class AgentModelBuilder:
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
         self.retrievers.clear()
-        if self.embed_cfg:
+        if self.embed_cfg and self.embed_cfg.collections:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
             embeddings = EMBEDDING_FACTORIES[name](self.embed_cfg)
@@ -171,11 +171,18 @@ class EmbeddingConfig(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def set_default_dimension_for_local_model(cls, values: Any) -> Any:
-        """Use USER2-small's native dimension when the local provider is selected."""
-        if isinstance(values, dict) and values.get("provider") == Providers.SENTENCE_TRANSFORMERS:
-            values = {**values}
+    def set_default_provider_for_collections(cls, values: Any) -> Any:
+        """Use the local CPU model when collections are configured without a provider."""
+        if not isinstance(values, dict):
+            return values
+
+        values = {**values}
+        if values.get("provider") is None and values.get("collections"):
+            values["provider"] = Providers.SENTENCE_TRANSFORMERS
+
+        if values.get("provider") == Providers.SENTENCE_TRANSFORMERS:
             values.setdefault("dim", 384)
+
         return values
 
     @property

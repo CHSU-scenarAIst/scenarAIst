@@ -116,10 +116,18 @@ class VectorStoreBuilder:
                     state = {}
 
                 collection_name = state.get("collection_name")
+                collection_exists = isinstance(collection_name, str) and storage.collection_exists(
+                    collection_name
+                )
+                empty_existing_collection = (
+                    bool(files)
+                    and collection_exists
+                    and storage.client.count(collection_name=collection_name, exact=True).count == 0
+                )
                 needs_reindex = (
                     state.get("current_hash") != config_hash
-                    or not isinstance(collection_name, str)
-                    or not storage.collection_exists(collection_name)
+                    or not collection_exists
+                    or empty_existing_collection
                 )
 
                 if needs_reindex:

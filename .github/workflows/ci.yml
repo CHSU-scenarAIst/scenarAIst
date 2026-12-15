@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   checks:
-    name: checks (Python 3.13)
-    runs-on: ubuntu-24.04
+    name: checks
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -26,11 +26,13 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: "3.13"
           enable-cache: true
           cache-dependency-glob: |
             pyproject.toml
             uv.lock
+
+      - name: Install project Python
+        run: uv python install
 
       - name: Install Qt runtime libraries
         run: |
@@ -39,13 +41,6 @@ jobs:
 
       - name: Resolve dependencies and install project
         run: uv sync --all-groups
-
-      - name: Upload resolved lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: uv-lock
-          path: uv.lock
-          retention-days: 1
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -71,19 +66,3 @@ jobs:
 
       - name: Build distributions
         run: uv build
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v7.1.1
-        if: always() && hashFiles('coverage.xml') != ''
-        with:
-          files: ./coverage.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}

@@ -96,7 +96,8 @@ class VectorStoreBuilder:
 
         prepared = [(config, self._list_files(config.path)) for config in collections]
         total_files = sum(len(files) for _, files in prepared)
-        progress_total = max(total_files, 1)
+        total_steps = total_files + len(prepared)
+        progress_total = max(total_steps, 1)
         self._notify_progress(0, progress_total, f"Найдено документов: {total_files}")
 
         storage = QdrantStorage(self.storage_path, embeddings, self.vector_size)
@@ -135,9 +136,8 @@ class VectorStoreBuilder:
                         progress_total,
                     )
                 else:
-                    processed_files += len(files)
                     self._notify_progress(
-                        processed_files,
+                        processed_files + len(files),
                         progress_total,
                         f"Коллекция актуальна: {config.path.name}",
                     )
@@ -145,11 +145,17 @@ class VectorStoreBuilder:
                 if not isinstance(collection_name, str):
                     raise RuntimeError("Не удалось определить имя коллекции Qdrant.")
 
+                processed_files += len(files) + 1
+                self._notify_progress(
+                    processed_files,
+                    progress_total,
+                    f"Коллекция готова: {config.path.name}",
+                )
                 vector_store = storage.get_vector_store(collection_name)
                 self.retrievers.append(vector_store.as_retriever(search_kwargs={"k": config.top_k}))
 
-            if total_files == 0:
-                self._notify_progress(1, 1, "В коллекциях нет поддерживаемых документов.")
+            if total_steps == 0:
+                self._notify_progress(1, 1, "Коллекции для индексации не настроены.")
             else:
                 self._notify_progress(progress_total, progress_total, "Индексация завершена.")
         except Exception:

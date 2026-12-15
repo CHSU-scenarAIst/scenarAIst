@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
 from langchain_core.embeddings import Embeddings
 
 from src.agent.vec_db import CollectionConfig, VectorStoreBuilder

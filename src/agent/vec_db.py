@@ -129,11 +129,9 @@ class VectorStoreBuilder:
                     collection_name = self._reindex(
                         config,
                         config_hash,
-                        collection_key,
                         state,
                         files,
-                        processed_files,
-                        progress_total,
+                        (processed_files, progress_total),
                     )
                 else:
                     self._notify_progress(
@@ -249,15 +247,15 @@ class VectorStoreBuilder:
         self,
         config: CollectionConfig,
         digest: str,
-        key: str,
         previous: dict[str, object],
         files: list[Path],
-        progress_start: int,
-        progress_total: int,
+        progress: tuple[int, int],
     ) -> str:
         if self.storage is None:
             raise RuntimeError("Векторное хранилище не инициализировано.")
 
+        key = str(config.path.expanduser().resolve())
+        progress_start, progress_total = progress
         name = "collection_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:12] + "_" + digest[:16]
         processed = 0
 

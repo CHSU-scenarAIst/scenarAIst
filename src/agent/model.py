@@ -160,7 +160,7 @@ class EmbeddingConfig(BaseModel):
     model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
     collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
+    dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
     db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
     batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
     timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -30,6 +29,8 @@ from src.agent.vec_db import ALLOWED_EXTS, CollectionConfig, VectorStoreBuilder
 from src.ui.handler import HandlerBackend, InvokeAgent
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from langgraph.prebuilt import ToolRuntime
     from langgraph.types import Command
 

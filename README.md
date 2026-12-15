@@ -101,19 +101,27 @@ uv run -m src   # Запуск без автоматического сохра�
 
 ## Архитектура
 
-```sh
+```text
 src/
-├── __main__.py          # Точка входа, запуск UI
+├── __main__.py            # Точка входа
+├── app_paths.py           # Пути приложения и пользовательских данных
+├── handler.py             # Прикладной обработчик между UI и агентом
 ├── agent/
-│   ├── agent.py         # StateGraph-агент (LangGraph): retrieve → chat → tools → chat → END
-│   ├── model.py         # Фабрики LLM (GigaChat, OpenAI-совместимые) + конфигурация
-│   ├── schema.py        # Pydantic-схемы: Step, Scenario, AgentResponse, AgentState
-│   ├── tools.py         # Инструменты агента: get_scenario, insert_step, update_step, delete_step
-│   └── vec_db.py        # RAG-коллекции: Qdrant Local, инкрементальная индексация
+│   ├── agent.py           # LangGraph-агент: RAG → LLM → tools → LLM
+│   ├── embeddings.py      # Локальные эмбеддинги Sentence Transformers
+│   ├── model.py           # Конфигурация и фабрики LLM/embeddings
+│   ├── schema.py          # Схемы сценария, ответа и состояния агента
+│   ├── storage.py         # Внутренний адаптер Qdrant Local
+│   ├── tools.py           # Инструменты редактирования сценария
+│   └── vec_db.py          # Загрузка документов, индексация и retrievers
 └── ui/
-    ├── handler.py       # Qt6/PySide6: QML-движок, сигналы, HandlerBackend
-    └── qml/             # QML-интерфейс
+    ├── __init__.py        # Qt/QML-приложение и мост к прикладному обработчику
+    └── qml/               # QML-интерфейс
 ```
+
+## Спецификации
+
+В `.specs/` находятся описания, восстановленные по текущей реализации. Исходный код остаётся источником истины; спецификации не являются нормативными требованиями к реализации. Подробнее — в [README.md](.specs/README.md).
 
 ## Литература
 

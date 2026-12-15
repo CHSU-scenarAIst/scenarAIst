@@ -1,128 +1,40 @@
 module: src/agent/agent.py
-version: "1.0"
-last_updated: "2026-12-15"
-status: draft
-description: "LangGraph StateGraph: retrieve_node, chat_node, tool_node, router"
-goal: >
-  LangGraph StateGraph для агента-Сценариста.
-  retrieve_node → chat_node → tool_node → chat_node.
-  Router решает: вызвать инструменты, продолжить чат или завершить.
+responsibilities:
+  - Сборка LangGraph-агента для создания и редактирования сценариев.
+  - Получение контекста из настроенных RAG-коллекций.
+  - Управление вызовами LLM и инструментов в пределах заданного бюджета.
 
 public_api:
   - name: ScenarAIstAgent
-    type: class
-    init: >
-      __init__() — инициализирует все компоненты:
-      1. AgentModelBuilder().build()
-      2. AgentToolsBuilder().build(data=model.actions_data)
-      3. self._agent_llm = model.chat.bind_tools(self._tools)
-      4. self._system_prompt = SYSTEM_PROMPT + <user> + model.chat_cfg.system_prompt + </user>
-      5. self._retrievers = model.retrievers
-      6. self._vector_store = model.vector_store
-      7. self._max_invokes = model.chat_cfg.max_invokes
-    attributes:
-      - "_tools: list[BaseTool]"
-      - "_agent_llm: BaseChatModel"
-      - "_system_prompt: str"
-      - "_retrievers: list[BaseRetriever]"
-      - "_vector_store: VectorStoreBuilder | None"
-      - "_max_invokes: int"
-      - "_min_steps: int"
-    methods:
-      - "build() -> Self"
-      - "invoke(task, min_steps, instruct) -> str"
-      - "close() -> None"
-      - "_retrieve_node(state) -> dict[str, Any]"
-      - "_chat_node(state) -> dict[str, Any]"
-      - "_invoke_llm(prompt) -> Any"
-      - "_invoke_retriever(retriever, query) -> list[Document]"
-      - "_router_node(state) -> str"
+    kind: class
+    methods: [__init__, build, invoke, close]
 
-build_graph: >
-  START → RETRIVE_NODE (если retrievers) → CHAT_NODE
-  CHAT_NODE → TOOL_NODE (если tool_calls и invokes_count < invokes_max)
-  CHAT_NODE → CHAT_NODE (если min_steps > count_steps)
-  CHAT_NODE → END (если invokes_count >= invokes_max)
-  TOOL_NODE → CHAT_NODE
-
-invoke_behavior: >
-  1. Устанавливает self._min_steps = min_steps
-  2. Пытается распознать back_request через AgentState.from_back_request()
-  3. Если count_steps() > 0 → возвращает сериализованный сценарий
-  4. Если count_steps() == 0 → возвращает с answer="Передан пустой Сценарий."
-  5. Если не back_request: task += <instruct>instruct</instruct>
-  6. state.messages = [SystemMessage, HumanMessage(task)]
-  7. state.invokes_max = self._max_invokes
-  8. self.agent.invoke(input=state)
-  9. При ошибке: answer="Не удалось получить ответ..."
-
-retrieve_node_behavior: >
-  1. Копирует state.response
-  2. Для каждого retriever: _invoke_retriever(retriever, query) с retry
-  3. Формирует sources: dict[int, dict[str, str]] с <source> и <content>
-  4. Возвращает {response: response}
-
-chat_node_behavior: >
-  1. Копирует state.response
-  2. prompt = [*state.messages, HumanMessage(str(response.sources))]
-  3. Если min_steps > count_steps(): добавляет <system>Scenario is not complete!</system>
-  4. _invoke_llm(prompt) с retry
-  5. response.answer = last_message
-  6. Возвращает {messages: [result], response: response, invokes_count: 1}
-
-retry_policy:
-  max_attempts: 3
-  wait: "wait_exponential_jitter(initial=1, max=8)"
-  retryable_status_codes: [408, 425, 429, 500, 502, 503, 504]
-  retryable_error_tokens: ["timeout", "connection", "connect", "temporarilyunavailable"]
-
-router_logic: >
-  if tools and tool_calls in last_message:
-    if invokes_count < invokes_max: return TOOL_NODE
-    else: return END
-  if invokes_count >= invokes_max: return END
-  if min_steps > count_steps(): return CHAT_NODE
-  return END
-
-constants:
-  LOG_PATTERN: "[%s] -- %s"
-  LOG_ROUTE: "[%s] --> [%s]"
-  RETRIVE_NODE: "retrieve_node"
-  CHAT_NODE: "chat_node"
-  TOOL_NODE: "tool_node"
-  SYSTEM_PROMPT: >
-    <system>
-    - Purpose: process behavioral instructions for VR training
-    - Scenario = structured sequence of actions
-    - If no data → state this
-    - Can still talk about other topics
-    </system>
-    <tools>
-    - MUST use tools for scenario creation
-    - No direct generation without tool call
-    - Tool output is true and final
-    - Before modifying, always retrieve current state
-    </tools>
-
-dependencies:
-  - "datetime.UTC, datetime"
-  - "langchain.messages.HumanMessage, SystemMessage"
-  - "langchain_core.documents.Document"
-  - "langchain_core.retrievers.BaseRetriever"
-  - "langgraph.graph.END, START, StateGraph"
-  - "langgraph.prebuilt.ToolNode"
-  - "tenacity (retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter, before_sleep_log)"
-  - "src.agent.model.AgentModelBuilder"
-  - "src.agent.tools.AgentState, AgentToolsBuilder"
-  - "src.agent.schema.AgentState"
-
-immutable:
-  - "Структура StateGraph: START → RETRIVE/CHAT → TOOL → CHAT → END"
-  - "Retry policy: 3 attempts, transient errors only"
-  - "SYSTEM_PROMPT policy: MUST use tools, no direct generation"
-  - "_router_node логика: tool_calls → invokes_max → min_steps → END"
-
-notes:
-  - "self._min_steps устанавливается в invoke() и читается в _chat_node() и _router_node()"
-  - "Не thread-safe: _min_steps — мутабельное состояние"
-  - "ToolNode(self._tools) — встроенный узел LangGraph"
+runtime:
+  initialization:
+    - Создаёт AgentModelBuilder и вызывает его build().
+    - Создаёт инструменты на основе actions_data из конфигурации.
+    - Привязывает инструменты к chat-модели.
+    - Формирует системный промпт из встроенных инструкций и completion.system_prompt.
+  graph:
+    - Если есть retrievers: START -> retrieve_node -> chat_node.
+    - Если retrievers нет: START -> chat_node.
+    - chat_node вызывает tool_node при наличии tool_calls и не исчерпанном max_invokes.
+    - После tool_node выполнение возвращается в chat_node.
+    - chat_node повторяется, пока не достигнут min_steps или max_invokes.
+  invoke:
+    input:
+      - task: текст запроса или сериализованный сценарий.
+      - min_steps: минимальное число шагов; отрицательное значение ограничивается нулём.
+      - instruct: дополнительная инструкция.
+    behavior:
+      - Валидный сериализованный сценарий разбирается как back request.
+      - Пустой back request возвращается без обращения к LLM.
+      - Для обычного запроса instruct добавляется к task в блоке instruct.
+      - Ошибка выполнения графа преобразуется в сообщение об ошибке в сериализованном ответе.
+    output: JSON-строка контракта SerializedResponse.
+  retries:
+    attempts: 3
+    retry_only_for:
+      - HTTP-статусы 408, 425, 429, 500, 502, 503 и 504.
+      - Исключения, в имени типа которых есть timeout или connection.
+    backoff: exponential jitter, initial=1, max=8

@@ -1,0 +1,20 @@
+module: src/ui/__init__.py
+responsibilities:
+  - Создание Qt/QML-приложения.
+  - Предоставление QML-слотов для вызова прикладного обработчика.
+  - Отображение ошибок и прогресса индексации.
+
+public_api:
+  - name: IBackendHandler
+    kind: class
+    methods: [create_one, read_lines_from_file, save, read_as_csv, read_as_back_request]
+  - name: UserInterface
+    kind: class
+    methods: [__init__, run, critical, close]
+
+integration:
+  - UserInterface создаёт QApplication, QQmlApplicationEngine и загружает qml/Main.qml.
+  - run(handler) подключает IBackendHandler и запускает event loop.
+  - QML получает объект QtBackend под именем handlerBackend.
+  - QtBackend предоставляет слоты createOne, readLinesFromFile, save, readAsCSV и readAsBackRequest.
+  - Индексация сообщает прогресс через IndexProgress.

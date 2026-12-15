@@ -1,5 +1,7 @@
 """Тесты локального backend эмбеддингов Sentence Transformers."""
 
+from __future__ import annotations
+
 import sys
 from types import ModuleType
 from typing import Any, ClassVar
@@ -28,7 +30,7 @@ class FakeBatch(list[list[float]]):
 
 
 class FakeSentenceTransformer:
-    instance: ClassVar["FakeSentenceTransformer | None"] = None
+    instance: ClassVar[FakeSentenceTransformer | None] = None
 
     def __init__(self, model_name: str, *, device: str, truncate_dim: int) -> None:
         self.model_name = model_name

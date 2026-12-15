@@ -2,14 +2,14 @@
 - Настройка работы программы через конфигурационный файл (Completion, Embedding).
 """
 
+from __future__ import annotations
+
 import logging
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
 import yaml
-from langchain.chat_models import BaseChatModel
-from langchain.embeddings import Embeddings
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from platformdirs import user_data_path
@@ -19,6 +19,8 @@ from src.agent.embeddings import DEFAULT_SENTENCE_TRANSFORMER_MODEL, SentenceTra
 from src.agent.vec_db import CollectionConfig, VectorStoreBuilder
 
 if TYPE_CHECKING:
+    from langchain.chat_models import BaseChatModel
+    from langchain.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)

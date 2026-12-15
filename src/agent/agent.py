@@ -3,19 +3,23 @@
 - Ручная сборка ответа в Json.
 """
 
+from __future__ import annotations
+
 import logging
 from datetime import UTC, datetime
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from langchain.messages import HumanMessage, SystemMessage
-from langchain_core.documents import Document
-from langchain_core.retrievers import BaseRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 from tenacity import before_sleep_log, retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from src.agent.model import AgentModelBuilder
 from src.agent.tools import AgentState, AgentToolsBuilder
+
+if TYPE_CHECKING:
+    from langchain_core.documents import Document
+    from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 

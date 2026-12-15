@@ -16,7 +16,7 @@ class IndexProgress:
 
     def __init__(self, application: QApplication) -> None:
         self._application = application
-        self._dialog = QProgressDialog("Подготовка базы знаний...", None, 0, 0)
+        self._dialog = QProgressDialog("Подготовка базы знаний...", "", 0, 0)
         self._dialog.setWindowTitle("Подготовка базы знаний")
         self._dialog.setWindowModality(Qt.WindowModality.ApplicationModal)
         self._dialog.setMinimumDuration(0)

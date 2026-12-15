@@ -59,5 +59,6 @@ class LocalTransformerEmbeddings(Embeddings):
             prompt_name=prompt_name,
             batch_size=self.batch_size,
             normalize_embeddings=True,
+            show_progress_bar=False,
         ).tolist()
         return vectors

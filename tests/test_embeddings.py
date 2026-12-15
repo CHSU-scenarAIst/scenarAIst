@@ -31,8 +31,8 @@ class FakeBatch(list[list[float]]):
 class FakeSentenceTransformer:
     instance: ClassVar[FakeSentenceTransformer | None] = None
 
-    def __init__(self, model_name: str, *, device: str, truncate_dim: int) -> None:
-        self.model_name = model_name
+    def __init__(self, model_name_or_path: str, *, device: str, truncate_dim: int) -> None:
+        self.model_name = model_name_or_path
         self.device = device
         self.truncate_dim = truncate_dim
         self.calls: list[dict[str, object]] = []

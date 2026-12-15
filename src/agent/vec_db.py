@@ -8,6 +8,7 @@
 import hashlib
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document
@@ -20,7 +21,6 @@ from src.app_paths import resolve_application_path
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
-    from pathlib import Path
 
     from langchain_core.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever

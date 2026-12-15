@@ -18,6 +18,7 @@ behavior:
     - Документы кодируются с prompt_name=search_document.
     - Запросы кодируются с prompt_name=search_query.
     - Векторы нормализуются.
+    - Индикатор прогресса отключён для пакетного кодирования.
   optional_dependency:
     package: sentence-transformers
     install: uv sync --extra local-embeddings

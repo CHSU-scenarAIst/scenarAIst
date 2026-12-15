@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
+import src.app_paths
 from src.ui.handler import HandlerBackend
 
 if TYPE_CHECKING:
@@ -42,4 +45,22 @@ def test_save_replaces_file_atomically_and_keeps_backup(tmp_path: Path) -> None:
     check(
         not list(tmp_path.glob("." + target.name + ".*.tmp")),
         "После сохранения остался временный файл.",
+    )
+
+
+
+def test_relative_response_directory_is_next_to_application(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(src.app_paths, "application_directory", lambda: tmp_path)
+    backend = HandlerBackend(invoker=StubInvoker(), write_response=False)
+
+    backend.save("responses", "scenario-001", '{"answer": "saved"}')
+
+    target = tmp_path / "responses" / "scenario-001.json"
+    check(target.is_file(), "Ответ должен сохраняться в responses рядом с приложением.")
+    check(
+        target.read_text(encoding="utf-8") == '{"answer": "saved"}',
+        "Сохранённый ответ содержит неожиданные данные.",
     )

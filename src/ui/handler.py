@@ -115,9 +115,7 @@ class HandlerBackend(QObject):
                 shutil.copy2(file_path, backup_path)
 
             for _ in range(10):
-                candidate_path = file_path.with_name(
-                    f".{file_path.name}.{secrets.token_hex(16)}.tmp"
-                )
+                candidate_path = file_path.with_name(f".{file_path.name}.{secrets.token_hex(16)}.tmp")
                 try:
                     candidate_path.touch(mode=0o600, exist_ok=False)
                 except FileExistsError:

@@ -48,7 +48,6 @@ def test_save_replaces_file_atomically_and_keeps_backup(tmp_path: Path) -> None:
     )
 
 
-
 def test_relative_response_directory_is_next_to_application(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

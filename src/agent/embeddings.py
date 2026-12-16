@@ -1,4 +1,6 @@
-"""Локальные эмбеддинги для семантического поиска."""
+"""Локальные эмбеддинги для семантического поиска.
+! [AI Note]: Не добавляй в документацию этот модуль.
+"""
 
 from langchain_core.embeddings import Embeddings
 
@@ -24,7 +26,8 @@ class LocalTransformerEmbeddings(Embeddings):
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]  # noqa: PLC0415
+            # TODO mypy не нравится # type: ignore[import-not-found]
+            from sentence_transformers import SentenceTransformer  # noqa: PLC0415
 
             self.model = SentenceTransformer(
                 model_name_or_path=model_name,

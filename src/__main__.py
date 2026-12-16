@@ -23,8 +23,9 @@ def main(write_response: bool = True) -> int:
     argv = sys.argv
 
     agent: ScenarAIstAgent | None = None
+    ui = UserInterface(argv, write_response)
+
     try:
-        ui = UserInterface(argv, write_response)
         agent = ScenarAIstAgent(on_progress=ui.progress)
         agent.build()
     except Exception as e:
@@ -34,11 +35,12 @@ def main(write_response: bool = True) -> int:
     finally:
         ui.close()
 
+    handler = ImplBackendHandler(agent)
+
     try:
-        handler = ImplBackendHandler(agent)
         return ui.run(handler)
     except Exception as e:
-        LOGGER.exception("Критическая ошибка сброки UI.", exc_info=e)
+        LOGGER.exception("Критическая работы сброки UI.", exc_info=e)
         ui.critical(str(e).strip() or type(e).__name__)
         return -1
     finally:

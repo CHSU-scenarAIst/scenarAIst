@@ -2120,12 +2120,8 @@ dependencies = [
     { name = "pyside6" },
     { name = "pyyaml" },
     { name = "qdrant-client" },
-    { name = "tenacity" },
-]
-
-[package.optional-dependencies]
-local-embeddings = [
     { name = "sentence-transformers" },
+    { name = "tenacity" },
 ]
 
 [package.dev-dependencies]
@@ -2152,10 +2148,9 @@ requires-dist = [
     { name = "pyside6", specifier = ">=6.10,<6.11" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "qdrant-client", specifier = ">=1.15.1" },
-    { name = "sentence-transformers", marker = "extra == 'local-embeddings'", specifier = ">=6.3.0" },
+    { name = "sentence-transformers", specifier = ">=6.3.0" },
     { name = "tenacity", specifier = ">=9.0.0" },
 ]
-provides-extras = ["local-embeddings"]
 
 [package.metadata.requires-dev]
 dev = [

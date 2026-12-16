@@ -1,5 +1,4 @@
-"""
-Qdrant Local adapter for application-level vector operations.
+"""Векторные хранилища.
 ! [AI Note]: Не добавляй в документацию этот модуль.
 """
 

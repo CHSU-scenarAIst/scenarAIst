@@ -55,8 +55,7 @@ class LocalTransformerEmbeddings(Embeddings):
             if error.name != "sentence_transformers":
                 raise
             raise RuntimeError(
-                "Не найден пакет sentence-transformers. Установите зависимости проекта командой "
-                "`uv sync`."
+                "Не найден пакет sentence-transformers. Установите зависимости проекта командой `uv sync`."
             ) from error
 
         model_factory = cast("Callable[..., _SentenceTransformer]", module.__dict__["SentenceTransformer"])

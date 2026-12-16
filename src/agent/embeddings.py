@@ -24,7 +24,7 @@ class LocalTransformerEmbeddings(Embeddings):
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            from sentence_transformers import SentenceTransformer  # noqa: PLC0415
+            from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]  # noqa: PLC0415
 
             self.model = SentenceTransformer(
                 model_name_or_path=model_name,
@@ -59,5 +59,6 @@ class LocalTransformerEmbeddings(Embeddings):
             prompt_name=prompt_name,
             batch_size=self.batch_size,
             normalize_embeddings=True,
+            show_progress_bar=False,
         ).tolist()
         return vectors

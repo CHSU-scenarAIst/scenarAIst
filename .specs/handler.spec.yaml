@@ -1,108 +1,34 @@
-module: src/ui/handler.py
-version: "1.0"
-last_updated: "2026-12-15"
-status: draft
-description: "UI-слой: обработка Qt сигналов, вызов агента, сохранение/загрузка"
-goal: >
-  Мост между PySide6 QML-интерфейсом и агентом-Сценаристом.
-  Обработка сигналов, вызов агента, сохранение/загрузка данных, буфер обмена.
+module: src/handler.py
+responsibilities:
+  - Реализация прикладного обработчика между UI и ScenarAIstAgent.
+  - Чтение входных заданий и сценариев.
+  - Сохранение JSON-ответов с резервной копией.
 
 public_api:
-  - name: _resolve_save_path
-    type: function
-    params:
-      path: "str"
-      name: "str"
-    returns: "Path"
-    behavior: >
-      Если path задан: не абсолютный, резолв под AppDataLocation,
-      path traversal protection, name без / или \, добавляет .json.
-      Если path пуст: name должен быть абсолютным, не symlink, добавляет .json.
-    exceptions:
-      - "ValueError — абсолютный path, path traversal, недопустимое name"
-      - "RuntimeError — Qt не определил системный каталог"
+  - name: ImplBackendHandler
+    kind: class
+    methods: [__init__, create_one, read_lines_from_file, save, read_as_csv, read_as_back_request]
 
-  - name: InvokeAgent
-    type: protocol
-    methods:
-      - "invoke(task: str, min_steps: int, add_instruct: str) -> str"
-
-  - name: HandlerBackend
-    type: class
-    extends: "QObject"
-    init: >
-      __init__(invoker: InvokeAgent, write_response: bool, parent: QObject | None = None)
-    attributes:
-      - "_invoker: InvokeAgent"
-      - "_write_response: bool"
-    signals:
-      - "responseReady(uid: str, response: str, write_response: bool)"
-    slots:
-      - "createOne(uid, task, min_steps, instruct) -> None"
-      - "readLinesFromFile(path) -> list[str]"
-      - "save(path, name, response) -> None"
-      - "readAsCSV(text) -> list[str | int]"
-      - "readAsBackRequest(path) -> str"
-      - "copyToClipboard(input) -> None"
-      - "clipboardText() -> str"
-    createOne_behavior: >
-      1. validated_min_steps = max(0, int(min_steps))
-      2. self._invoker.invoke(task, validated_min_steps, instruct)
-      3. responseReady.emit(uid, response, self._write_response)
-    save_behavior: >
-      1. _resolve_save_path(path, name)
-      2. Создаёт бэкап .bak
-      3. Проверяет file_path и backup_path не symlink
-      4. Атомарная запись: tempfile.NamedTemporaryFile → os.replace()
-      5. При ошибке: удаляет temp-файл, логгирует, бросает исключение
-    readAsCSV_behavior: >
-      1. csv.reader([text])
-      2. Возвращает [task, min_steps, instruct]
-      3. min_steps = -1 если не число
-      4. instruct = "" если отсутствует
-
-  - name: UserInterface
-    type: class
-    init: >
-      __init__(argv: list[str], invoker: InvokeAgent, write_response: bool)
-    behavior: >
-      1. QML import path: qml_dir / Main.qml
-      2. Qt message handler: InfoMsg→debug/info, WarningMsg→warning,
-         CriticalMsg→exception, FatalMsg→RuntimeError
-      3. QGuiApplication(argv)
-      4. applicationName = scenaraist
-      5. QQmlApplicationEngine()
-      6. HandlerBackend(invoker, write_response)
-      7. Регистрирует handlerBackend в QML root context
-      8. Загружает Main.qml
-    methods:
-      - "run() -> int"
-    run_behavior: >
-      1. Проверяет self._engine.rootObjects()
-      2. self._app.exec()
-      3. del self._engine
-      4. Возвращает exit code
-
-dependencies:
-  - "csv"
-  - "logging"
-  - "os, shutil, tempfile"
-  - "pathlib.Path"
-  - "typing.Protocol"
-  - "PySide6.QtCore (QObject, Signal, Slot, QMessageLogContext, QStandardPaths, QtMsgType, qInstallMessageHandler)"
-  - "PySide6.QtGui (QGuiApplication, clipboard)"
-  - "PySide6.QtQml (QQmlApplicationEngine)"
-  - "src.agent.agent.ScenarAIstAgent"
-
-immutable:
-  - "Сигнатуры QML-слотов (совпадают с QML-вызовами)"
-  - "Формат ответа responseReady(uid, response, write_response)"
-  - "Атомарное сохранение (.tmp + os.replace)"
-  - "Бэкап: .bak"
-  - "Проверка symlink при сохранении"
-  - "Название приложения: scenaraist"
-
-notes:
-  - "write_response — заглушка, всегда True в текущем использовании"
-  - "HandlerBackend наследуется от QObject для Qt сигналов/слотов"
-  - "UserInterface — не QObject, просто сборщик"
+behavior:
+  create_one:
+    input: task, min_steps as string, instruct
+    output: serialized scenario returned by ScenarAIstAgent.invoke
+  read_lines_from_file:
+    behavior: Возвращает непустые очищенные строки файла; для отсутствующего файла возвращает пустой список.
+  read_as_csv:
+    output: [task, min_steps, instruct]
+    behavior:
+      - min_steps преобразуется в int только для непустой строки из цифр.
+      - При отсутствии или некорректном min_steps возвращается -1.
+      - При отсутствии instruct возвращается пустая строка.
+  read_as_back_request:
+    behavior: Возвращает содержимое файла; при отсутствии файла или ошибке чтения возвращает пустую строку.
+  save:
+    behavior:
+      - Сохраняет только JSON-файлы.
+      - Относительный каталог разрешается внутри каталога приложения.
+      - Путь не должен выходить за пределы каталога приложения.
+      - При сохранении в абсолютный путь поле path должно быть пустым.
+      - Запись выполняется через временный файл и атомарную замену.
+      - Предыдущий файл копируется в .bak.
+      - Запись в символическую ссылку запрещена.

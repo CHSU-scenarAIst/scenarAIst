@@ -1,0 +1,25 @@
+module: src/agent/embeddings.py
+responsibilities:
+  - Локальное получение эмбеддингов с помощью Sentence Transformers.
+  - Поддержка модели deepvk/USER2-small на CPU.
+
+public_api:
+  - name: LocalTransformerEmbeddings
+    kind: class
+    methods: [__init__, embed_documents, embed_query]
+
+behavior:
+  default_model: deepvk/USER2-small
+  device: cpu
+  supported_dimensions: [32, 64, 128, 256, 384]
+  defaults:
+    batch_size: configured by EmbeddingConfig, default 4
+  encoding:
+    - Документы кодируются с prompt_name=search_document.
+    - Запросы кодируются с prompt_name=search_query.
+    - Векторы нормализуются.
+    - Индикатор прогресса отключён для пакетного кодирования.
+  optional_dependency:
+    package: sentence-transformers
+    install: uv sync --extra local-embeddings
+    missing_package: raises RuntimeError with installation guidance

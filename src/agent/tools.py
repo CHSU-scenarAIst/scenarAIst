@@ -78,7 +78,7 @@ def get_scenario(rtm: ToolRuntime[None, AgentState]) -> Command[Any]:
     mes = f"Current Scenario steps: {steps}."
     LOGGER.debug(LOG_PATTERN, "get_scenario", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-    return Command(update={"steps_count": 1, "messages": [tool_mes]})
+    return Command(update={"messages": [tool_mes]})
 
 
 def delete_step(rtm: ToolRuntime[None, AgentState], steps: list[DeleteStepSchema]) -> Command[Any]:
@@ -90,7 +90,7 @@ def delete_step(rtm: ToolRuntime[None, AgentState], steps: list[DeleteStepSchema
         mes = f"Not found: {[i.id for i in missing]} steps.id. Canceled."
         LOGGER.warning(LOG_PATTERN, "delete_step", mes)
         tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-        return Command(update={"steps_count": 1, "messages": [tool_mes]})
+        return Command(update={"messages": [tool_mes]})
 
     ids_to_delete = {ds.id for ds in steps}
     response.steps = [s for s in response.steps if s.id not in ids_to_delete]
@@ -99,7 +99,7 @@ def delete_step(rtm: ToolRuntime[None, AgentState], steps: list[DeleteStepSchema
     mes = f"Deleted: {len(steps)}."
     LOGGER.info(LOG_PATTERN, "delete_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-    return Command(update={"steps_count": 1, "response": response, "messages": [tool_mes]})
+    return Command(update={"response": response, "messages": [tool_mes]})
 
 
 def insert_step(rtm: ToolRuntime[None, AgentState], steps: list[InsertStepSchema[Step[str]]]) -> Command[Any]:
@@ -122,7 +122,7 @@ def insert_step(rtm: ToolRuntime[None, AgentState], steps: list[InsertStepSchema
         mes = f"Warning: step '{s.step_after_id}' not found or '{step_obj} is not Step'. Canceled."
         LOGGER.warning(LOG_PATTERN, "insert_step", mes)
         tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-        return Command(update={"steps_count": 1, "messages": [tool_mes]})
+        return Command(update={"messages": [tool_mes]})
 
     indexed: list[tuple[int, int, Step[str]]] = []
     for order, (after_id, idx, step) in enumerate(inserts):
@@ -137,7 +137,7 @@ def insert_step(rtm: ToolRuntime[None, AgentState], steps: list[InsertStepSchema
     mes = f"Inserted: {len(inserts)}"
     LOGGER.info(LOG_PATTERN, "insert_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-    return Command(update={"steps_count": 1, "response": scenario, "messages": [tool_mes]})
+    return Command(update={"response": scenario, "messages": [tool_mes]})
 
 
 def update_step(rtm: ToolRuntime[None, AgentState], steps: list[UpdateStepSchema[Step[str]]]) -> Command[Any]:
@@ -151,7 +151,7 @@ def update_step(rtm: ToolRuntime[None, AgentState], steps: list[UpdateStepSchema
             mes = f"Updated: {0}, '{s.id}' not found. Canceled."
             LOGGER.warning(LOG_PATTERN, "update_step", mes)
             tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-            return Command(update={"steps_count": 1, "messages": [tool_mes]})
+            return Command(update={"messages": [tool_mes]})
 
         step_obj = Step[str](id=s.id, **s.new_step.model_dump(exclude={"id"}))
         parsed.append((index, step_obj))
@@ -162,4 +162,4 @@ def update_step(rtm: ToolRuntime[None, AgentState], steps: list[UpdateStepSchema
     mes = f"Updated: {len(parsed)}."
     LOGGER.info(LOG_PATTERN, "update_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
-    return Command(update={"steps_count": 1, "response": response, "messages": [tool_mes]})
+    return Command(update={"response": response, "messages": [tool_mes]})

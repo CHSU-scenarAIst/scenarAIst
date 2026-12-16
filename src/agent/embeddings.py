@@ -2,11 +2,13 @@
 ! [AI Note]: Не добавляй в документацию этот модуль.
 """
 
-from collections.abc import Callable
 from importlib import import_module
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from langchain_core.embeddings import Embeddings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 DEFAULT_MODEL = "deepvk/USER2-small"
 SUPPORTED_DIMENSIONS = frozenset({32, 64, 128, 256, 384})
@@ -57,7 +59,7 @@ class LocalTransformerEmbeddings(Embeddings):
                 "`uv sync`."
             ) from error
 
-        model_factory = cast("Callable[..., _SentenceTransformer]", getattr(module, "SentenceTransformer"))
+        model_factory = cast("Callable[..., _SentenceTransformer]", module.__dict__["SentenceTransformer"])
         self.model = model_factory(
             model_name_or_path=model_name,
             device="cpu",

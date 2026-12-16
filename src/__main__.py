@@ -14,7 +14,10 @@ LOGGER = logging.getLogger(__name__)
 
 def _parse_arguments() -> tuple[list[str], bool]:
     """Parse application options and leave Qt-specific arguments untouched."""
-    parser = argparse.ArgumentParser(prog="scenaraist", description="Запуск настольного приложения ScenarAIst.")
+    parser = argparse.ArgumentParser(
+        prog="scenaraist",
+        description="Запуск настольного приложения ScenarAIst.",
+    )
     parser.add_argument(
         "--write-response",
         action=argparse.BooleanOptionalAction,

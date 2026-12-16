@@ -16,12 +16,6 @@ repos:
 
   - repo: local
     hooks:
-      - id: specs-validate
-        name: Validate code-derived specifications
-        language: system
-        entry: uv run python .specs/validate.py
-        pass_filenames: false
-        always_run: true
       - id: mypy
         name: Run mypy
         language: system

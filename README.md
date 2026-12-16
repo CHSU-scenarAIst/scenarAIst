@@ -135,8 +135,7 @@ src/
 
 ```sh
 rm -rf .venv
-uv sync --dev                     # Install development dependencies
-uv sync --extra local-embeddings  # ???
+uv sync --dev  # Install application and development dependencies
 ```
 
 ### Команды

@@ -1,10 +1,10 @@
 """Сборка LLM-агента с инструментами и структурированным выводом.
-
 - Получение Json-Сценария на вход (back_request).
 - Ручная сборка ответа в Json.
 """
 
 from __future__ import annotations
+
 import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any

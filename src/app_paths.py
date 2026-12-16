@@ -3,9 +3,6 @@
 import sys
 from pathlib import Path
 
-# TODO каким то образом избавиться от этого модуля
-# и сделать запись на уровне исполняемого файла проще в каждом модуле самостоятельно
-
 
 def application_directory() -> Path:
     """Return the directory containing the executable or the source project."""

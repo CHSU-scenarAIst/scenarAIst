@@ -2,10 +2,32 @@
 ! [AI Note]: Не добавляй в документацию этот модуль.
 """
 
+from collections.abc import Callable
+from importlib import import_module
+from typing import Protocol, cast
+
 from langchain_core.embeddings import Embeddings
 
 DEFAULT_MODEL = "deepvk/USER2-small"
 SUPPORTED_DIMENSIONS = frozenset({32, 64, 128, 256, 384})
+
+
+class _EmbeddingBatch(Protocol):
+    def tolist(self) -> list[list[float]]: ...
+
+
+class _SentenceTransformer(Protocol):
+    def get_embedding_dimension(self) -> int: ...
+
+    def encode(
+        self,
+        texts: list[str],
+        *,
+        prompt_name: str,
+        batch_size: int,
+        normalize_embeddings: bool,
+        show_progress_bar: bool,
+    ) -> _EmbeddingBatch: ...
 
 
 class LocalTransformerEmbeddings(Embeddings):
@@ -26,19 +48,21 @@ class LocalTransformerEmbeddings(Embeddings):
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            # TODO mypy не нравится # type: ignore[import-not-found]
-            from sentence_transformers import SentenceTransformer  # noqa: PLC0415
-
-            self.model = SentenceTransformer(
-                model_name_or_path=model_name,
-                device="cpu",
-                truncate_dim=dims,
-            )
+            module = import_module("sentence_transformers")
         except ModuleNotFoundError as error:
+            if error.name != "sentence_transformers":
+                raise
             raise RuntimeError(
-                "Для локальных эмбеддингов установите дополнительную зависимость: "
-                "`uv sync --extra local-embeddings`."
+                "Не найден пакет sentence-transformers. Установите зависимости проекта командой "
+                "`uv sync`."
             ) from error
+
+        model_factory = cast("Callable[..., _SentenceTransformer]", getattr(module, "SentenceTransformer"))
+        self.model = model_factory(
+            model_name_or_path=model_name,
+            device="cpu",
+            truncate_dim=dims,
+        )
 
         actual_dim = self.model.get_embedding_dimension()
         if actual_dim != dims:

@@ -95,36 +95,35 @@ class ImplBackendHandler(IBackendHandler):
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
-# TODO упростить
 def _resolve_save_path(path: str, name: str) -> Path:
     if not name or name in {".", ".."}:
         raise ValueError("Не задано корректное имя файла.")
+
     if path:
+        name_path = Path(name)
+        if name_path.name != name or "\\" in name:
+            raise ValueError("Имя файла не должно содержать путь или разделители.")
+
         relative_dir = Path(path)
         if relative_dir.is_absolute():
             raise ValueError("Каталог сохранения должен быть относительным.")
 
         app_dir = application_directory().resolve()
-        path_dir = (app_dir / relative_dir).resolve()
-        if not path_dir.is_relative_to(app_dir):
+        target_dir = (app_dir / relative_dir).resolve()
+        if not target_dir.is_relative_to(app_dir):
             raise ValueError("Путь сохранения выходит за пределы каталога приложения.")
 
-        if Path(name).name != name or "/" in name or chr(92) in name:
-            raise ValueError("Имя файла не должно содержать путь или разделители.")
+        file_path = target_dir / name_path
+    else:
+        file_path = Path(name).expanduser()
+        if not file_path.is_absolute():
+            raise ValueError("Для пустого каталога требуется абсолютный путь к файлу.")
 
-        file_name = Path(name)
-        if file_name.suffix.lower() != RESPONSE_TYPE:
-            file_name = file_name.with_suffix(RESPONSE_TYPE)
-        return path_dir / file_name
-
-    file_path = Path(name).expanduser()
-    if not file_path.is_absolute():
-        raise ValueError("Для пустого каталога требуется абсолютный путь к файлу.")
-
-    if not file_path.suffix:
-        file_path = file_path.with_suffix(RESPONSE_TYPE)
     if file_path.suffix.lower() != RESPONSE_TYPE:
-        raise ValueError("Разрешено сохранять только файлы JSON.")
+        if file_path.suffix and not path:
+            raise ValueError("Разрешено сохранять только файлы JSON.")
+        file_path = file_path.with_suffix(RESPONSE_TYPE)
+
     if file_path.is_symlink():
         raise ValueError("Сохранение в символическую ссылку запрещено.")
 

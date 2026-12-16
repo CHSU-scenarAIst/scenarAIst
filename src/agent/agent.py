@@ -1,8 +1,10 @@
 """Сборка LLM-агента с инструментами и структурированным выводом.
+
 - Получение Json-Сценария на вход (back_request).
 - Ручная сборка ответа в Json.
 """
 
+from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -22,6 +24,53 @@ if TYPE_CHECKING:
     from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _document_key(document: Document) -> tuple[str, str, str, str]:
+    metadata = document.metadata
+    return (
+        str(metadata.get("source", metadata.get("source_file", ""))),
+        str(metadata.get("document_id", "")),
+        str(metadata.get("chunk_index", "")),
+        document.page_content,
+    )
+
+
+def _rank_documents(
+    retrieval_results: list[list[Document]],
+    limit: int = 5,
+) -> list[Document]:
+    """Fuse independent retriever rankings with reciprocal-rank fusion."""
+    if limit < 1:
+        raise ValueError("Лимит документов должен быть положительным.")
+
+    scores: dict[tuple[str, str, str, str], float] = {}
+    documents: dict[tuple[str, str, str, str], Document] = {}
+    first_seen: dict[tuple[str, str, str, str], int] = {}
+
+    for ranked_documents in retrieval_results:
+        seen: set[tuple[str, str, str, str]] = set()
+        for rank, document in enumerate(ranked_documents, start=1):
+            key = _document_key(document)
+            if key in seen:
+                continue
+            seen.add(key)
+            scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
+            documents.setdefault(key, document)
+            first_seen.setdefault(key, len(first_seen))
+
+    ranked_keys = sorted(scores, key=lambda key: (-scores[key], first_seen[key]))
+    return [documents[key] for key in ranked_keys[:limit]]
+
+
+def _format_document_log(document: Document, preview_length: int = 50) -> str:
+    """Format a compact one-line document preview for logs."""
+    content = " ".join(document.page_content.split())
+    preview = content[:preview_length]
+    if len(content) > preview_length:
+        preview += "..."
+    source = document.metadata.get("source", "-")
+    return f"- {source}: {preview!r} [{len(document.page_content)} симв.]"
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
@@ -133,18 +182,18 @@ class ScenarAIstAgent:
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
-        docs: list[Document] = []
+        retrieval_results: list[list[Document]] = []
         for retriever in self.model.retrievers:
             try:
-                docs.extend(self._invoke_retriever(retriever, response.query))
+                retrieval_results.append(self._invoke_retriever(retriever, response.query))
             except Exception:
                 LOGGER.exception("Не удалось получить контекст из одного из RAG-источников.")
-        # TODO дополнительно ранжировать суммарно топ 5 релевантных чанков из всех источников.
+
+        docs = _rank_documents(retrieval_results)
         LOGGER.info(
-            "Контекст собран из %d документов:\n%s",
+            "Контекст собран из %d наиболее релевантных документов:\n%s",
             len(docs),
-            # TODO "..." при длинне чанка больше 50
-            "\n".join(f"- {d} [{len(d.page_content)} симв.]" for d in docs),
+            "\n".join(_format_document_log(document) for document in docs),
         )
         sources = {
             i: {

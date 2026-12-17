@@ -1,10 +1,13 @@
 import type { Route } from "./+types/home";
 import { App } from "../components/App";
 
-export function meta({}: Route.MetaArgs) {
+export function meta(_args: Route.MetaArgs) {
   return [
     { title: "СценарИИст" },
-    { name: "description", content: "ScenarAIst — AI script generation tool" },
+    {
+      name: "description",
+      content: "Интерфейс приложения для создания сценариев с помощью ИИ.",
+    },
   ];
 }
 

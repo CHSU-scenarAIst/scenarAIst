@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import uvicorn
@@ -21,6 +22,12 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 LOGGER = logging.getLogger(__name__)
+
+
+class ReadScenarioRequest(BaseModel):
+    """Путь к ранее сохранённому JSON-сценарию."""
+
+    path: str = Field(min_length=1, description="Путь к JSON-файлу относительно каталога приложения.")
 
 
 class GenerateScenarioRequest(BaseModel):
@@ -86,6 +93,33 @@ app = FastAPI(
 async def health() -> dict[str, str]:
     """Return backend readiness."""
     return {"status": "ok"}
+
+
+def _read_scenario_file(path: str) -> str | None:
+    """Read an existing JSON scenario without allowing access outside the app directory."""
+    application_directory = resolve_application_path(".")
+    candidate = Path(path).expanduser()
+    target = candidate.resolve() if candidate.is_absolute() else (application_directory / candidate).resolve()
+
+    if not target.is_relative_to(application_directory) or target.suffix.lower() != ".json":
+        return None
+
+    try:
+        if not target.is_file():
+            return None
+        return target.read_text(encoding="utf-8")
+    except (OSError, ValueError, RuntimeError):
+        LOGGER.warning("Не удалось прочитать файл сценария '%s'.", target, exc_info=True)
+        return None
+
+
+@app.post("/api/scenarios/read", response_class=PlainTextResponse)
+async def read_scenario(payload: ReadScenarioRequest) -> PlainTextResponse:
+    """Read an existing JSON scenario from the application directory."""
+    content = await asyncio.to_thread(_read_scenario_file, payload.path)
+    if content is None:
+        raise HTTPException(status_code=404, detail="Сценарий не найден.")
+    return PlainTextResponse(content)
 
 
 @app.post("/api/scenarios/generate", response_class=PlainTextResponse)

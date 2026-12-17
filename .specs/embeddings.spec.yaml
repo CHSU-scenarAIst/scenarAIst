@@ -6,20 +6,31 @@ responsibilities:
 public_api:
   - name: LocalTransformerEmbeddings
     kind: class
-    methods: [__init__, embed_documents, embed_query]
+    constructor:
+      model_name: str, default deepvk/USER2-small
+      dims: int, required keyword-only argument
+      batch_size: int, required keyword-only argument
+    methods:
+      - embed_documents
+      - embed_query
 
 behavior:
   default_model: deepvk/USER2-small
   device: cpu
   supported_dimensions: [32, 64, 128, 256, 384]
-  defaults:
-    batch_size: configured by EmbeddingConfig, default 4
+  validation:
+    - dims должен входить в supported_dimensions.
+    - batch_size должен быть не меньше единицы.
+    - После загрузки модели фактическая размерность проверяется и должна совпасть с dims.
   encoding:
     - Документы кодируются с prompt_name=search_document.
     - Запросы кодируются с prompt_name=search_query.
     - Векторы нормализуются.
-    - Индикатор прогресса отключён для пакетного кодирования.
-  optional_dependency:
-    package: sentence-transformers
-    install: uv sync --extra local-embeddings
-    missing_package: raises RuntimeError with installation guidance
+    - Индикатор прогресса отключён.
+    - Для пустого списка документов возвращается пустой список без вызова модели.
+
+dependency:
+  package: sentence-transformers
+  scope: обязательная runtime-зависимость проекта
+  installation: uv sync
+  missing_package: raises RuntimeError с инструкцией установить зависимости проекта

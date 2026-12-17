@@ -10,13 +10,13 @@ public_api:
   - name: DeleteStepSchema
     kind: class
   - name: InsertStepSchema
-    kind: class
+    kind: generic class
   - name: InsertStepsSchema
-    kind: class
+    kind: generic class
   - name: UpdateStepSchema
-    kind: class
+    kind: generic class
   - name: UpdateStepsSchema
-    kind: class
+    kind: generic class
   - name: get_scenario
     kind: function
   - name: delete_step
@@ -26,26 +26,54 @@ public_api:
   - name: update_step
     kind: function
 
+builder:
+  build:
+    input: data: dict[str, str], словарь кодов действий и их описаний
+    behavior:
+      - Создаёт StrEnum действий на основе ключей data.
+      - Формирует Step с этим enum в качестве типа action.
+      - Возвращает инструменты get_scenario, delete_step, insert_step и update_step.
+
+schemas:
+  DeleteStepSchema:
+    fields:
+      id: str
+  InsertStepSchema:
+    fields:
+      step_after_id: str | null, default null
+      step: Step с динамическим enum действий
+  InsertStepsSchema:
+    fields:
+      steps: list[InsertStepSchema]
+  UpdateStepSchema:
+    fields:
+      id: str
+      new_step: Step с динамическим enum действий
+  UpdateStepsSchema:
+    fields:
+      steps: list[UpdateStepSchema]
+
 tools:
   get_scenario:
-    behavior: Возвращает сериализованный текущий сценарий в ToolMessage.
+    behavior: Возвращает сериализованный текущий сценарий в ToolMessage, не изменяя response.
   delete_step:
-    input: список идентификаторов шагов.
+    input: список DeleteStepSchema
     behavior:
-      - Если хотя бы один идентификатор отсутствует, операция отменяется целиком.
-      - Иначе удаляет все указанные шаги и перестраивает индекс.
+      - Если хотя бы один id отсутствует, операция отменяется целиком.
+      - Иначе удаляет все шаги с указанными id и перестраивает индекс.
   insert_step:
-    input: список пар step_after_id и step.
+    input: список InsertStepSchema
     behavior:
-      - step_after_id равный None означает вставку в конец.
-      - Иначе вставляет шаг после указанного существующего шага.
-      - Если целевой шаг не найден, вся операция отменяется.
-      - Порядок нескольких вставок сохраняется.
+      - step_after_id равный null означает вставку в конец.
+      - Иначе шаг вставляется после указанного существующего шага.
+      - Если хотя бы один целевой шаг не найден, вся операция отменяется.
+      - При нескольких вставках порядок входного списка сохраняется.
   update_step:
-    input: список пар id и new_step.
+    input: список UpdateStepSchema
     behavior:
-      - Сохраняет id исходного шага и заменяет остальные поля.
+      - Сохраняет id исходного шага и заменяет остальные поля данными new_step.
       - Если хотя бы один id не найден, операция отменяется целиком.
   state_updates:
     - Успешные операции изменения обновляют response и добавляют ToolMessage.
+    - При отменённой операции response не изменяется, но ToolMessage с причиной добавляется.
     - get_scenario добавляет ToolMessage без изменения response.

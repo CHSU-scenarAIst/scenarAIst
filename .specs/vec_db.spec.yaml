@@ -9,36 +9,49 @@ public_api:
     kind: class
   - name: VectorStoreBuilder
     kind: class
-    methods: [__init__, build, close]
+    methods: [__init__, build]
 
 configuration:
   CollectionConfig:
     fields:
-      path: Path, resolved relative to the application directory and must exist as a directory
+      path: Path, разрешается относительно каталога приложения; каталог должен существовать
       top_k: int, default 3, minimum 1
       chunk_size: int, default 512, minimum 1
       chunk_overlap: int, default 64, minimum 0
   VectorStoreBuilder:
     constructor:
       embedding_id: str
-      on_progress: optional progress callback
+      path: Path, путь к локальному каталогу Qdrant
+      embeddings: Embeddings
+      dim: int, ожидаемая размерность вектора
+      on_progress: optional callback(current, total, message)
     build:
-      path: Qdrant storage directory
-      dim: expected embedding dimension
-      embeddings: embedding provider
       collections: list[CollectionConfig]
+      returns: None
+
+storage:
+  backend: Qdrant Local через внутренний адаптер QdrantStorage
+  vector_distance: EUCLID
+  manifest: JSON-файл рядом с каталогом Qdrant
 
 indexing:
   supported_extensions: [.txt, .md, .csv, .docx, .pdf, .xls, .xlsx]
   plain_text_extensions: [.txt, .md, .csv]
   document_size_limit_bytes: 26214400
   behavior:
-    - Files are processed in sorted path order.
-    - Symbolic links and files above the size limit are skipped.
-    - Plain-text files are read as UTF-8 with optional BOM; other formats use UnstructuredLoader.
-    - Documents are split with RecursiveCharacterTextSplitter.
-    - Each chunk receives document_id, source_file and chunk_index metadata.
-    - The index key includes source content, relative paths, chunk settings and embedding_id.
-    - A collection is rebuilt when its calculated key changes or its collection is missing/empty.
-    - If source files exist but no text can be extracted, rebuilding fails and the old index is retained.
-    - A successful build creates one retriever per configured collection using top_k.
+    - Файлы обрабатываются в стабильном порядке сортировки путей.
+    - Символические ссылки и файлы больше 25 МиБ пропускаются.
+    - Текстовые форматы читаются как UTF-8 с поддержкой BOM; остальные форматы обрабатываются UnstructuredLoader.
+    - Текст разбивается RecursiveCharacterTextSplitter с chunk_size и chunk_overlap из конфигурации.
+    - Для каждого фрагмента записываются document_id (SHA-256 относительного пути файла), source_file (относительный путь) и chunk_index.
+    - Индексный хеш учитывает содержимое файлов, относительные пути, параметры чанкинга и embedding_id.
+    - Коллекция переиндексируется при изменении хеша, отсутствии коллекции или наличии пустой коллекции при существующих исходных файлах.
+    - Ошибки обработки отдельных файлов записываются в лог; обработка остальных файлов продолжается.
+    - Если исходные файлы есть, но ни одного фрагмента извлечь не удалось, build завершается RuntimeError; существующий индекс сохраняется.
+    - Если поддерживаемых файлов нет, выводится предупреждение; при необходимости может быть создана пустая коллекция.
+    - После успешной обработки создаётся retriever для каждой коллекции с search_kwargs.k = top_k.
+    - При ошибке build очищает список retrievers и повторно выбрасывает исключение.
+
+progress:
+  - Передаёт callback значения current, total и текстовое сообщение.
+  - Вызовы сообщают о проверке размерности эмбеддингов, ходе обработки коллекций и завершении индексации.

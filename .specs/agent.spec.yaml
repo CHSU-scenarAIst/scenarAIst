@@ -60,8 +60,8 @@ retrieval:
     - Если retrievers не настроены, в prompt добавляется статус NOT_CONFIGURED.
 
 limits:
-  invokes_max: completion.max_invokes
-  min_steps: нижняя граница для числа шагов; фактическое число ограничено invokes_max
+  invokes_max: completion.max_invokes, ограничение числа вызовов LLM
+  min_steps: целевое минимальное число шагов; при его недостижении chat_node повторяется, пока остаётся бюджет вызовов. Это не жёсткий верхний предел количества шагов.
 
 retries:
   agent_level: отсутствуют

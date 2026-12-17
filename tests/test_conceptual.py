@@ -10,6 +10,7 @@ from src.agent.schema import AgentResponse, Scenario, Step
 from tests.assertions import check
 
 
+@pytest.mark.integration
 @pytest.mark.skipif(
     not Path("config.yaml").is_file(),
     reason="Requires a local config.yaml, which is intentionally not tracked.",

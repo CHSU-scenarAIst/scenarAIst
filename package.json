@@ -5,7 +5,10 @@
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
-    "typecheck": "react-router typegen && tsc"
+    "typecheck": "react-router typegen && tsc",
+    "run:all": "node scripts/run-all.mjs",
+    "run:back": "uv run scenaraist",
+    "run:front": "react-router dev"
   },
   "dependencies": {
     "react": "^19.3.1",

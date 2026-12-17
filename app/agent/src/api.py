@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.core import ProgressCallback, resolve_application_path
+from app.agent.src.core import resolve_application_path
 from app.agent.src.model import AgentModel
 
 LOGGER = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ class GenerateScenarioRequest(BaseModel):
     """Параметры генерации Сценария."""
 
     task: str = Field(min_length=1, description="Задача для агента.")
-    min_steps: int = Field(default=-1, ge=-1, description="Минимальное число шагов.")
+    min_steps: int = Field(default=-1, description="Минимальное число шагов.")
     instruct: str = Field(default="", description="Дополнительная инструкция.")
 
     @field_validator("task")

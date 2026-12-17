@@ -7,7 +7,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -58,7 +58,7 @@ class BackendStartup:
         }
         self.subscribers: set[asyncio.Queue[str]] = set()
         self.task: asyncio.Task[None] | None = None
-        self.model: object | None = None
+        self.model: Any = None
 
     def publish(self, event: dict[str, object]) -> None:
         """Update the latest state and broadcast it to every SSE subscriber."""
@@ -154,13 +154,13 @@ class BackendStartup:
             )
 
     @staticmethod
-    def _create_model() -> object:
+    def _create_model() -> Any:
         """Import and initialize the configured model in a worker thread."""
         from app.agent.src.model import AgentModel
 
         return AgentModel()
 
-    async def _build_model(self, model: object) -> None:
+    async def _build_model(self, model: Any) -> None:
         """Build the chat model and vector collections while forwarding progress."""
         loop = asyncio.get_running_loop()
 
@@ -180,12 +180,12 @@ class BackendStartup:
         # adapted here to the callback passed by the backend.
         from app.agent.src import vec_db
 
-        original_notify_progress = vec_db.notify_progress
-        vec_db.notify_progress = report_progress
+        original_notify_progress = getattr(vec_db, "notify_progress")
+        setattr(vec_db, "notify_progress", report_progress)
         try:
             await asyncio.to_thread(model.build, on_progress=report_progress)
         finally:
-            vec_db.notify_progress = original_notify_progress
+            setattr(vec_db, "notify_progress", original_notify_progress)
 
         embed_config = getattr(model, "embed_cfg", None)
         collections = getattr(embed_config, "collections", None)
@@ -211,7 +211,7 @@ class BackendStartup:
             )
 
     @staticmethod
-    def _create_agent(model: object) -> object:
+    def _create_agent(model: Any) -> Any:
         """Construct and compile the LangGraph agent in a worker thread."""
         from app.agent.src.agent import ScenarAIstAgent
 

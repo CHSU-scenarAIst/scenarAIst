@@ -8,11 +8,27 @@ export interface CsvParseResult {
   instruct: string;
 }
 
+export interface BackendStartupProgress {
+  status: "idle" | "starting" | "ready" | "failed";
+  stage: "waiting" | "configuration" | "collections" | "agent" | "ready" | "failed";
+  message: string;
+  current: number;
+  total: number;
+  error?: string;
+}
+
+export interface BackendStartupConnection {
+  ready: Promise<void>;
+  close: () => void;
+}
+
 export interface BackendApi {
   // * Разобрать пользовательскую строку CSV.
   readAsCSV: (text: string) => CsvParseResult;
   // * Прочитать существующий сценарий по имени или пути.
   readAsBackRequest: (task: string) => Promise<string | null>;
+  // * Подключиться к потоку запуска backend и инициировать загрузку.
+  startBackend: (onProgress: (progress: BackendStartupProgress) => void) => BackendStartupConnection;
   // * Создать один сценарий.
   createOne: (
     uid: string,
@@ -91,6 +107,84 @@ export function useBackend(): BackendApi {
         }
 
         return body;
+      },
+
+      // * Получить поток статусов и запустить backend после подключения к FastAPI.
+      startBackend(
+        onProgress: (progress: BackendStartupProgress) => void,
+      ): BackendStartupConnection {
+        const events = new EventSource("/api/backend/events");
+        const controller = new AbortController();
+        let startRequested = false;
+        let settled = false;
+
+        let resolveReady: (() => void) | undefined;
+        let rejectReady: ((error: Error) => void) | undefined;
+        const ready = new Promise<void>((resolve, reject) => {
+          resolveReady = resolve;
+          rejectReady = reject;
+        });
+
+        const handleProgress = (progress: BackendStartupProgress): void => {
+          onProgress(progress);
+
+          if (progress.status === "ready" && !settled) {
+            settled = true;
+            resolveReady?.();
+            events.close();
+          } else if (progress.status === "failed" && !settled) {
+            settled = true;
+            rejectReady?.(new Error(progress.error || progress.message));
+            events.close();
+          }
+        };
+
+        events.onmessage = (event: MessageEvent<string>): void => {
+          try {
+            handleProgress(JSON.parse(event.data) as BackendStartupProgress);
+          } catch (error) {
+            if (error instanceof SyntaxError) {
+              console.error("Некорректное событие запуска backend:", error);
+            }
+          }
+        };
+
+        events.onopen = (): void => {
+          if (startRequested) {
+            return;
+          }
+
+          startRequested = true;
+          void fetch("/api/backend/start", {
+            method: "POST",
+            signal: controller.signal,
+          })
+            .then(async (response) => {
+              if (!response.ok) {
+                throw new Error(`Не удалось запустить backend: HTTP ${response.status}`);
+              }
+              handleProgress((await response.json()) as BackendStartupProgress);
+            })
+            .catch((error: unknown) => {
+              if (controller.signal.aborted || settled) {
+                return;
+              }
+
+              settled = true;
+              events.close();
+              rejectReady?.(
+                error instanceof Error ? error : new Error("Не удалось подключиться к backend."),
+              );
+            });
+        };
+
+        return {
+          ready,
+          close(): void {
+            controller.abort();
+            events.close();
+          },
+        };
       },
 
       // * Отправить задачу агенту через FastAPI.

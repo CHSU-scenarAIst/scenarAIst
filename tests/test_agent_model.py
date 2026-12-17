@@ -1,7 +1,7 @@
 """Regression tests for exposing configured vector collections to the agent."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -21,6 +21,7 @@ class FakeVectorStoreBuilder:
     ) -> None:
         self.retrievers: list[object] = []
         self.collections: list[CollectionConfig] = []
+        created_stores.append(self)
 
     def build(self, collections: list[CollectionConfig]) -> None:
         self.collections = collections
@@ -32,18 +33,26 @@ def test_built_vector_store_is_exposed_to_the_agent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     collections = [CollectionConfig(path=tmp_path)]
+    created_stores: list[FakeVectorStoreBuilder] = []
     model = AgentModel.__new__(AgentModel)
     model.chat_cfg = CompletionConfig(provider=Providers.OPENAI)
     model.embed_cfg = EmbeddingConfig(provider=Providers.OPENAI, collections=collections)
     model.vector_store = None
 
-    monkeypatch.setitem(model_module.CHAT_FACTORIES, Providers.OPENAI.value, lambda _: object())
-    monkeypatch.setitem(model_module.EMBEDDING_FACTORIES, Providers.OPENAI.value, lambda _: object())
-    monkeypatch.setattr(model_module, "VectorStoreBuilder", FakeVectorStoreBuilder)
+    monkeypatch.setitem(
+        model_module.CHAT_FACTORIES,
+        Providers.OPENAI.value,
+        lambda _: cast(Any, object()),
+    )
+    monkeypatch.setitem(
+        model_module.EMBEDDING_FACTORIES,
+        Providers.OPENAI.value,
+        lambda _: cast(Any, object()),
+    )
+    monkeypatch.setattr(model_module, "VectorStoreBuilder", cast(Any, FakeVectorStoreBuilder))
 
     model.build()
 
-    assert model.vector_store is not None
-    assert isinstance(model.vector_store, FakeVectorStoreBuilder)
-    assert model.vector_store.collections == collections
-    assert model.vector_store.retrievers
+    assert model.vector_store is created_stores[0]
+    assert created_stores[0].collections == collections
+    assert created_stores[0].retrievers

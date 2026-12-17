@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -66,10 +66,8 @@ class BackendStartup:
         payload = json.dumps(event, ensure_ascii=False)
         for subscriber in tuple(self.subscribers):
             if subscriber.full():
-                try:
+                with suppress(asyncio.QueueEmpty):
                     subscriber.get_nowait()
-                except asyncio.QueueEmpty:
-                    pass
             subscriber.put_nowait(payload)
 
     def subscribe(self) -> asyncio.Queue[str]:
@@ -180,12 +178,13 @@ class BackendStartup:
         # adapted here to the callback passed by the backend.
         from app.agent.src import vec_db  # noqa: PLC0415
 
-        original_notify_progress = getattr(vec_db, "notify_progress")
-        setattr(vec_db, "notify_progress", report_progress)
+        vec_db_module: Any = cast(Any, vec_db)
+        original_notify_progress = vec_db_module.notify_progress
+        vec_db_module.notify_progress = report_progress
         try:
             await asyncio.to_thread(model.build, on_progress=report_progress)
         finally:
-            setattr(vec_db, "notify_progress", original_notify_progress)
+            vec_db_module.notify_progress = original_notify_progress
 
         embed_config = getattr(model, "embed_cfg", None)
         collections = getattr(embed_config, "collections", None)
@@ -299,7 +298,7 @@ async def backend_events(request: Request) -> StreamingResponse:
 
 def _read_scenario_file(path: str) -> str | None:
     """Read an existing JSON scenario without allowing access outside the app directory."""
-    from app.agent.src.core import resolve_application_path
+    from app.agent.src.core import resolve_application_path  # noqa: PLC0415
 
     application_directory = resolve_application_path(".")
     candidate = Path(path).expanduser()

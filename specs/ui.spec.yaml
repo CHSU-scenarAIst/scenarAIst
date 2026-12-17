@@ -1,7 +1,8 @@
 version: 1
 scope:
   component: React-интерфейс scenarAIst
-  entrypoint: my-react-router-app/app/components/App.tsx
+  entrypoint: app/ui/root.tsx
+  main_component: app/ui/components/App.tsx
   delivery: static SPA
   responsibilities:
     - Управление состоянием пользовательского интерфейса.
@@ -19,36 +20,43 @@ architecture:
     framework: React
     language: TypeScript
     router: React Router
+    router_app_directory: app/ui
     bundler: Vite
     rendering: client-only
   components:
     App:
+      module: app/ui/components/App.tsx
       behavior:
         - Управляет режимом, языком, задачами, ответом и состоянием обработки.
         - Выполняет последовательную обработку задач в массовом режиме.
         - Передаёт операции обработки в useBackend.
     AgentResponse:
+      module: app/ui/components/AgentResponse.tsx
       behavior:
         - Отображает ответ в доступной только для чтения текстовой области.
         - Обеспечивает копирование и прокрутку ответа.
     UserQueries:
+      module: app/ui/components/UserQueries.tsx
       behavior:
         - Отображает список задач и позволяет добавлять, изменять и удалять задачи.
         - Устанавливает фокус на последнюю добавленную задачу.
         - Запускает обработку по запросу пользователя.
     StatusBar:
+      module: app/ui/components/StatusBar.tsx
       behavior:
         - Показывает текущий режим и количество задач.
     HotkeyBar:
+      module: app/ui/components/HotkeyBar.tsx
       behavior:
         - Отображает доступные сочетания клавиш.
         - Регистрирует обработчики действий интерфейса.
     translations:
+      module: app/ui/translations.ts
       behavior:
         - Предоставляет русские и английские строки интерфейса.
 
 backend_stub:
-  module: my-react-router-app/app/hooks/useBackend.ts
+  module: app/ui/hooks/useBackend.ts
   behavior:
     readAsCSV:
       - Разбирает одну CSV-строку на задачу, минимальное число шагов и инструкцию.
@@ -61,11 +69,18 @@ backend_stub:
       - Использует Clipboard API браузера.
 
 build:
+  manifest: package.json
+  lockfile: package-lock.json
+  configuration:
+    - vite.config.ts
+    - react-router.config.ts
+    - tsconfig.json
   commands:
     install: npm ci
     typecheck: npm run typecheck
+    development: npm run dev
     production: npm run build
-  output: my-react-router-app/build/client
+  output: build/client/
   release:
     trigger: tag v*
     artifact: scenaraist-ui-<tag>.zip

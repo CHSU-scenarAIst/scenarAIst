@@ -121,6 +121,38 @@ const TRANSLATIONS: Record<string, Record<Language, string>> = {
     en: "Copy LLM response",
     ru: "Копировать ответ LLM",
   },
+  "Backend.Startup.Title": {
+    en: "Starting backend",
+    ru: "Запуск backend",
+  },
+  "Backend.Startup.FailedTitle": {
+    en: "Backend startup failed",
+    ru: "Не удалось запустить backend",
+  },
+  "Backend.Startup.Stage.configuration": {
+    en: "Read configuration",
+    ru: "Чтение файла конфигурации",
+  },
+  "Backend.Startup.Stage.collections": {
+    en: "Process document collections",
+    ru: "Обработка коллекций документов",
+  },
+  "Backend.Startup.Stage.agent": {
+    en: "Build agent",
+    ru: "Сборка агента",
+  },
+  "Backend.Startup.InProgress": {
+    en: "In progress",
+    ru: "Выполняется",
+  },
+  "Backend.Startup.CollectionsProgress": {
+    en: "Collection processing",
+    ru: "Обработка коллекций",
+  },
+  "Backend.Startup.Retry": {
+    en: "Retry",
+    ru: "Повторить",
+  },
   "Dialog.Yes": {
     en: "Yes",
     ru: "Да",

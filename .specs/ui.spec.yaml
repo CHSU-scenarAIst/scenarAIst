@@ -21,7 +21,10 @@ integration:
   bridge:
     object: QtBackend
     signal:
-      responseReady: [uid: str, response: str, write_response: bool]
+      responseReady:
+        uid: str
+        response: str
+        write_response: bool
     slots:
       - createOne(uid, task, min_steps, instruct)
       - readLinesFromFile(path)
@@ -32,7 +35,10 @@ integration:
       - clipboardText()
   progress:
     object: IndexProgress
-    callback_signature: [current: int, total: int, message: str]
+    callback_signature:
+      current: int
+      total: int
+      message: str
     behavior: Показывает модальный QProgressDialog и обрабатывает события приложения.
   methods:
     run:

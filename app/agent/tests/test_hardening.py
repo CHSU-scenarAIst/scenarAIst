@@ -3,7 +3,7 @@
 import pytest
 from langgraph.graph import END
 
-from app.agent import ScenarAIstAgent
+from app.agent.src.agent import ScenarAIstAgent
 from app.agent.src.model import CompletionConfig, EmbeddingConfig, Providers
 from app.agent.src.schema import AgentState
 from app.agent.tests.assertions import check

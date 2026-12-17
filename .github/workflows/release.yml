@@ -31,14 +31,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: my-react-router-app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install interface dependencies
-        working-directory: my-react-router-app
         run: npm ci
 
       - name: Build static interface
-        working-directory: my-react-router-app
         run: npm run build
 
       - name: Archive interface
@@ -46,9 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cd my-react-router-app
-          zip -r "../dist/scenaraist-ui-${GITHUB_REF_NAME}.zip" build/client
-          sha256sum "../dist/scenaraist-ui-${GITHUB_REF_NAME}.zip"
+          zip -r "dist/scenaraist-ui-${GITHUB_REF_NAME}.zip" build/client
+          sha256sum "dist/scenaraist-ui-${GITHUB_REF_NAME}.zip"
 
       - name: Publish interface archive
         uses: softprops/action-gh-release@v3.0.5

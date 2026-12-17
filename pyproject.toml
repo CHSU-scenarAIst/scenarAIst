@@ -40,18 +40,20 @@ scenaraist = "app.agent.src.__main__:main"
 source = ["app.agent.src"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["app.agent.src"]
+only-include = ["app/agent/src"]
 
 [tool.mypy]
 python_version = "3.14"
 strict = true
 warn_unused_configs = true
 ignore_missing_imports = false
-files = ["app.agent.src", "app.agent.tests"]
+mypy_path = "."
+explicit_package_bases = true
+files = ["app/agent/src", "app/agent/tests"]
 
 [tool.pytest.ini_options]
-pythonpath = ["app.agent.src"]
-testpaths = ["app.agent.tests"]
+pythonpath = ["."]
+testpaths = ["app/agent/tests"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers -ra"
 markers = [

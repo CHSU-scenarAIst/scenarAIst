@@ -1,4 +1,4 @@
-module: src/agent/vec_db.py
+module: app/agent/src/vec_db.py
 responsibilities:
   - Загрузка документов и разбиение текста на фрагменты.
   - Инкрементальная индексация локальных коллекций в Qdrant.

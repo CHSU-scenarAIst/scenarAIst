@@ -1,4 +1,4 @@
-scope: tests/
+scope: app/agent/tests/
 framework: pytest
 
 principles:
@@ -21,7 +21,7 @@ principles:
         purpose: Проверить наблюдаемый результат действия.
         rules:
           - Проверять результат, изменение состояния или ожидаемое исключение.
-          - Формулировать проверки через tests.assertions.check().
+          - Формулировать проверки через app.agent.tests.assertions.check().
           - Для ожидаемых исключений использовать pytest.raises().
           - Не подменять проверки выводом в stdout/stderr или ручной проверкой.
   isolation:
@@ -37,7 +37,7 @@ principles:
 
 assertions:
   built_in_assert_statement: запрещён в тестах; правило Ruff S101 входит в общую конфигурацию линтера.
-  condition_checks: использовать общий helper tests.assertions.check(condition, message).
+  condition_checks: использовать общий helper app.agent.tests.assertions.check(condition, message).
   expected_exceptions: использовать pytest.raises().
   messages: Сообщения проверок должны пояснять ожидаемое поведение или причину отказа.
 
@@ -51,8 +51,8 @@ fixtures:
     - Не загружать модели и не выполнять сетевые запросы в модульных тестах.
 
 execution:
-  command: pytest
-  test_directory: tests/
+  command: uv run pytest
+  test_directory: app/agent/tests/
   naming:
     files: test_*.py
     functions: test_*

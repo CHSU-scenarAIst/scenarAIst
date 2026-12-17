@@ -44,7 +44,6 @@ jobs:
       - name: Resolve dependencies and install project
         run: uv sync --all-groups
 
-
       - name: Ruff lint
         run: uv run ruff check .
 

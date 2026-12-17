@@ -1,0 +1,24 @@
+# Пример OpenAI-совместимого API для чата и эмбеддингов.
+# Для другого совместимого сервиса замените endpoint, модели и API-ключи.
+
+completion:
+  provider: openai
+  api_key: YOUR_OPENAI_API_KEY
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+
+embeddings:
+  provider: openai
+  base_url: https://api.openai.com/v1
+  api_key: YOUR_OPENAI_API_KEY
+  model: text-embedding-3-small
+  dim: 1536
+  # batch_size: 4
+  # timeout: 30
+  # db_path: ./qdrant
+
+  collections:
+    - path: ./datasets/passports
+      # top_k: 5
+      # chunk_size: 512
+      # chunk_overlap: 64

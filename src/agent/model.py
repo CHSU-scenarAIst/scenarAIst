@@ -35,7 +35,7 @@ class AgentModel:
         except FileNotFoundError as e:
             raise FileNotFoundError(
                 f"Конфигурация не найдена: '{cfg_path}': "
-                "`cp examples/config.sentence-transformers.yaml config.yaml`"
+                "Скопируйте подходящий пример из каталога `config-examples` в файл `config.yaml`."
             ) from e
         except yaml.YAMLError as e:
             raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e

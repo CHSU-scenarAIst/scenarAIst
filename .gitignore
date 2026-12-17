@@ -39,10 +39,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# React UI
-node_modules/
-my-react-router-app/build/
-my-react-router-app/.react-router/
+# React Router
+node_modules
+.react-router
 
 # СценарИИст
 config.yaml

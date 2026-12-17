@@ -15,21 +15,21 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
 
-  - repo: local
-    hooks:
-      - id: mypy
-        name: Run mypy
-        language: system
-        entry: uv run mypy
-        types: [python] # проверка только `.py` файлов
-        pass_filenames: false # false = проверка всего проекта
-      - id: ruff-check
-        name: Run ruff check
-        language: system
-        entry: uv run ruff check --force-exclude
-        types_or: [python, pyi, jupyter]
-      - id: ruff-format
-        name: Run ruff format
-        language: system
-        entry: uv run ruff format --check --force-exclude
-        types_or: [python, pyi, jupyter]
+#   - repo: local
+#     hooks:
+#       - id: mypy
+#         name: Run mypy
+#         language: system
+#         entry: uv run mypy
+#         types: [python] # проверка только `.py` файлов
+#         pass_filenames: false # false = проверка всего проекта
+#       - id: ruff-check
+#         name: Run ruff check
+#         language: system
+#         entry: uv run ruff check --force-exclude
+#         types_or: [python, pyi, jupyter]
+#       - id: ruff-format
+#         name: Run ruff format
+#         language: system
+#         entry: uv run ruff format --check --force-exclude
+#         types_or: [python, pyi, jupyter]

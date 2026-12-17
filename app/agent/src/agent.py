@@ -1,0 +1,199 @@
+"""Сборка LLM-агента с инструментами и структурированным выводом.
+! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any
+
+from langchain.messages import HumanMessage, SystemMessage
+from langgraph.graph import END, START, StateGraph
+from langgraph.prebuilt import ToolNode
+
+from app.agent.src.core import CHAT_NODE, LOG_PATTERN, LOG_ROUTE, RETRIVE_NODE, SYSTEM_PROMPT, TOOL_NODE
+from app.agent.src.tools import AgentState, AgentToolsBuilder
+
+if TYPE_CHECKING:
+    from langchain_core.documents import Document
+
+    from app.agent.src.model import AgentModel
+
+LOGGER = logging.getLogger(__name__)
+
+
+class ScenarAIstAgent:
+    """АгентСценарист. Модель ИИ-Сценариста."""
+
+    def __init__(self, model: AgentModel) -> None:
+        self._model = model
+        # * Инструменты агента.
+        self._tools = AgentToolsBuilder().build(actions=self._model._actions_data)
+        # * Агент-Сценарист.
+        self._agent_llm = self._model.chat.bind_tools(self._tools)
+        # * Главные инструкции агента
+        self._system_prompt = SYSTEM_PROMPT + "<user>" + self._model.chat_cfg.system_prompt + "</user>"
+        LOGGER.info(self._model.chat_cfg.model_dump_json())
+        if e_cfg := self._model.embed_cfg:
+            LOGGER.info(e_cfg.model_dump_json())
+
+    def build(self) -> None:
+        """Сборка ИИ-агента."""
+
+        builder = StateGraph(AgentState)
+        builder.add_node(CHAT_NODE, self._chat_node)
+        builder.add_node(RETRIVE_NODE, self._retrieve_node)
+        builder.add_edge(START, RETRIVE_NODE)
+        builder.add_edge(RETRIVE_NODE, CHAT_NODE)
+
+        conditional_edges = [END, CHAT_NODE]
+        if self._tools:
+            tool_node = ToolNode(self._tools)
+            builder.add_node(TOOL_NODE, tool_node)
+            builder.add_edge(TOOL_NODE, CHAT_NODE)
+            conditional_edges.append(TOOL_NODE)
+
+        builder.add_conditional_edges(CHAT_NODE, self._router_node, conditional_edges)
+
+        self.agent = builder.compile()
+        LOGGER.debug("StateGraph (mermaid)\n%s", self.agent.get_graph().draw_mermaid())
+
+    def invoke(self, task: str, min_steps: int, instruct: str) -> str:
+        """API для отправки запросов ИИ-агенту."""
+
+        msg = "[invoke] -- Task: '%.90s...', min_step: '%s', instruct: '%s'"
+        LOGGER.info(msg, task, min_steps, instruct)
+        # * Минимальное число Шагов в Сценарии.
+        self._min_steps = max(0, min_steps)
+        try:
+            state = AgentState.from_back_request(task, instruct)
+            if (count := state.response.count_steps()) <= 0:
+                return state.response.serialize()
+            LOGGER.info("Recived Scenario from 'back_request': %d Steps.", count)
+        except Exception:
+            LOGGER.info("Task is not 'back_request'.")
+            task += f"<instruct>{instruct}</instruct>" if instruct else ""
+            state = AgentState.from_task(task)
+
+        state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
+        state.invokes_max = self._model.chat_cfg.max_invokes
+        LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
+        try:
+            data = self.agent.invoke(input=state)
+        except Exception as e:
+            LOGGER.exception("Не удалось выполнить запрос к агенту.", exc_info=e)
+            state.response.answer = (
+                "Не удалось получить ответ от языковой модели."
+                " Проверьте подключение и настройки провайдера и повторите запрос."
+            )
+            return state.response.serialize()
+
+        response = AgentState.model_validate(data)
+        scenario = response.response.model_copy(deep=True).serialize()
+        LOGGER.info(LOG_PATTERN, "invoke", scenario)
+        return scenario
+
+    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
+        response = state.response.model_copy(deep=True)
+
+        vector_store = self._model.vector_store
+        if vector_store is None or not vector_store.retrievers:
+            return {
+                "response": response,
+            }
+
+        scores: dict[tuple[str, str, str, str], float] = {}
+        documents: dict[tuple[str, str, str, str], Document] = {}
+        for retriever in vector_store.retrievers:
+            seen: set[tuple[str, str, str, str]] = set()
+            for rank, document in enumerate(retriever.invoke(response.query), start=1):
+                metadata = document.metadata
+                key = (
+                    str(metadata.get("source", metadata.get("source_file", ""))),
+                    str(metadata.get("document_id", "")),
+                    str(metadata.get("chunk_index", "")),
+                    document.page_content,
+                )
+
+                if key in seen:
+                    continue
+
+                seen.add(key)
+                scores[key] = scores.get(key, 0.0) + 1 / (60 + rank)
+                documents.setdefault(key, document)
+
+        ranked = sorted(scores, key=scores.__getitem__, reverse=True)[:5]
+        response.sources = {
+            index: {
+                "source": f"<source>{documents[key].metadata.get('source', '-')}</source>",
+                "content": f"<content>{documents[key].page_content}</content>",
+            }
+            for index, key in enumerate(ranked, start=1)
+        }
+
+        LOGGER.info(LOG_PATTERN, RETRIVE_NODE, response.sources)
+        return {
+            "response": response,
+        }
+
+    def _chat_node(self, state: AgentState) -> dict[str, Any]:
+        response = state.response.model_copy(deep=True)
+        prompt = [*state.messages]
+        if response.sources:
+            prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
+        elif self._model.vector_store is not None and self._model.vector_store.retrievers:
+            prompt.append(
+                HumanMessage(
+                    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"
+                    " Поиск по подключённым базам знаний не вернул документов."
+                    " Не утверждай, что знаешь содержимое или охват базы."
+                    " Если вопрос касается её содержимого или конкретного устройства,"
+                    " прямо сообщи, что релевантные документы не найдены."
+                    " Общие сведения можно приводить только с явной пометкой,"
+                    " что они не получены из базы знаний."
+                )
+            )
+        else:
+            prompt.append(
+                HumanMessage(
+                    "<retrieval_status>NOT_CONFIGURED</retrieval_status>"
+                    " Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
+                )
+            )
+        if self._min_steps > response.count_steps():
+            msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
+            sys_msg = HumanMessage(msg)
+            prompt.append(sys_msg)
+        result = self._agent_llm.invoke(prompt)
+        last_message = str(result.content)
+        response.answer = last_message
+        LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
+        return {
+            "messages": [result],
+            "response": response,
+            "invokes_count": 1,
+        }
+
+    def _router_node(self, state: AgentState) -> str:
+        invokes_count = state.invokes_count
+        invokes_max = state.invokes_max
+        if self._tools and getattr(state.messages[-1], "tool_calls", []):
+            if invokes_count < invokes_max:
+                LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", TOOL_NODE)
+                return TOOL_NODE
+
+            LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+            return END
+
+        if invokes_count >= invokes_max:
+            LOGGER.warning(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+            return END
+
+        if self._min_steps > state.response.count_steps():
+            LOGGER.info(LOG_ROUTE, invokes_count, CHAT_NODE)
+            return CHAT_NODE
+
+        LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+        return END

@@ -9,6 +9,7 @@ import pytest
 from src.agent.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
 from src.agent.model import EmbeddingConfig, Providers
 from src.agent.vec_db import CollectionConfig
+from tests.assertions import check
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -16,11 +17,6 @@ if TYPE_CHECKING:
 TEST_VECTOR_DIMENSION = 128
 LOCAL_DEFAULT_DIMENSION = 384
 REMOTE_DEFAULT_DIMENSION = 1024
-
-
-def check(condition: bool, message: str) -> None:
-    if not condition:
-        raise AssertionError(message)
 
 
 class FakeBatch(list[list[float]]):
@@ -47,79 +43,132 @@ class FakeSentenceTransformer:
 
 
 def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange
+    FakeSentenceTransformer.instance = None
     module = ModuleType("sentence_transformers")
     module.__dict__["SentenceTransformer"] = FakeSentenceTransformer
     monkeypatch.setitem(sys.modules, "sentence_transformers", module)
 
+    # Act
     embeddings = LocalTransformerEmbeddings(dims=TEST_VECTOR_DIMENSION, batch_size=8)
     document_vectors = embeddings.embed_documents(["doc"])
     query_vector = embeddings.embed_query("q")
-
     model = FakeSentenceTransformer.instance
-    if model is None:
-        raise AssertionError("Fake SentenceTransformer was not initialized.")
 
-    check(model.model_name == DEFAULT_MODEL, "Unexpected model name.")
-    check(model.device == "cpu", "The local model must run on CPU.")
-    check(model.truncate_dim == TEST_VECTOR_DIMENSION, "The configured vector dimension was not applied.")
-    check(document_vectors == [[3.0] * TEST_VECTOR_DIMENSION], "Unexpected document embedding.")
-    check(query_vector == [1.0] * TEST_VECTOR_DIMENSION, "Unexpected query embedding.")
-    check(model.calls[0]["prompt_name"] == "search_document", "Document prompt was not applied.")
-    check(model.calls[1]["prompt_name"] == "search_query", "Query prompt was not applied.")
-    check(all(call["normalize_embeddings"] is True for call in model.calls), "Vectors must be normalized.")
+    # Assert
+    check(model is not None, "Fake SentenceTransformer не был инициализирован.")
+    if model is None:
+        return
+    check(model.model_name == DEFAULT_MODEL, "Выбрана неожиданная модель эмбеддингов.")
+    check(model.device == "cpu", "Локальная модель должна работать на CPU.")
+    check(
+        model.truncate_dim == TEST_VECTOR_DIMENSION,
+        "Не применена настроенная размерность векторов.",
+    )
+    check(
+        document_vectors == [[3.0] * TEST_VECTOR_DIMENSION],
+        "Получен неожиданный эмбеддинг документа.",
+    )
+    check(
+        query_vector == [1.0] * TEST_VECTOR_DIMENSION,
+        "Получен неожиданный эмбеддинг запроса.",
+    )
+    check(model.calls[0]["prompt_name"] == "search_document", "Не применён prompt для документов.")
+    check(model.calls[1]["prompt_name"] == "search_query", "Не применён prompt для запросов.")
+    check(
+        all(call["normalize_embeddings"] is True for call in model.calls),
+        "Векторы должны нормализоваться.",
+    )
     check(
         all(call["show_progress_bar"] is False for call in model.calls),
-        "Progress output must be disabled.",
+        "Отображение прогресса должно быть отключено.",
     )
 
 
 def test_sentence_transformer_rejects_unsupported_dimensions() -> None:
+    # Arrange
+    unsupported_dimension = 1024
+
+    # Act
     with pytest.raises(ValueError, match="32, 64, 128, 256"):
-        LocalTransformerEmbeddings(dims=1024, batch_size=4)
+        LocalTransformerEmbeddings(dims=unsupported_dimension, batch_size=4)
+
+    # Assert
+    # pytest.raises проверяет тип и сообщение исключения.
 
 
 def test_local_provider_defaults_to_user2_small_dimension() -> None:
-    local = EmbeddingConfig(provider=Providers.SENTENCE_TRANSFORMERS)
-    remote = EmbeddingConfig(provider=Providers.OPENAI)
+    # Arrange
+    local_provider = Providers.SENTENCE_TRANSFORMERS
+    remote_provider = Providers.OPENAI
 
-    check(local.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small must default to its native vector dimension.")
-    check(local.resolved_model == DEFAULT_MODEL, "USER2-small default model is missing.")
-    check(remote.dim == REMOTE_DEFAULT_DIMENSION, "The OpenAI embeddings default must remain unchanged.")
+    # Act
+    local = EmbeddingConfig(provider=local_provider)
+    remote = EmbeddingConfig(provider=remote_provider)
+
+    # Assert
+    check(
+        local.dim == LOCAL_DEFAULT_DIMENSION,
+        "USER2-small должна использовать собственную размерность по умолчанию.",
+    )
+    check(local.resolved_model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
+    check(
+        remote.dim == REMOTE_DEFAULT_DIMENSION,
+        "Размерность OpenAI embeddings по умолчанию изменилась.",
+    )
 
 
 def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path) -> None:
-    config = EmbeddingConfig.model_validate(
-        {
-            "collections": [{"path": tmp_path}],
-        }
-    )
+    # Arrange
+    raw_config = {"collections": [{"path": tmp_path}]}
 
+    # Act
+    config = EmbeddingConfig.model_validate(raw_config)
+
+    # Assert
     check(
         config.provider == Providers.SENTENCE_TRANSFORMERS,
-        "Collections without a provider must select the local Sentence Transformers backend.",
+        "Коллекции без провайдера должны выбирать локальный backend Sentence Transformers.",
     )
-    check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small must use its native default dimension.")
+    check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")
     check(
         config.resolved_model == DEFAULT_MODEL,
-        "The local USER2-small model must be selected by default.",
+        "Локальная модель USER2-small должна выбираться по умолчанию.",
     )
 
 
 def test_collection_path_must_exist(tmp_path: Path) -> None:
+    # Arrange
     missing_path = tmp_path / "missing"
 
+    # Act
     with pytest.raises(ValueError, match="Каталог коллекции не найден"):
         CollectionConfig(path=missing_path)
 
+    # Assert
+    # pytest.raises проверяет тип и сообщение исключения.
+
 
 def test_collection_path_must_be_directory(tmp_path: Path) -> None:
+    # Arrange
     file_path = tmp_path / "document.txt"
     file_path.write_text("not a directory", encoding="utf-8")
 
+    # Act
     with pytest.raises(ValueError, match="не является каталогом"):
         CollectionConfig(path=file_path)
 
+    # Assert
+    # pytest.raises проверяет тип и сообщение исключения.
+
 
 def test_provider_remains_required_without_collections() -> None:
+    # Arrange
+    empty_config: dict[str, object] = {}
+
+    # Act
     with pytest.raises(ValueError):
-        EmbeddingConfig.model_validate({})
+        EmbeddingConfig.model_validate(empty_config)
+
+    # Assert
+    # pytest.raises проверяет тип исключения.

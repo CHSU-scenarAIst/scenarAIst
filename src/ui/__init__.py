@@ -95,7 +95,7 @@ class UserInterface:
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self.progress`
         self.progress = IndexProgress(self._app)
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self._backend`
-        self._backend = QtBackend(self._handler, write_response)
+        self._backend = QtBackend(None, write_response)
         self._engine.rootContext().setContextProperty("handlerBackend", self._backend)
         self._engine.load(qml_main_path)
 

@@ -36,11 +36,8 @@ jobs:
             uv.lock
             pysidedeploy.spec
 
-      - name: Install runtime dependencies
-        run: uv sync --no-dev
-
-      - name: Install project Python
-        run: uv python install
+      - name: Install runtime and deploy dependencies
+        run: uv sync --no-dev --group deploy
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -55,7 +52,7 @@ jobs:
           }
 
       - name: Build standalone Windows application
-        run: uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests --output-filename=scenarAIst
+        run: uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --extra-ignore-dirs specs,config-examples,datasets,tests
 
       - name: Assemble release archive
         shell: pwsh

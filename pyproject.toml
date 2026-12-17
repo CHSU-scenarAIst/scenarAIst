@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling"]            # Пакеты, необходимые для сборки проекта
-build-backend = "hatchling.build"   # Бэкенд сборки
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "scenaraist"
@@ -18,18 +18,25 @@ dependencies = [
     "langchain-gigachat>=0.5.1",
     "langchain-unstructured>=1.0.1",
     "langchain-text-splitters>=1.2.0",
+]
+
+[project.optional-dependencies]
+local-embeddings = [
     "sentence-transformers>=6.3.0",
 ]
 
 [dependency-groups]
 dev = [
-    "mypy>=2.2.0",                              # Статическая проверка типов
-    "pre-commit>=4.6.0",                        # Git hooks
-    "pytest>=9.1.1",                            # Тестирование
-    "pytest-cov>=7.1.0",                        # Покрытие тестами
-    "ruff>=0.17.1",                             # Линтер и форматтер
-    "types-python-dateutil>=2.9.0.20260807",    # Типы для python-dateutil
-    "types-pyyaml>=6.0.12.20261030",            # ???
+    "mypy>=2.2.0",
+    "pre-commit>=4.6.0",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.1",
+    "types-python-dateutil>=2.9.0.20260807",
+    "types-pyyaml>=6.0.12.20261030",
+]
+deploy = [
+    "pip>=26.3.1",
 ]
 
 [project.scripts]
@@ -37,17 +44,17 @@ scenaraist = "src.__main__:main"
 scenarAIst = "src.__main__:main"
 
 [tool.coverage.run]
-source = ["src"]                    # ???
+source = ["src"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]                  # ???
+packages = ["src"]
 
 [tool.mypy]
-python_version = "3.14"         # Версия Python для анализа
-strict = true                   # Максимально строгий режим проверки
-warn_unused_configs = true      # Предупреждать о неиспользуемых настройках
-ignore_missing_imports = false  # Все импорты должны быть валидны
-files = ["src", "tests"]        # ???
+python_version = "3.14"
+strict = true
+warn_unused_configs = true
+ignore_missing_imports = false
+files = ["src", "tests"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]                # ???

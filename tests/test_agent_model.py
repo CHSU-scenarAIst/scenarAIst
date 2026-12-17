@@ -21,7 +21,6 @@ class FakeVectorStoreBuilder:
     ) -> None:
         self.retrievers: list[object] = []
         self.collections: list[CollectionConfig] = []
-        created_stores.append(self)
 
     def build(self, collections: list[CollectionConfig]) -> None:
         self.collections = collections
@@ -49,7 +48,12 @@ def test_built_vector_store_is_exposed_to_the_agent(
         Providers.OPENAI.value,
         lambda _: cast(Any, object()),
     )
-    monkeypatch.setattr(model_module, "VectorStoreBuilder", cast(Any, FakeVectorStoreBuilder))
+    def create_vector_store_builder(*args: Any, **kwargs: Any) -> FakeVectorStoreBuilder:
+        store = FakeVectorStoreBuilder(*args, **kwargs)
+        created_stores.append(store)
+        return store
+
+    monkeypatch.setattr(model_module, "VectorStoreBuilder", cast(Any, create_vector_store_builder))
 
     model.build()
 

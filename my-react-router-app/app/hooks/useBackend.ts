@@ -1,140 +1,122 @@
-// ! """Backend API stubs. Заглушки вместо реальных вызовов Python-ядра."""
+// ! """Интерфейс заглушек прикладных операций пользовательского интерфейса."""
 
-import { useState, useCallback, useEffect, useRef } from "react";
-import { tr } from "~/translations";
+import { useMemo } from "react";
 
-// * Структура задачи (запроса пользователя).
-export interface QueryField {
-    uid: string;
-    text: string;
-}
-
-// * Результат разбора CSV-строки.
 export interface CsvParseResult {
-    task: string;
-    minSteps: string;
-    instruct: string;
+  task: string;
+  minSteps: string;
+  instruct: string;
 }
 
-// * Интерфейс бэкенд-хука.
 export interface BackendApi {
-    // * Копировать текст в буфер обмена.
-    copyToClipboard: (text: string) => Promise<void>;
-    // * Прочитать строки из файла.
-    readLinesFromFile: (path: string) => Promise<string[]>;
-    // * Сохранить ответ агента.
-    save: (folder: string, uid: string, response: string) => Promise<void>;
-    // * Прочитать CSV-строку.
-    readAsCSV: (text: string) => CsvParseResult;
-    // * Прочитать back-request.
-    readAsBackRequest: (task: string) => string | null;
-    // * Создать один запрос на обработку.
-    createOne: (
-        uid: string,
-        task: string,
-        minSteps: string,
-        instruct: string
-    ) => Promise<void>;
-    // * Прочитать текст из буфера обмена.
-    clipboardText: () => Promise<string>;
-}
-
-// * Симуляция ответа агента (заглушка).
-async function simulateAgentResponse(
+  // * Разобрать пользовательскую строку CSV.
+  readAsCSV: (text: string) => CsvParseResult;
+  // * Прочитать существующий сценарий по имени или пути.
+  readAsBackRequest: (task: string) => string | null;
+  // * Создать один сценарий. Сейчас возвращает демонстрационный ответ.
+  createOne: (
     uid: string,
     task: string,
     minSteps: string,
     instruct: string,
-    onResponseReady: (
-        uid: string,
-        response: string,
-        writeResponse: boolean
-    ) => void
-): Promise<void> {
-    // * Имитация задержки обработки (1.5 секунды).
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+  ) => Promise<string>;
+  // * Скопировать текст в буфер обмена.
+  copyToClipboard: (text: string) => Promise<void>;
+  // * Прочитать текст из буфера обмена.
+  clipboardText: () => Promise<string>;
+};
 
-    // * Заглушка ответа — генерируем тестовый ответ вместо реального вызова агента.
-    const response = `[AI Note] Заглушка ответа агента.\n\nTask: ${task}\nMin steps: ${minSteps}\nInstruction: ${instruct || "(не задано)"}\n\nЭто заглушка вместо реального вызова Python-ядра. Для подключения реального агента замените этот метод на вызов backend.createOne().`;
+// * Разобрать одну строку CSV, включая кавычки и экранированные кавычки.
+function parseCsvRecord(value: string): string[] {
+  const fields: string[] = [];
+  let field = "";
+  let quoted = false;
 
-    // * Симуляция обратного вызова onResponseReady из QML Connections.
-    onResponseReady(uid, response, true);
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index];
+
+    if (quoted) {
+      if (character === '"' && value[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      fields.push(field.trim());
+      field = "";
+    } else if (character === "\n" || character === "\r") {
+      break;
+    } else {
+      field += character;
+    }
+  }
+
+  fields.push(field.trim());
+  return fields;
 }
 
-// * Реализация бэкенда-заглушки.
-const backendApi: BackendApi = {
-    // * Копировать текст в буфер обмена (заглушка).
-    async copyToClipboard(text: string): Promise<void> {
-        try {
-            await navigator.clipboard.writeText(text);
-        } catch {
-            // ? сообщение об ошибке на экран пользователя, текст из перевода
-            console.warn("Clipboard write failed:", text);
-        }
-    },
+// * Симуляция ответа агента вместо вызова Python-ядра.
+async function simulateAgentResponse(
+  uid: string,
+  task: string,
+  minSteps: string,
+  instruct: string,
+): Promise<string> {
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
 
-    // * Прочитать строки из файла (заглушка — возвращает пустой массив).
-    async readLinesFromFile(path: string): Promise<string[]> {
-        // ? сообщение об ошибке на экран пользователя, текст из перевода
-        console.warn("readLinesFromFile stub called with path:", path);
-        return [];
-    },
+  return [
+    "Демонстрационный ответ",
+    "",
+    `ID: ${uid}`,
+    `Задача: ${task}`,
+    `Минимум шагов: ${minSteps}`,
+    `Инструкция: ${instruct || "(не задана)"}`,
+    "",
+    "Это заглушка интерфейса. Запрос не отправлялся в Python-ядро.",
+  ].join("\n");
+}
 
-    // * Сохранить ответ агента (заглушка).
-    async save(folder: string, uid: string, response: string): Promise<void> {
-        // ? сообщение об ошибке на экран пользователя, текст из перевода
-        console.warn("save stub called:", { folder, uid, responseLength: response.length });
-    },
+// * Хук предоставляет локальные заглушки интерфейса без сетевых вызовов.
+export function useBackend(): BackendApi {
+  return useMemo(
+    () => ({
+      readAsCSV(text: string): CsvParseResult {
+        const [task = "", rawMinSteps = "", instruct = ""] =
+          parseCsvRecord(text);
+        const minSteps = /^-?\d+$/.test(rawMinSteps) ? rawMinSteps : "-1";
 
-    // * Прочитать CSV-строку (заглушка).
-    readAsCSV(text: string): CsvParseResult {
-        // * Разбор формат: "task|minSteps|instruct" или просто "task".
-        const parts = text.split("|").map((p) => p.trim());
-        return {
-            task: parts[0] || text,
-            minSteps: parts[1] || "1",
-            instruct: parts[2] || "",
-        };
-    },
+        return { task, minSteps, instruct };
+      },
 
-    // * Прочитать back-request (заглушка — всегда null).
-    readAsBackRequest(task: string): string | null {
-        // * По умолчанию back-request не поддерживается в заглушке.
+      // * Заглушка: чтение существующего сценария не подключено.
+      readAsBackRequest(task: string): string | null {
+        void task;
         return null;
-    },
+      },
 
-    // * Создать один запрос на обработку (заглушка с симуляцией ответа).
-    async createOne(
+      // * Заглушка: реальный агент не вызывается.
+      createOne(
         uid: string,
         task: string,
         minSteps: string,
-        instruct: string
-    ): Promise<void> {
-        // * Симуляция асинхронной обработки агентом.
-        await simulateAgentResponse(uid, task, minSteps, instruct, (uid, response, writeResponse) => {
-            // * Этот callback вызывается из simulateAgentResponse.
-            // * В реальном приложении здесь был бы вызов onUpdate.
-            void uid;
-            void response;
-            void writeResponse;
-        });
-    },
+        instruct: string,
+      ): Promise<string> {
+        return simulateAgentResponse(uid, task, minSteps, instruct);
+      },
 
-    // * Прочитать текст из буфера обмена (заглушка).
-    async clipboardText(): Promise<string> {
-        try {
-            const text = await navigator.clipboard.readText();
-            return text;
-        } catch {
-            // ? сообщение об ошибке на экран пользователя, текст из перевода
-            console.warn("Clipboard read failed");
-            return "";
-        }
-    },
-};
+      async copyToClipboard(text: string): Promise<void> {
+        await navigator.clipboard.writeText(text);
+      },
 
-// * Хук для работы с бэкендом.
-// * Перенесено из Main.qml handlerBackend / QtBackend.
-export function useBackend(): BackendApi {
-    return backendApi;
+      async clipboardText(): Promise<string> {
+        return navigator.clipboard.readText();
+      },
+    }),
+    [],
+  );
 }

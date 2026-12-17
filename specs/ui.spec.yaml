@@ -1,80 +1,71 @@
-module: src/ui/__init__.py
-responsibilities:
-  - Создание Qt/QML-приложения.
-  - Предоставление QML-слотов для вызова прикладного обработчика.
-  - Отображение ошибок и прогресса индексации.
+version: 1
+scope:
+  component: React-интерфейс scenarAIst
+  entrypoint: my-react-router-app/app/components/App.tsx
+  delivery: static SPA
+  responsibilities:
+    - Управление состоянием пользовательского интерфейса.
+    - Отображение ответов агента и списка задач.
+    - Переключение языка и режима работы.
+    - Обработка горячих клавиш.
+    - Импорт текстовых задач и экспорт ответа.
+  out_of_scope:
+    - Запуск Python-ядра из браузера.
+    - Сетевое взаимодействие с сервером.
+    - Реализация генерации сценариев и RAG.
 
-public_api:
-  - name: IBackendHandler
-    kind: Protocol
-    methods:
-      - create_one
-      - read_lines_from_file
-      - save
-      - read_as_csv
-      - read_as_back_request
-  - name: UserInterface
-    kind: class
-    constructor:
-      - argv
-      - write_response
-    methods:
-      - run
-      - critical
-      - close
-  - name: QtBackend
-    kind: class
-    methods:
-      - set_handler
-      - createOne
-      - readLinesFromFile
-      - save
-      - readAsCSV
-      - readAsBackRequest
-      - copyToClipboard
-      - clipboardText
+architecture:
+  runtime:
+    framework: React
+    language: TypeScript
+    router: React Router
+    bundler: Vite
+    rendering: client-only
+  components:
+    App:
+      behavior:
+        - Управляет режимом, языком, задачами, ответом и состоянием обработки.
+        - Выполняет последовательную обработку задач в массовом режиме.
+        - Передаёт операции обработки в useBackend.
+    AgentResponse:
+      behavior:
+        - Отображает ответ в доступной только для чтения текстовой области.
+        - Обеспечивает копирование и прокрутку ответа.
+    UserQueries:
+      behavior:
+        - Отображает список задач и позволяет добавлять, изменять и удалять задачи.
+        - Устанавливает фокус на последнюю добавленную задачу.
+        - Запускает обработку по запросу пользователя.
+    StatusBar:
+      behavior:
+        - Показывает текущий режим и количество задач.
+    HotkeyBar:
+      behavior:
+        - Отображает доступные сочетания клавиш.
+        - Регистрирует обработчики действий интерфейса.
+    translations:
+      behavior:
+        - Предоставляет русские и английские строки интерфейса.
 
-integration:
-  startup:
-    - Создаёт QApplication до QQmlApplicationEngine.
-    - Загружает src/ui/qml/Main.qml.
-    - Регистрирует QtBackend в QML-контексте под именем handlerBackend.
-  bridge:
-    object: QtBackend
-    signal:
-      responseReady:
-        uid: str
-        response: str
-        write_response: bool
-    slots:
-      - createOne(uid, task, min_steps, instruct)
-      - readLinesFromFile(path)
-      - save(path, name, response)
-      - readAsCSV(text)
-      - readAsBackRequest(path)
-      - copyToClipboard(text)
-      - clipboardText()
-  progress:
-    object: IndexProgress
-    callback_signature:
-      current: int
-      total: int
-      message: str
-    behavior: Показывает модальный QProgressDialog и обрабатывает события приложения.
+backend_stub:
+  module: my-react-router-app/app/hooks/useBackend.ts
+  behavior:
+    readAsCSV:
+      - Разбирает одну CSV-строку на задачу, минимальное число шагов и инструкцию.
+    readAsBackRequest:
+      - Возвращает null; чтение ранее сохранённого сценария не подключено.
+    createOne:
+      - Возвращает демонстрационный текст после искусственной задержки.
+      - Не выполняет HTTP-запросы и не вызывает Python-ядро.
+    clipboard:
+      - Использует Clipboard API браузера.
 
-methods:
-  UserInterface.run:
-    behavior:
-      - Принимает IBackendHandler.
-      - Проверяет, что QML root objects загружены.
-      - Перед запуском event loop передаёт обработчик в QtBackend.set_handler.
-      - Запускает event loop QApplication и возвращает его код завершения.
-  UserInterface.critical: Показывает QMessageBox с ошибкой запуска.
-  UserInterface.close: Закрывает диалог прогресса.
-  QtBackend.set_handler:
-    input: IBackendHandler
-    behavior: Сохраняет прикладной обработчик, который используют QML-слоты.
-
-behavior:
-  - Если createOne вызван до подключения прикладного обработчика, QtBackend записывает ошибку в лог и не отправляет responseReady.
-  - После подключения обработчика createOne синхронно вызывает ImplBackendHandler.create_one и отправляет responseReady только после получения результата.
+build:
+  commands:
+    install: npm ci
+    typecheck: npm run typecheck
+    production: npm run build
+  output: my-react-router-app/build/client
+  release:
+    trigger: tag v*
+    artifact: scenaraist-ui-<tag>.zip

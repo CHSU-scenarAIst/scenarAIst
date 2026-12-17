@@ -7,7 +7,6 @@ wheels/
 *.egg-info/
 .eggs/
 .cache/
-pysidedeploy.spec
 
 # Virtual environments
 .venv/
@@ -41,9 +40,9 @@ htmlcov/
 Thumbs.db
 
 # React UI
-node_modules
-dist
-.cache
+node_modules/
+my-react-router-app/build/
+my-react-router-app/.react-router/
 
 # СценарИИст
 config.yaml

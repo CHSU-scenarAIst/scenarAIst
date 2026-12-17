@@ -1,27 +1,32 @@
 // ! """СтрокаСтатуса. Компонент отображения строки состояния работы приложения."""
 // * Перенесено из StatusBar.qml
 
-import { tr } from "~/translations";
+import type React from "react";
+import { type Language, tr } from "~/translations";
 
 interface StatusBarProps {
-    // * Текущий режим работы программы.
-    currentMode: string;
-    // * Текущее число запросов.
-    queryCount: number;
+  // * Текущий режим работы программы.
+  currentMode: string;
+  // * Текущее число запросов.
+  queryCount: number;
+  // * Текущий язык интерфейса.
+  language: Language;
 }
 
-export function StatusBar({ currentMode, queryCount }: StatusBarProps): JSX.Element {
-    // * Сформировать текст строки состояния.
-    const modeText = `${tr("Hotkeys.Mode")}: ${currentMode}`;
-    const queryText = `${tr("Query.Count")}: ${queryCount}`;
-    const text = `${modeText}   |   ${queryText}`;
+// * Отображать режим работы и количество задач.
+export function StatusBar({
+  currentMode,
+  queryCount,
+  language,
+}: StatusBarProps): React.JSX.Element {
+  // * Сформировать текст строки состояния.
+  const modeText = `${tr("Hotkeys.Mode", language)}: ${tr(currentMode, language)}`;
+  const queryText = `${tr("Query.Count", language)}: ${queryCount}`;
+  const text = `${modeText}   |   ${queryText}`;
 
-    return (
-        <div
-            className="h-[30px] bg-black text-white flex items-center px-2 text-sm select-none"
-            style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif" }}
-        >
-            <span className="truncate">{text}</span>
-        </div>
-    );
+  return (
+    <div className="flex h-[30px] min-h-[30px] items-center overflow-hidden whitespace-nowrap bg-black px-2 text-[13px] text-white" role="status">
+      <span className="truncate">{text}</span>
+    </div>
+  );
 }

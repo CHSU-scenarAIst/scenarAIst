@@ -15,84 +15,42 @@ jobs:
     permissions:
       contents: read
 
-  build-windows:
-    name: Build Windows application
+  build-interface:
+    name: Build static interface
     needs: checks
-    runs-on: windows-latest
-    timeout-minutes: 90
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.2
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
         with:
-          enable-cache: true
-          cache-dependency-glob: |
-            .python-version
-            pyproject.toml
-            uv.lock
+          node-version: 24
+          cache: npm
+          cache-dependency-path: my-react-router-app/package-lock.json
 
-      - name: Install runtime and deploy dependencies
-        run: uv sync --no-dev --group deploy
+      - name: Install interface dependencies
+        working-directory: my-react-router-app
+        run: npm ci
 
-      - name: Set up MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Build static interface
+        working-directory: my-react-router-app
+        run: npm run build
 
-      - name: Validate release tag
-        shell: pwsh
+      - name: Archive interface
+        shell: bash
         run: |
-          $projectVersion = (uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])").Trim()
-          $expectedTag = "v$projectVersion"
-          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
-            throw "Git tag '$env:GITHUB_REF_NAME' does not match project version '$projectVersion'. Expected '$expectedTag'."
-          }
+          set -euo pipefail
+          mkdir -p dist
+          cd my-react-router-app
+          zip -r "../dist/scenaraist-ui-${GITHUB_REF_NAME}.zip" build/client
+          sha256sum "../dist/scenaraist-ui-${GITHUB_REF_NAME}.zip"
 
-      - name: Generate PySide6 deployment configuration
-        run: uv run --no-sync pyside6-deploy --init
-
-      - name: Build standalone Windows application
-        run: uv run --no-sync pyside6-deploy --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests
-
-      - name: Assemble release archive
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $buildDir = Join-Path $PWD 'build'
-          $deployment = Get-ChildItem -Path $buildDir -Directory -Filter '*.dist' | Select-Object -First 1
-          if (-not $deployment) {
-            Get-ChildItem -Path $buildDir -Recurse -ErrorAction SilentlyContinue
-            throw 'The deployment did not produce a standalone distribution directory.'
-          }
-
-          $deploymentDir = $deployment.FullName
-          $executable = Get-ChildItem -Path $deploymentDir -Filter 'scenarAIst.exe' -File -Recurse | Select-Object -First 1
-          if (-not $executable) {
-            Get-ChildItem -Path $deploymentDir -Recurse
-            throw 'The standalone distribution does not contain scenarAIst.exe.'
-          }
-
-          $packageDir = Join-Path $PWD 'dist\scenarAIst'
-          New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
-          Copy-Item -Path (Join-Path $deploymentDir '*') -Destination $packageDir -Recurse -Force
-
-          $configExamplesDir = Join-Path $packageDir 'config-examples'
-          New-Item -ItemType Directory -Path $configExamplesDir -Force | Out-Null
-          Copy-Item -Path (Join-Path $PWD 'config-examples\*') -Destination $configExamplesDir -Recurse -Force
-
-          $datasetsDir = Join-Path $packageDir 'datasets'
-          New-Item -ItemType Directory -Path $datasetsDir -Force | Out-Null
-          Copy-Item -Path (Join-Path $PWD 'datasets\*') -Destination $datasetsDir -Recurse -Force
-          New-Item -ItemType Directory -Path (Join-Path $datasetsDir 'passports') -Force | Out-Null
-
-          $archiveName = "scenarAIst-$($env:GITHUB_REF_NAME)-windows-x64.zip"
-          $archivePath = Join-Path $PWD "dist\$archiveName"
-          Compress-Archive -Path (Join-Path $packageDir '*') -DestinationPath $archivePath -CompressionLevel Optimal
-          Get-FileHash -Path $archivePath -Algorithm SHA256
-
-      - name: Create GitHub Release
+      - name: Publish interface archive
         uses: softprops/action-gh-release@v3.0.5
         with:
           files: dist/*.zip

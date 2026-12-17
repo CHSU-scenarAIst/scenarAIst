@@ -1,121 +1,161 @@
-// ! """СписокПараметров. Компонент управления списком пользовательских запросов."""
+// ! СписокПараметров. Компонент управления списком пользовательских запросов.
 // * Перенесено из UserQueries.qml
 
-import { useState, useRef, useEffect } from "react";
-import { tr } from "~/translations";
+import type React from "react";
+import { useEffect, useRef } from "react";
+import { type Language, tr } from "~/translations";
 
-interface QueryField {
-    uid: string;
-    text: string;
+export interface QueryItem {
+  uid: string;
+  text: string;
 }
 
 interface UserQueriesProps {
-    // * Список задач.
-    queries: QueryField[];
-    // * Добавить новую задачу.
-    onAddQuery: (text: string) => void;
-    // * Удалить задачу по ID.
-    onRemoveByUid: (uid: string) => void;
-    // * Обновить текст задачи.
-    onUpdateText: (uid: string, text: string) => void;
-    // * Удалить последнюю задачу.
-    onRemoveLast: () => void;
-    // * Сигнал запроса запуска обработки.
-    onRunRequested: () => void;
+  // * Список пользовательских задач.
+  queries: QueryItem[];
+  // * Текущий язык интерфейса.
+  language: Language;
+  // * Признак выполняющейся обработки.
+  isBusy: boolean;
+  // * Ссылка на последнее поле ввода для установки фокуса.
+  lastInputRef: React.RefObject<HTMLInputElement | null>;
+  // * Обработчик добавления новой задачи.
+  onAddQuery: () => void;
+  // * Обработчик удаления задачи по ID.
+  onRemoveQuery: (uid: string) => void;
+  // * Обработчик изменения текста задачи.
+  onUpdateQuery: (uid: string, text: string) => void;
+  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
+  // * Сигнал запроса запуска обработки.
+  onRunRequested: () => void;
 }
 
-// * Счётчик для генерации уникальных ID (перенесено из _idCounter).
-let idCounter: number = 0;
+// * Число задач в списке (эквивалент queryCount).
+export function getQueryCount(queries: QueryItem[]): number {
+  return queries.length;
+}
 
-// * Генерация уникального ID (перенесено из _newId).
-function _newId(): string {
-    const now = new Date();
-    const pad = (n: number): string => (n < 10 ? "0" : "") + n;
-    const date =
-        now.getFullYear() +
-        "-" +
-        pad(now.getMonth() + 1) +
-        "-" +
-        pad(now.getDate());
-    const time =
-        pad(now.getHours()) + "-" + pad(now.getMinutes()) + "-" + pad(now.getSeconds());
-    const ms = String(now.getMilliseconds()).padStart(3, "0");
-    return date + "_" + time + "-" + ms + "-" + (++idCounter);
+// * Получить задачу по индексу.
+export function getQuery(
+  queries: QueryItem[],
+  index: number,
+): QueryItem | null {
+  if (index < 0 || index >= queries.length) return null;
+  return copyQuery(queries[index]);
+}
+
+// * Получить первую непустую задачу.
+export function getFirstQuery(queries: QueryItem[]): QueryItem | null {
+  for (let index = 0; index < queries.length; index += 1) {
+    const query = getQuery(queries, index);
+    if (query && query.text.trim() !== "") {
+      if (query.uid !== "") return query;
+      console.warn("Для задачи не задан идентификатор:", index);
+    }
+  }
+
+  return null;
+}
+
+// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+// * Создать копию задачи с нормализованными полями (эквивалент _copy).
+function copyQuery(query: QueryItem | undefined): QueryItem {
+  if (!query) {
+    return { uid: "", text: "" };
+  }
+
+  return {
+    uid: String(query.uid ?? "").trim(),
+    text: String(query.text ?? "").trim(),
+  };
 }
 
 export function UserQueries({
-    queries,
-    onAddQuery,
-    onRemoveByUid,
-    onUpdateText,
-    onRemoveLast,
-    onRunRequested,
-}: UserQueriesProps): JSX.Element {
-    // * Ссылка на контейнер ListView для автопрокрутки.
-    const listRef = useRef<HTMLDivElement>(null);
+  queries,
+  language,
+  isBusy,
+  lastInputRef,
+  onAddQuery,
+  onRemoveQuery,
+  onUpdateQuery,
+  onRunRequested,
+}: UserQueriesProps): React.JSX.Element {
+  // * Ссылка на контейнер списка для автоматической прокрутки.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // * Признак автоматического фокуса последнего поля (эквивалент _autofocusLast).
+  const autofocusLastRef = useRef<boolean>(false);
+  // * Текущее число задач.
+  const queryCount = getQueryCount(queries);
 
-    // * Автопрокрутка вниз при добавлении новой задачи.
-    useEffect(() => {
-        if (listRef.current) {
-            listRef.current.scrollTop = listRef.current.scrollHeight;
-        }
-    }, [queries.length]);
+  // * Переместить список к последней задаче и установить на неё курсор (эквивалент _setCursor).
+  useEffect(() => {
+    if (!listRef.current) return;
 
-    // * Очистить список задач.
-    const clear = () => {
-        queries.forEach((q) => onRemoveByUid(q.uid));
-    };
+    listRef.current.scrollTop = listRef.current.scrollHeight;
+    if (autofocusLastRef.current && lastInputRef.current) {
+      lastInputRef.current.focus();
+      lastInputRef.current.setSelectionRange(
+        lastInputRef.current.value.length,
+        lastInputRef.current.value.length,
+      );
+    }
+    autofocusLastRef.current = true;
+  }, [queryCount, lastInputRef]);
 
-    return (
-        <div className="flex flex-col border border-gray-300 bg-white rounded overflow-hidden">
-            {/* * Заголовок секции */}
-            <div className="h-[28px] bg-[#f2f2f2] border-b border-gray-300 flex items-center px-2">
-                <span className="font-bold text-sm">{tr("Query.Title")}</span>
-            </div>
+  return (
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sm border border-[#ccc] bg-white">
+      <div className="flex h-7 min-h-7 items-center justify-between border-b border-[#ccc] bg-[#f2f2f2] px-2">
+        <span className="text-sm font-bold text-[#111]">{tr("Query.Title", language)}</span>
+        <span className="tabular-nums text-[#555]">{queryCount}</span>
+      </div>
 
-            {/* * Список задач (ListView delegate) */}
-            <div ref={listRef} className="flex-1 overflow-auto p-1 space-y-1">
-                {queries.map((field) => (
-                    <div
-                        key={field.uid}
-                        className="flex items-center bg-white border border-gray-300 rounded px-1 h-[34px]"
-                    >
-                        <input
-                            type="text"
-                            className="flex-1 bg-transparent text-sm px-1 py-0.5 outline-none select-all"
-                            value={field.text}
-                            onChange={(e) => onUpdateText(field.uid, e.target.value)}
-                            placeholder=""
-                        />
-                        <button
-                            className="w-6 h-full text-center text-gray-500 hover:text-red-500 text-sm leading-none"
-                            onClick={() => onRemoveByUid(field.uid)}
-                            title={tr("Query.Delete.Tip")}
-                        >
-                            ✕
-                        </button>
-                    </div>
-                ))}
-            </div>
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1">
+        {queries.map((query, index) => (
+          <div key={query.uid} className="flex h-[34px] min-h-[34px] items-center gap-0.5 rounded-sm border border-[#ccc] bg-white px-1">
+            <input
+              ref={index === queries.length - 1 ? lastInputRef : null}
+              type="text"
+              className="h-[26px] min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] text-[#111] outline-none"
+              value={query.text}
+              onChange={(event) =>
+                onUpdateQuery(query.uid, event.target.value)
+              }
+              disabled={isBusy}
+              aria-label={`Query ${index + 1}`}
+            />
+            <button
+              type="button"
+              className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-[#333] hover:bg-[#ececec] disabled:cursor-wait disabled:opacity-60"
+              onClick={() => onRemoveQuery(query.uid)}
+              title={tr("Query.Delete.Tip", language)}
+              disabled={isBusy}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
 
-            {/* * Кнопки управления */}
-            <div className="flex items-center gap-2 p-1 pt-1">
-                <button
-                    className="px-2 py-0.5 text-sm border border-gray-300 rounded hover:bg-gray-100"
-                    onClick={() => onAddQuery("")}
-                    title={tr("Query.Add.Tip")}
-                >
-                    {tr("Query.Add.Text")}
-                </button>
-                <div className="flex-1" />
-                <button
-                    className="px-2 py-0.5 text-sm border border-gray-300 rounded hover:bg-gray-100"
-                    onClick={onRunRequested}
-                    title={tr("Query.Send.Tip")}
-                >
-                    {tr("Query.Send.Text")}
-                </button>
-            </div>
-        </div>
-    );
+      <div className="mt-1 flex items-center justify-between gap-2 p-1">
+        <button
+          type="button"
+          className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
+          onClick={onAddQuery}
+          title={tr("Query.Add.Tip", language)}
+          disabled={isBusy}
+        >
+          {tr("Query.Add.Text", language)}
+        </button>
+        <button
+          type="button"
+          className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
+          onClick={onRunRequested}
+          title={tr("Query.Send.Tip", language)}
+          disabled={isBusy || queryCount === 0}
+        >
+          {isBusy ? "…" : tr("Query.Send.Text", language)}
+        </button>
+      </div>
+    </section>
+  );
 }

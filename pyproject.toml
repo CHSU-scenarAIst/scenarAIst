@@ -8,7 +8,7 @@ version = "1.0.0"
 requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
-    "pyside6>=6.12",
+    "pyside6>=6.12,<6.13",
     "platformdirs>=4.13.5",
     "langgraph>=1.2.16",
     "langchain>=1.4.6",
@@ -38,6 +38,13 @@ deploy = ["pip>=26.3.1"]
 [project.scripts]
 scenaraist = "src.__main__:main"
 scenarAIst = "src.__main__:main"
+
+[tool.pyside6.deploy]
+title = "scenarAIst"
+input_file = "src/__main__.py"
+exec_directory = "build"
+mode = "standalone"
+extra_args = "--output-filename=scenarAIst --noinclude-qt-translations --windows-console-mode=disable --include-data-dir=src/ui/qml=src/ui/qml --nofollow-import-to=src.agent.embeddings --nofollow-import-to=langsmith.testing --include-package=langchain_core --include-package=langsmith --include-package=langchain --include-package=langgraph"
 
 [tool.coverage.run]
 source = ["src"]

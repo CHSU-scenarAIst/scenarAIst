@@ -34,7 +34,6 @@ jobs:
             .python-version
             pyproject.toml
             uv.lock
-            pysidedeploy.spec
 
       - name: Install runtime and deploy dependencies
         run: uv sync --no-dev --group deploy
@@ -51,8 +50,11 @@ jobs:
             throw "Git tag '$env:GITHUB_REF_NAME' does not match project version '$projectVersion'. Expected '$expectedTag'."
           }
 
+      - name: Generate PySide6 deployment configuration
+        run: uv run --no-sync pyside6-deploy --init
+
       - name: Build standalone Windows application
-        run: uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --extra-ignore-dirs specs,config-examples,datasets,tests
+        run: uv run --no-sync pyside6-deploy --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests
 
       - name: Assemble release archive
         shell: pwsh

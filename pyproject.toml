@@ -33,7 +33,6 @@ dev = [
     "types-python-dateutil>=2.9.0.20260807",
     "types-pyyaml>=6.0.12.20261030",
 ]
-deploy = ["pip>=26.3.1"]
 
 [project.scripts]
 scenaraist = "src.__main__:main"
@@ -104,45 +103,3 @@ torchvision = [
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
-
-[tool.pyside6.deploy]
-title = "scenarAIst"
-input_file = "src/__main__.py"
-# project_dir = "."
-mode = "standalone"
-# mode = "onefile"
-exec_directory = "build"
-extra_args = "--output-filename=scenarAIst --report=compilation-report.xml"
-# --output-filename=scenarAIst
-# --include-data-dir=src/ui/qml=src/ui/qml
-# --nofollow-import-to=src.agent.embeddings --windows-console-mode=disable
-# --include-package=langgraph
-# --include-package=langchain_core
-# --include-package=langchain
-# --noinclude-dlls=*Qt6Charts* --noinclude-dlls=*Qt6WebEngine* --noinclude-dlls=*Qt6Sensors*
-# --noinclude-dlls=*Qt63D* --noinclude-dlls=*Qt6Multimedia* --noinclude-dlls=*Qt6Pdf*
-
-[tool.pyside6-project]
-files = ["src/__main__.py"]
-# excluded_qml_plugins = QtQuick,QtQuick3D,QtCharts,QtWebEngine,QtTest,QtSensors
-# excluded_qml_plugins = [
-#     "QtQuick",
-#     "QtQuick3D",
-#     "QtCharts",
-#     "QtWebEngine",
-#     "QtTest",
-#     "QtSensors",
-# ]
-
-# [tool.pyside6-project.nuitka]
-# extra_args = [
-#     "--include-data-dir=src/ui/qml=src/ui/qml",
-#     "--nofollow-import-to=src.agent.embeddings",
-#     "--nofollow-import-to=langsmith.testing",
-#     "",
-#     "--include-package=langsmith",
-#     "",
-#     "--noinclude-dlls=*/qml/QtQuickEffectMaker/*",
-#     "--noinclude-pytest-mode=nofollow",
-#     "--noinclude-setuptools-mode=nofollow",
-# ]

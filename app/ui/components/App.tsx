@@ -3,10 +3,11 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentResponse, scrollResponseBy } from "./AgentResponse";
+import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
-import { useBackend } from "../hooks/useBackend";
+import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
 import { type Language, tr } from "../translations";
 
 // * Режимы генерации (создать один / создать массово).
@@ -28,6 +29,49 @@ export function App(): React.JSX.Element {
   const [currentResponse, setCurrentResponse] = useState<string>("");
   // * Список пользовательских запросов.
   const [queries, setQueries] = useState<QueryItem[]>([]);
+  // * Состояние этапов запуска backend.
+  const [backendReady, setBackendReady] = useState<boolean>(false);
+  const [startupAttempt, setStartupAttempt] = useState<number>(0);
+  const [backendProgress, setBackendProgress] = useState<BackendStartupProgress>({
+    status: "idle",
+    stage: "waiting",
+    message: "Подключение к backend...",
+    current: 0,
+    total: 0,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const connection = backend.startBackend((progress) => {
+      if (active) {
+        setBackendProgress(progress);
+      }
+    });
+
+    void connection.ready
+      .then(() => {
+        if (active) {
+          setBackendReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setBackendProgress({
+            status: "failed",
+            stage: "failed",
+            message: "Не удалось запустить backend.",
+            error: error instanceof Error ? error.message : "Неизвестная ошибка",
+            current: 0,
+            total: 0,
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+      connection.close();
+    };
+  }, [backend, startupAttempt]);
   // * Текущий язык интерфейса.
   const [language, setLanguage] = useState<Language>("ru");
 
@@ -353,6 +397,23 @@ export function App(): React.JSX.Element {
           void handleLoadFile(event);
         }}
       />
+
+      {!backendReady && (
+        <BackendStartupModal
+          progress={backendProgress}
+          language={language}
+          onRetry={() => {
+            setBackendProgress({
+              status: "idle",
+              stage: "waiting",
+              message: "Повторное подключение к backend...",
+              current: 0,
+              total: 0,
+            });
+            setStartupAttempt((attempt) => attempt + 1);
+          }}
+        />
+      )}
 
       {showExitDialog && (
         <dialog

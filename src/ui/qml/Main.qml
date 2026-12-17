@@ -161,7 +161,7 @@ ApplicationWindow {
                 if (backRequest) {
                     task = backRequest;
                 }
-                handler.createOne(field.uid, task, minSteps, instruct);
+                handler.createOne(field.uid, task, String(minSteps), instruct);
             }
         } else {
             const fields = [];
@@ -177,7 +177,7 @@ ApplicationWindow {
                 if (backRequest) {
                     task = backRequest;
                 }
-                handler.createOne(field.uid, task, minSteps, instruct);
+                handler.createOne(field.uid, task, String(minSteps), instruct);
             }
         }
     }

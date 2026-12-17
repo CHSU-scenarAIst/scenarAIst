@@ -17,7 +17,10 @@ public_api:
 
 behavior:
   create_one:
-    input: [task: str, min_steps: str, instruct: str]
+    input:
+      task: str
+      min_steps: str
+      instruct: str
     output: JSON-строка от ScenarAIstAgent.invoke
     behavior:
       - min_steps преобразуется через int(); некорректное значение приводит к ValueError.
@@ -47,7 +50,10 @@ behavior:
       - Относительный путь считается от текущего рабочего каталога.
 
   save:
-    input: [path: str, name: str, response: str]
+    input:
+      path: str
+      name: str
+      response: str
     behavior:
       - Сохраняет файл с расширением .json; содержимое отдельно не валидируется как JSON.
       - Если path задан, он должен быть относительным каталогом внутри каталога приложения, а name — именем файла без разделителей.

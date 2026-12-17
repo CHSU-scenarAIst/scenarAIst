@@ -1,5 +1,6 @@
 // ! """Окно отображения этапов запуска FastAPI backend."""
 
+import type React from "react";
 import type { BackendStartupProgress } from "../hooks/useBackend";
 import { type Language, tr } from "../translations";
 

@@ -109,17 +109,16 @@ export function useBackend(): BackendApi {
         return body;
       },
 
-      // * Получить поток статусов и запустить backend после подключения к FastAPI.
+      // * Запустить backend, затем подключиться к потоку его статусов.
       startBackend(
         onProgress: (progress: BackendStartupProgress) => void,
       ): BackendStartupConnection {
-        const events = new EventSource("/api/backend/events");
         const controller = new AbortController();
-        let startRequested = false;
+        let events: EventSource | null = null;
         let settled = false;
-
-        let resolveReady: (() => void) | undefined;
         let rejectReady: ((error: Error) => void) | undefined;
+        let resolveReady: (() => void) | undefined;
+
         const ready = new Promise<void>((resolve, reject) => {
           resolveReady = resolve;
           rejectReady = reject;
@@ -131,58 +130,75 @@ export function useBackend(): BackendApi {
           if (progress.status === "ready" && !settled) {
             settled = true;
             resolveReady?.();
-            events.close();
+            events?.close();
           } else if (progress.status === "failed" && !settled) {
             settled = true;
             rejectReady?.(new Error(progress.error || progress.message));
-            events.close();
+            events?.close();
           }
         };
 
-        events.onmessage = (event: MessageEvent<string>): void => {
-          try {
-            handleProgress(JSON.parse(event.data) as BackendStartupProgress);
-          } catch (error) {
-            if (error instanceof SyntaxError) {
-              console.error("Некорректное событие запуска backend:", error);
-            }
-          }
-        };
+        const connect = async (): Promise<void> => {
+          const startedAt = Date.now();
 
-        events.onopen = (): void => {
-          if (startRequested) {
-            return;
-          }
+          while (!controller.signal.aborted && Date.now() - startedAt < 120_000) {
+            try {
+              const response = await fetch("/api/backend/start", {
+                method: "POST",
+                signal: controller.signal,
+              });
 
-          startRequested = true;
-          void fetch("/api/backend/start", {
-            method: "POST",
-            signal: controller.signal,
-          })
-            .then(async (response) => {
               if (!response.ok) {
-                throw new Error(`Не удалось запустить backend: HTTP ${response.status}`);
+                const details = await response.text();
+                throw new Error(
+                  details || `Не удалось запустить backend: HTTP ${response.status}`,
+                );
               }
+
               handleProgress((await response.json()) as BackendStartupProgress);
-            })
-            .catch((error: unknown) => {
-              if (controller.signal.aborted || settled) {
+              if (settled || controller.signal.aborted) {
                 return;
               }
 
-              settled = true;
-              events.close();
-              rejectReady?.(
-                error instanceof Error ? error : new Error("Не удалось подключиться к backend."),
-              );
-            });
+              events = new EventSource("/api/backend/events");
+              events.onmessage = (event: MessageEvent<string>): void => {
+                try {
+                  handleProgress(JSON.parse(event.data) as BackendStartupProgress);
+                } catch (error) {
+                  if (error instanceof SyntaxError) {
+                    console.error("Некорректное событие запуска backend:", error);
+                  }
+                }
+              };
+              events.onerror = (): void => {
+                if (events?.readyState === EventSource.CLOSED && !settled) {
+                  settled = true;
+                  rejectReady?.(new Error("Соединение с потоком статусов backend закрыто."));
+                }
+              };
+              return;
+            } catch (error) {
+              if (controller.signal.aborted || settled) {
+                return;
+              }
+            }
+
+            await new Promise<void>((resolve) => setTimeout(resolve, 500));
+          }
+
+          if (!controller.signal.aborted && !settled) {
+            settled = true;
+            rejectReady?.(new Error("FastAPI backend не стал доступен за 120 секунд."));
+          }
         };
+
+        void connect();
 
         return {
           ready,
           close(): void {
             controller.abort();
-            events.close();
+            events?.close();
           },
         };
       },

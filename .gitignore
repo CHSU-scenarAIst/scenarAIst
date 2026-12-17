@@ -7,6 +7,7 @@ wheels/
 *.egg-info/
 .eggs/
 .cache/
+pysidedeploy.spec
 
 # Virtual environments
 .venv/

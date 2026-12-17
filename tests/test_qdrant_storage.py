@@ -1,6 +1,5 @@
 """Tests for the Qdrant Local storage adapter."""
 
-from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,6 +11,7 @@ from src.agent.storage import QdrantStorage
 from tests.assertions import check
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 

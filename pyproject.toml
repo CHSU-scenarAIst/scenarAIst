@@ -53,7 +53,10 @@ files = ["src", "tests"]        # ???
 pythonpath = ["src"]                # ???
 testpaths = ["tests"]               # Где искать тесты
 python_files = ["test_*.py"]        # Какие файлы считать тестами
-addopts = "--strict-markers -ra"    # ???
+addopts = "--strict-markers -ra"    # Параметры запуска pytest
+markers = [
+    "integration: tests requiring local configuration or external runtime dependencies",
+]
 
 [tool.ruff]
 target-version = "py314"	# Версия Python, под которую проверяется код

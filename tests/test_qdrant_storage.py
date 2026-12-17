@@ -2,16 +2,17 @@
 
 from typing import TYPE_CHECKING
 
+import pytest
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from qdrant_client import models
 
 from src.agent.storage import QdrantStorage
+from tests.assertions import check
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
-
-EXPECTED_DOCUMENT_COUNT = 2
 
 
 class DeterministicEmbeddings(Embeddings):
@@ -28,8 +29,9 @@ class DeterministicEmbeddings(Embeddings):
         ]
 
 
-def test_qdrant_add_search_filter_and_delete(tmp_path: Path) -> None:
-    storage = QdrantStorage(tmp_path / "qdrant", DeterministicEmbeddings(), vector_size=3)
+def create_populated_storage(path: Path) -> tuple[QdrantStorage, list[str]]:
+    """Create a collection with two documents for storage tests."""
+    storage = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
     storage.create_collection("documents")
     ids = storage.add_documents(
         "documents",
@@ -38,44 +40,97 @@ def test_qdrant_add_search_filter_and_delete(tmp_path: Path) -> None:
             Document(page_content="beta", metadata={"kind": "other"}),
         ],
     )
-    if len(ids) != EXPECTED_DOCUMENT_COUNT:
-        raise AssertionError(f"Ожидались два ID документов, получено: {len(ids)}.")
+    return storage, ids
 
-    filtered = storage.search(
-        "documents",
-        "alpha",
-        limit=5,
-        filter=models.Filter(
-            must=[
-                models.FieldCondition(
-                    key="metadata.kind",
-                    match=models.MatchValue(value="target"),
-                )
-            ]
-        ),
+
+@pytest.fixture
+def populated_storage(tmp_path: Path) -> Iterator[tuple[QdrantStorage, list[str]]]:
+    storage, ids = create_populated_storage(tmp_path / "qdrant")
+    yield storage, ids
+
+    # Cleanup
+    storage.close()
+
+
+def test_qdrant_search_filters_by_metadata(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
+    # Arrange
+    storage, _ = populated_storage
+    search_filter = models.Filter(
+        must=[
+            models.FieldCondition(
+                key="metadata.kind",
+                match=models.MatchValue(value="target"),
+            )
+        ]
     )
-    if len(filtered) != 1 or filtered[0].page_content != "alpha":
-        raise AssertionError("Фильтр Qdrant не ограничил результаты ожидаемым документом.")
 
+    # Act
+    results = storage.search("documents", "alpha", limit=5, filter=search_filter)
+
+    # Assert
+    check(len(results) == 1, "Фильтр Qdrant должен вернуть один документ.")
+    check(
+        results[0].page_content == "alpha",
+        "Фильтр Qdrant вернул документ, не соответствующий условию.",
+    )
+
+
+def test_qdrant_get_by_ids_returns_saved_documents(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
+    # Arrange
+    storage, ids = populated_storage
+
+    # Act
     loaded = storage.get_by_ids("documents", ids)
-    if {document.page_content for document in loaded} != {"alpha", "beta"}:
-        raise AssertionError("Qdrant не вернул документы по идентификаторам.")
 
+    # Assert
+    check(
+        {document.page_content for document in loaded} == {"alpha", "beta"},
+        "Qdrant не вернул документы по идентификаторам.",
+    )
+
+
+def test_qdrant_delete_documents_removes_selected_id(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
+    # Arrange
+    storage, ids = populated_storage
+
+    # Act
     storage.delete_documents("documents", [ids[0]])
     remaining = storage.get_by_ids("documents", ids)
-    if len(remaining) != 1 or remaining[0].page_content != "beta":
-        raise AssertionError("Удаление документа по ID не сработало.")
+
+    # Assert
+    check(len(remaining) == 1, "После удаления должен остаться один документ.")
+    check(
+        remaining[0].page_content == "beta",
+        "Удаление по ID оставило неверный документ.",
+    )
 
 
 def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
+    # Arrange
     path = tmp_path / "qdrant"
     storage = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
     storage.create_collection("documents")
     ids = storage.add_documents("documents", [Document(page_content="persist me")])
+    storage.close()
 
+    # Act
     reopened = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
-    if not reopened.collection_exists("documents"):
-        raise AssertionError("Коллекция не сохранилась после перезапуска клиента.")
-    loaded = reopened.get_by_ids("documents", ids)
-    if len(loaded) != 1 or loaded[0].page_content != "persist me":
-        raise AssertionError("Данные не сохранились после перезапуска клиента.")
+    try:
+        collection_exists = reopened.collection_exists("documents")
+        loaded = reopened.get_by_ids("documents", ids)
+
+        # Assert
+        check(collection_exists, "Коллекция не сохранилась после перезапуска клиента.")
+        check(len(loaded) == 1, "После перезапуска ожидался один документ.")
+        check(
+            loaded[0].page_content == "persist me",
+            "Данные не сохранились после перезапуска клиента.",
+        )
+    finally:
+        reopened.close()

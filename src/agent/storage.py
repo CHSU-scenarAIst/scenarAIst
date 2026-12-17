@@ -37,6 +37,15 @@ class QdrantStorage:
         if self._closed:
             raise RuntimeError("Векторное хранилище закрыто.")
 
+    def close(self) -> None:
+        """Close the Qdrant client and release its local storage lock."""
+        if self._closed:
+            return
+
+        self._client.close()
+        self._closed = True
+        self._stores.clear()
+
     def _read_manifest(self) -> dict[str, Any]:
         if not self._manifest_path.exists():
             return {"version": 1, "collections": {}}

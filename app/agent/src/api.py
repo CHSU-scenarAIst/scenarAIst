@@ -156,7 +156,7 @@ class BackendStartup:
     @staticmethod
     def _create_model() -> Any:
         """Import and initialize the configured model in a worker thread."""
-        from app.agent.src.model import AgentModel
+        from app.agent.src.model import AgentModel  # noqa: PLC0415
 
         return AgentModel()
 
@@ -178,7 +178,7 @@ class BackendStartup:
 
         # vec_db.py is kept unchanged. Its module-level progress function is
         # adapted here to the callback passed by the backend.
-        from app.agent.src import vec_db
+        from app.agent.src import vec_db  # noqa: PLC0415
 
         original_notify_progress = getattr(vec_db, "notify_progress")
         setattr(vec_db, "notify_progress", report_progress)
@@ -213,7 +213,7 @@ class BackendStartup:
     @staticmethod
     def _create_agent(model: Any) -> Any:
         """Construct and compile the LangGraph agent in a worker thread."""
-        from app.agent.src.agent import ScenarAIstAgent
+        from app.agent.src.agent import ScenarAIstAgent  # noqa: PLC0415
 
         agent = ScenarAIstAgent(model)
         agent.build()

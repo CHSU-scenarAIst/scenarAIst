@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+import pytest
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from qdrant_client import models
@@ -41,9 +42,23 @@ def create_populated_storage(path: Path) -> tuple[QdrantStorage, list[str]]:
     return storage, ids
 
 
-def test_qdrant_search_filters_by_metadata(tmp_path: Path) -> None:
+@pytest.fixture
+def populated_storage(tmp_path: Path) -> tuple[QdrantStorage, list[str]]:
     # Arrange
-    storage, _ = create_populated_storage(tmp_path / "qdrant")
+    storage, ids = create_populated_storage(tmp_path / "qdrant")
+
+    # Act
+    yield storage, ids
+
+    # Assert / cleanup
+    storage.close()
+
+
+def test_qdrant_search_filters_by_metadata(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
+    # Arrange
+    storage, _ = populated_storage
     search_filter = models.Filter(
         must=[
             models.FieldCondition(
@@ -64,9 +79,11 @@ def test_qdrant_search_filters_by_metadata(tmp_path: Path) -> None:
     )
 
 
-def test_qdrant_get_by_ids_returns_saved_documents(tmp_path: Path) -> None:
+def test_qdrant_get_by_ids_returns_saved_documents(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
     # Arrange
-    storage, ids = create_populated_storage(tmp_path / "qdrant")
+    storage, ids = populated_storage
 
     # Act
     loaded = storage.get_by_ids("documents", ids)
@@ -78,9 +95,11 @@ def test_qdrant_get_by_ids_returns_saved_documents(tmp_path: Path) -> None:
     )
 
 
-def test_qdrant_delete_documents_removes_selected_id(tmp_path: Path) -> None:
+def test_qdrant_delete_documents_removes_selected_id(
+    populated_storage: tuple[QdrantStorage, list[str]],
+) -> None:
     # Arrange
-    storage, ids = create_populated_storage(tmp_path / "qdrant")
+    storage, ids = populated_storage
 
     # Act
     storage.delete_documents("documents", [ids[0]])
@@ -100,16 +119,20 @@ def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
     storage = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
     storage.create_collection("documents")
     ids = storage.add_documents("documents", [Document(page_content="persist me")])
+    storage.close()
 
     # Act
     reopened = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
-    collection_exists = reopened.collection_exists("documents")
-    loaded = reopened.get_by_ids("documents", ids)
+    try:
+        collection_exists = reopened.collection_exists("documents")
+        loaded = reopened.get_by_ids("documents", ids)
 
-    # Assert
-    check(collection_exists, "Коллекция не сохранилась после перезапуска клиента.")
-    check(len(loaded) == 1, "После перезапуска ожидался один документ.")
-    check(
-        loaded[0].page_content == "persist me",
-        "Данные не сохранились после перезапуска клиента.",
-    )
+        # Assert
+        check(collection_exists, "Коллекция не сохранилась после перезапуска клиента.")
+        check(len(loaded) == 1, "После перезапуска ожидался один документ.")
+        check(
+            loaded[0].page_content == "persist me",
+            "Данные не сохранились после перезапуска клиента.",
+        )
+    finally:
+        reopened.close()

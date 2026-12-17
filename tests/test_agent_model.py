@@ -48,6 +48,7 @@ def test_built_vector_store_is_exposed_to_the_agent(
         Providers.OPENAI.value,
         lambda _: cast(Any, object()),
     )
+
     def create_vector_store_builder(*args: Any, **kwargs: Any) -> FakeVectorStoreBuilder:
         store = FakeVectorStoreBuilder(*args, **kwargs)
         created_stores.append(store)

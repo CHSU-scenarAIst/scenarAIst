@@ -7,14 +7,32 @@ responsibilities:
 public_api:
   - name: IBackendHandler
     kind: Protocol
-    methods: [create_one, read_lines_from_file, save, read_as_csv, read_as_back_request]
+    methods:
+      - create_one
+      - read_lines_from_file
+      - save
+      - read_as_csv
+      - read_as_back_request
   - name: UserInterface
     kind: class
-    constructor: [argv, write_response]
-    methods: [run, critical, close]
+    constructor:
+      - argv
+      - write_response
+    methods:
+      - run
+      - critical
+      - close
   - name: QtBackend
     kind: class
-    methods: [set_handler, createOne, readLinesFromFile, save, readAsCSV, readAsBackRequest, copyToClipboard, clipboardText]
+    methods:
+      - set_handler
+      - createOne
+      - readLinesFromFile
+      - save
+      - readAsCSV
+      - readAsBackRequest
+      - copyToClipboard
+      - clipboardText
 
 integration:
   startup:

@@ -1,0 +1,119 @@
+/* Шрифт у всего текста */
+/* .markdown-rendered .mermaid svg tspan, */
+/* .markdown-rendered .mermaid .pele-label, */
+/* .markdown-rendered .mermaid .pele-frame-kind, */
+/* .markdown-rendered .mermaid .pele-frame-label, */
+.markdown-rendered .mermaid svg text {
+  font-size: 15px;
+}
+/* Заголовок блока */
+.markdown-rendered .mermaid .pele-label {
+  font-size: 16px;
+}
+
+/* Плашки рамок ("loop" / "break"): */
+/* .markdown-rendered .mermaid .pele-frame .pele-frame-kind, */
+.markdown-rendered .mermaid .pele-frame .pele-frame-label {
+  font-size: 14px;
+  fill: #1f1f1f;
+  font-weight: 600;
+}
+
+/* Текст Актёра  */
+/* .markdown-rendered .mermaid .pele-actor-actor .pele-label {
+  font-size: 14px;
+} */
+
+/* Элемент "Note" */
+.markdown-rendered .mermaid .pele-note rect,
+.markdown-rendered .mermaid .pele-note polygon,
+.markdown-rendered .mermaid .pele-note path {
+  fill: #fff5ad;
+  stroke: #d4b106;
+}
+/* Текст внутри "Note" */
+.markdown-rendered .mermaid .pele-note .pele-label {
+  fill: #000000;
+}
+
+/* Общие настройки для всех типов рамок */
+.markdown-rendered .mermaid .pele-frame > rect:first-of-type {
+  stroke-width: 1.5px;
+}
+.markdown-rendered .mermaid .pele-frame .pele-frame-kind {
+  fill: #ffffff;
+  font-weight: bold;
+}
+
+/* Внешняя рамка блока "break" */
+.markdown-rendered .mermaid .pele-frame-break > rect:first-of-type {
+  stroke: #d14d41;
+  fill: rgba(209, 77, 65, 0.05);
+}
+/* Плашка с надписью "break" в левом верхнем углу */
+.markdown-rendered .mermaid .pele-frame-break > rect:nth-of-type(2) {
+  fill: #d14d41;
+  stroke: #d14d41;
+}
+
+/* Внешняя рамка "loop" */
+.markdown-rendered .mermaid .pele-frame-loop > rect:first-of-type {
+  stroke: #4385be;
+  stroke-dasharray: 4 2;
+  fill: rgba(67, 133, 190, 0.04);
+}
+/* Плашка с надписью "loop" в левом верхнем углу */
+.markdown-rendered .mermaid .pele-frame-loop > rect:nth-of-type(2) {
+  fill: #4385be;
+  stroke: #4385be;
+}
+
+/* Актёр */
+/* .markdown-rendered .mermaid .pele-actor-actor {
+  transform: scale(1.2);
+  transform-box: fill-box;
+  transform-origin: center;
+  stroke-width: 1.5px;
+} */
+
+.pele {
+  /* Фон */
+  --pele-bg: #ffffff;
+  --pele-surface: #ffffff;
+  --pele-surface-alt: #ffffff;
+  /* Линии и стрелки */
+  /* --pele-line: #000000; */
+  /* Текст */
+  /* --pele-fg: #000000; */
+  /* Акцент */
+  /* --pele-accent: #000000; */
+  /* Границы */
+  --pele-border: #000000;
+}
+
+/* .pele {
+  --pele-fg-on-light: #1f1f1f;
+  --pele-fg-on-dark: #ffffff;
+  --pele-muted: #878580;
+  --pele-critical: #d14d41;
+  --pele-error: #e45756;
+  --pele-font: -apple-system, BlinkMacSystemFont, "Inter Variable", Inter, "Segoe UI", Helvetica, Arial, sans-serif;
+  --pele-font-mono: ui-monospace, SFMono-Regular, "Cascadia Code", "IBM Plex Mono", "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, Monaco, "Consolas", "Source Code Pro", monospace;
+  --pele-title-weight: bold;
+  --pele-heading-weight: bold;
+  --pele-bold-weight: bold;
+  --pele-radius: 6px;
+  --pele-series-1: #d14d41;
+  --pele-series-2: #da702c;
+  --pele-series-3: #d0a215;
+  --pele-series-4: #879a39;
+  --pele-series-5: #3aa99f;
+  --pele-series-6: #4385be;
+  --pele-series-7: #8b7ec8;
+  --pele-series-8: #ce5d97;
+} */
+
+/* Увеличит и шрифт, и блоки пропорционально на 15% */
+/* .markdown-rendered .mermaid svg {
+  zoom: 1.15;
+} */

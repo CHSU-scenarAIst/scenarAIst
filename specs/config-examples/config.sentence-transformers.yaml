@@ -1,6 +1,5 @@
-# Минимальный пример с локальной моделью USER2-small.
+# Минимальный пример с локальной моделью.
 # Если collections указаны, отсутствие provider означает локальную модель на CPU.
-# Для установки: uv sync --extra local-embeddings
 
 completion:
   provider: gigachat

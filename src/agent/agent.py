@@ -18,7 +18,6 @@ from src.agent.tools import AgentState, AgentToolsBuilder
 
 if TYPE_CHECKING:
     from langchain_core.documents import Document
-    from langchain_core.retrievers import BaseRetriever
 
     from src.agent.model import AgentModel
 
@@ -100,31 +99,43 @@ class ScenarAIstAgent:
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
-        if self._model.vector_store is not None and self._model.vector_store.retrievers:
-            retrieval_results: list[list[Document]] = []
-            for retriever in self._model.vector_store.retrievers:
-                try:
-                    retrieval_results.append(self._invoke_retriever(retriever, response.query))
-                except Exception:
-                    LOGGER.exception("Не удалось получить контекст из одного из RAG-источников.")
 
-            docs = _rank_documents(retrieval_results)
-            LOGGER.info(
-                "Контекст собран из %d наиболее релевантных документов:\n%s",
-                len(docs),
-                "\n".join(_format_document_log(document) for document in docs),
-            )
-            sources = {
-                i: {
-                    "source": f"<source>{d.metadata.get('source', '-')}</source>",
-                    "content": f"<content>{d.page_content}</content>",
-                }
-                for i, d in enumerate(docs, start=1)
+        vector_store = self._model.vector_store
+        if vector_store is None or not vector_store.retrievers:
+            return {
+                "response": response,
             }
-            response.sources = sources
-            if self._model.vector_store is not None and self._model.vector_store.retrievers and not docs:
-                LOGGER.warning("По запросу не найдено документов в подключённых базах знаний.")
-            LOGGER.info(LOG_PATTERN, RETRIVE_NODE, sources)
+
+        scores: dict[tuple[str, str, str, str], float] = {}
+        documents: dict[tuple[str, str, str, str], Document] = {}
+        for retriever in vector_store.retrievers:
+            seen: set[tuple[str, str, str, str]] = set()
+            for rank, document in enumerate(retriever.invoke(response.query), start=1):
+                metadata = document.metadata
+                key = (
+                    str(metadata.get("source", metadata.get("source_file", ""))),
+                    str(metadata.get("document_id", "")),
+                    str(metadata.get("chunk_index", "")),
+                    document.page_content,
+                )
+
+                if key in seen:
+                    continue
+
+                seen.add(key)
+                scores[key] = scores.get(key, 0.0) + 1 / (60 + rank)
+                documents.setdefault(key, document)
+
+        ranked = sorted(scores, key=scores.__getitem__, reverse=True)[:5]
+        response.sources = {
+            index: {
+                "source": f"<source>{documents[key].metadata.get('source', '-')}</source>",
+                "content": f"<content>{documents[key].page_content}</content>",
+            }
+            for index, key in enumerate(ranked, start=1)
+        }
+
+        LOGGER.info(LOG_PATTERN, RETRIVE_NODE, response.sources)
         return {
             "response": response,
         }
@@ -157,7 +168,7 @@ class ScenarAIstAgent:
             msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_msg = HumanMessage(msg)
             prompt.append(sys_msg)
-        result = self._invoke_llm(prompt)
+        result = self._agent_llm.invoke(prompt)
         last_message = str(result.content)
         response.answer = last_message
         LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
@@ -166,14 +177,6 @@ class ScenarAIstAgent:
             "response": response,
             "invokes_count": 1,
         }
-
-    def _invoke_llm(self, prompt: list[Any]) -> Any:
-        """Invoke the LLM with bounded retries for transient API failures."""
-        return self._agent_llm.invoke(prompt)
-
-    def _invoke_retriever(self, retriever: BaseRetriever, query: str) -> list[Document]:
-        """Invoke a vector retriever with retries for transient embedding API failures."""
-        return retriever.invoke(query)
 
     def _router_node(self, state: AgentState) -> str:
         invokes_count = state.invokes_count
@@ -187,11 +190,7 @@ class ScenarAIstAgent:
             return END
 
         if invokes_count >= invokes_max:
-            LOGGER.warning(
-                LOG_ROUTE,
-                f"{invokes_count}/{invokes_max}",
-                END,
-            )
+            LOGGER.warning(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
             return END
 
         if self._min_steps > state.response.count_steps():
@@ -203,53 +202,6 @@ class ScenarAIstAgent:
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
-
-
-def _rank_documents(
-    retrieval_results: list[list[Document]],
-    limit: int = 5,
-) -> list[Document]:
-    """Fuse independent retriever rankings with reciprocal-rank fusion."""
-    if limit < 1:
-        raise ValueError("Лимит документов должен быть положительным.")
-
-    scores: dict[tuple[str, str, str, str], float] = {}
-    documents: dict[tuple[str, str, str, str], Document] = {}
-    first_seen: dict[tuple[str, str, str, str], int] = {}
-
-    for ranked_documents in retrieval_results:
-        seen: set[tuple[str, str, str, str]] = set()
-        for rank, document in enumerate(ranked_documents, start=1):
-            key = _document_key(document)
-            if key in seen:
-                continue
-            seen.add(key)
-            scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
-            documents.setdefault(key, document)
-            first_seen.setdefault(key, len(first_seen))
-
-    ranked_keys = sorted(scores, key=lambda key: (-scores[key], first_seen[key]))
-    return [documents[key] for key in ranked_keys[:limit]]
-
-
-def _document_key(document: Document) -> tuple[str, str, str, str]:
-    metadata = document.metadata
-    return (
-        str(metadata.get("source", metadata.get("source_file", ""))),
-        str(metadata.get("document_id", "")),
-        str(metadata.get("chunk_index", "")),
-        document.page_content,
-    )
-
-
-def _format_document_log(document: Document, preview_length: int = 50) -> str:
-    """Format a compact one-line document preview for logs."""
-    content = " ".join(document.page_content.split())
-    preview = content[:preview_length]
-    if len(content) > preview_length:
-        preview += "..."
-    source = document.metadata.get("source", "-")
-    return f"- {source}: {preview!r} [{len(document.page_content)} симв.]"
 
 
 LOG_PATTERN = "[%s] -- %s"

@@ -11,10 +11,15 @@ public_api:
     kind: class
   - name: AgentResponse
     kind: class
-    methods: [find, count_steps, serialize]
+    methods:
+      - find
+      - count_steps
+      - serialize
   - name: AgentState
     kind: class
-    methods: [from_back_request, from_task]
+    methods:
+      - from_back_request
+      - from_task
   - name: SerStep
     kind: class
   - name: SerializedResponse

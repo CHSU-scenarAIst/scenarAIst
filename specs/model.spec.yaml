@@ -7,7 +7,9 @@ responsibilities:
 public_api:
   - name: AgentModel
     kind: class
-    methods: [__init__, build]
+    methods:
+      - __init__
+      - build
   - name: CompletionConfig
     kind: class
   - name: EmbeddingConfig
@@ -20,16 +22,24 @@ configuration:
     config:
       path: config.yaml
       resolution: resolve_application_path, относительно каталога приложения
-      required_sections: [completion]
+      required_sections:
+        - completion
     actions:
       default_path: ./datasets/actions.yaml
       resolution: resolve_application_path, относительно каталога приложения
       validation: непустой YAML-словарь, в котором ключи и значения являются строками
 
   providers:
-    enum_values: [openai, gigachat, sentence-transformers]
-    chat_factories: [openai, gigachat]
-    embedding_factories: [openai, sentence-transformers]
+    enum_values:
+      - openai
+      - gigachat
+      - sentence-transformers
+    chat_factories:
+      - openai
+      - gigachat
+    embedding_factories:
+      - openai
+      - sentence-transformers
 
   completion:
     required: true
@@ -52,7 +62,9 @@ configuration:
     required: false
     absent_or_null: векторное хранилище не настраивается
     provider: обязательное поле, кроме случая автоматического выбора локального провайдера
-    provider_values: [openai, sentence-transformers]
+    provider_values:
+      - openai
+      - sentence-transformers
     defaults:
       base_url: null
       api_key: api_key, тип SecretStr
@@ -72,8 +84,8 @@ configuration:
       - Для sentence-transformers без model используется deepvk/USER2-small.
       - Для openai без model используется пустая строка.
     validation:
-      batch_size: >=1
-      dim: >=1 на уровне Pydantic; локальная модель дополнительно ограничивает значения [32, 64, 128, 256, 384].
+      batch_size: ">=1"
+      dim: ">=1 на уровне Pydantic; локальная модель дополнительно ограничивает значения [32, 64, 128, 256, 384]."
 
 factories:
   chat:

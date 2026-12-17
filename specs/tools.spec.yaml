@@ -6,7 +6,8 @@ responsibilities:
 public_api:
   - name: AgentToolsBuilder
     kind: class
-    methods: [build]
+    methods:
+      - build
   - name: DeleteStepSchema
     kind: class
   - name: InsertStepSchema
@@ -28,7 +29,8 @@ public_api:
 
 builder:
   build:
-    input: data: dict[str, str], словарь кодов действий и их описаний
+    input:
+      - data: dict[str, str], словарь кодов действий и их описаний
     behavior:
       - Создаёт StrEnum действий на основе ключей data.
       - Формирует Step с этим enum в качестве типа action.

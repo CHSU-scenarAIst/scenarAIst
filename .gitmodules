@@ -1,3 +1,3 @@
 [submodule "diagrammy"]
-	path = diagrammy
+	path = specs/diagrammy
 	url = git@github.com:CHSU-scenarAIst/diagrammy.git

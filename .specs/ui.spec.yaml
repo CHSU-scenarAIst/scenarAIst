@@ -6,15 +6,42 @@ responsibilities:
 
 public_api:
   - name: IBackendHandler
-    kind: class
+    kind: Protocol
     methods: [create_one, read_lines_from_file, save, read_as_csv, read_as_back_request]
   - name: UserInterface
     kind: class
-    methods: [__init__, run, critical, close]
+    constructor: [argv, write_response]
+    methods: [run, critical, close]
 
 integration:
-  - UserInterface создаёт QApplication, QQmlApplicationEngine и загружает qml/Main.qml.
-  - run(handler) подключает IBackendHandler и запускает event loop.
-  - QML получает объект QtBackend под именем handlerBackend.
-  - QtBackend предоставляет слоты createOne, readLinesFromFile, save, readAsCSV и readAsBackRequest.
-  - Индексация сообщает прогресс через IndexProgress.
+  startup:
+    - Создаёт QApplication и QQmlApplicationEngine.
+    - Загружает src/ui/qml/Main.qml.
+    - Регистрирует QtBackend в QML-контексте под именем handlerBackend.
+  bridge:
+    object: QtBackend
+    signal:
+      responseReady: [uid: str, response: str, write_response: bool]
+    slots:
+      - createOne(uid, task, min_steps, instruct)
+      - readLinesFromFile(path)
+      - save(path, name, response)
+      - readAsCSV(text)
+      - readAsBackRequest(path)
+      - copyToClipboard(text)
+      - clipboardText()
+  progress:
+    object: IndexProgress
+    callback_signature: [current: int, total: int, message: str]
+    behavior: Показывает модальный QProgressDialog и обрабатывает события приложения.
+  methods:
+    run:
+      behavior:
+        - Принимает IBackendHandler.
+        - Проверяет, что QML root objects загружены.
+        - Запускает event loop QApplication и возвращает его код завершения.
+    critical: Показывает QMessageBox с ошибкой запуска.
+    close: Закрывает диалог прогресса.
+
+implementation_gaps:
+  - QtBackend создаётся в UserInterface.__init__ с handler=None. UserInterface.run(handler) записывает обработчик только в self._handler и не обновляет QtBackend._handler. Поэтому QML-вызовы слотов продолжают использовать fallback-значения вместо переданного прикладного обработчика.

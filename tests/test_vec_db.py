@@ -47,8 +47,9 @@ def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path
     # Act
     builder.build([CollectionConfig(path=collection_path)])
     storage = builder.storage
+    check(storage is not None, "Qdrant storage was not initialized.")
     if storage is None:
-        raise AssertionError("Qdrant storage was not initialized.")
+        return
     key = str(collection_path.resolve())
     manifest_entry = storage._manifest["collections"][key]
     collection_name = manifest_entry["collection_name"]
@@ -96,8 +97,9 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
     # Act
     builder.build([CollectionConfig(path=collection_path)])
     active_storage = builder.storage
+    check(active_storage is not None, "Qdrant storage was not initialized.")
     if active_storage is None:
-        raise AssertionError("Qdrant storage was not initialized.")
+        return
     manifest_entry = active_storage._manifest["collections"][collection_key]
     active_name = manifest_entry["collection_name"]
     count = active_storage._client.count(collection_name=active_name, exact=True).count

@@ -1,6 +1,7 @@
 """Tests for the Python-to-QML backend bridge."""
 
 from src.ui import QtBackend
+from tests.assertions import check
 
 
 class FakeHandler:
@@ -25,23 +26,35 @@ class FakeHandler:
 
 
 def test_backend_does_not_emit_completion_without_handler() -> None:
+    # Arrange
     backend = QtBackend(None, write_response=False)
     responses: list[tuple[str, str, bool]] = []
     backend.responseReady.connect(lambda uid, response, write: responses.append((uid, response, write)))
 
+    # Act
     backend.createOne("request-id", "task", "3", "")
 
-    assert responses == []
+    # Assert
+    check(responses == [], "Backend не должен отправлять ответ без подключённого обработчика.")
 
 
 def test_backend_uses_connected_handler_for_generation() -> None:
+    # Arrange
     backend = QtBackend(None, write_response=False)
     handler = FakeHandler()
     responses: list[tuple[str, str, bool]] = []
     backend.responseReady.connect(lambda uid, response, write: responses.append((uid, response, write)))
     backend.set_handler(handler)
 
+    # Act
     backend.createOne("request-id", "task", "3", "instruction")
 
-    assert handler.calls == [("task", "3", "instruction")]
-    assert responses == [("request-id", "generated response", False)]
+    # Assert
+    check(
+        handler.calls == [("task", "3", "instruction")],
+        "Backend передал обработчику неверные аргументы.",
+    )
+    check(
+        responses == [("request-id", "generated response", False)],
+        "Backend отправил неверный сигнал завершения.",
+    )

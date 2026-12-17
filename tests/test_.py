@@ -171,11 +171,9 @@ def test_insert_step_missing_after_id_canceled() -> None:
 def test_step_validation_missing_attributes() -> None:
     """Схема отвергает шаг без обязательных атрибутов."""
     # Arrange
-    attributes = {"actor": "a"}
-
     # Act
     with pytest.raises(ValidationError):
-        Step[str](**attributes)  # type: ignore[call-arg]
+        Step[str](actor="a")  # type: ignore[call-arg]
 
     # Assert
     # pytest.raises проверяет тип исключения; отдельная проверка не требуется.

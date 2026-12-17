@@ -45,9 +45,14 @@ integration:
       behavior:
         - Принимает IBackendHandler.
         - Проверяет, что QML root objects загружены.
+        - Перед запуском event loop передаёт обработчик в QtBackend.set_handler.
         - Запускает event loop QApplication и возвращает его код завершения.
+  QtBackend.set_handler:
+    input: IBackendHandler
+    behavior: Сохраняет прикладной обработчик, который используют QML-слоты.
     critical: Показывает QMessageBox с ошибкой запуска.
     close: Закрывает диалог прогресса.
 
-implementation_gaps:
-  - QtBackend создаётся в UserInterface.__init__ с handler=None. UserInterface.run(handler) записывает обработчик только в self._handler и не обновляет QtBackend._handler. Поэтому QML-вызовы слотов продолжают использовать fallback-значения вместо переданного прикладного обработчика.
+behavior:
+  - Если createOne вызван до подключения прикладного обработчика, QtBackend записывает ошибку в лог и не отправляет responseReady.
+  - После подключения обработчика createOne синхронно вызывает ImplBackendHandler.create_one и отправляет responseReady только после получения результата.

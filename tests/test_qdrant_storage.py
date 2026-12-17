@@ -45,10 +45,7 @@ def create_populated_storage(path: Path) -> tuple[QdrantStorage, list[str]]:
 
 @pytest.fixture
 def populated_storage(tmp_path: Path) -> Iterator[tuple[QdrantStorage, list[str]]]:
-    # Arrange
     storage, ids = create_populated_storage(tmp_path / "qdrant")
-
-    # Act
     yield storage, ids
 
     # Cleanup

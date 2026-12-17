@@ -140,6 +140,14 @@ class BackendStartup:
             LOGGER.info("FastAPI backend готов принимать запросы.")
         except Exception as error:
             LOGGER.exception("Не удалось запустить backend.")
+            vector_store = getattr(self.model, "vector_store", None)
+            storage = getattr(vector_store, "storage", None)
+            self.model = None
+            if storage is not None:
+                try:
+                    await asyncio.to_thread(storage.close)
+                except Exception:
+                    LOGGER.exception("Не удалось закрыть векторное хранилище после ошибки запуска.")
             self.publish(
                 {
                     "status": "failed",

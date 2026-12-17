@@ -83,14 +83,15 @@ class UserInterface:
 
         qInstallMessageHandler(qt_message_handler)
 
+        # * Объект UI. QApplication должен быть создан до любых GUI-объектов Qt.
+        self._app = QApplication(argv)
+        self._app.setApplicationName("scenaraist")
+
         qml_dir = Path(__file__).parent / "qml"
         qml_main_path = qml_dir / "Main.qml"
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self._engine`
         self._engine = QQmlApplicationEngine()
         self._engine.addImportPath(qml_dir)
-        # * Объект UI.
-        self._app = QApplication(argv)
-        self._app.setApplicationName("scenaraist")
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self.progress`
         self.progress = IndexProgress(self._app)
         # * Объект обработчика.

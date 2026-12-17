@@ -1,4 +1,4 @@
-module: src/agent/model.py
+module: app/agent/src/model.py
 responsibilities:
   - Загрузка config.yaml и datasets/actions.yaml.
   - Валидация конфигурации LLM и эмбеддингов через Pydantic.

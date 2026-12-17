@@ -1,4 +1,4 @@
-module: src/agent/tools.py
+module: app/agent/src/tools.py
 responsibilities:
   - Сборка набора инструментов LangChain для редактирования сценария.
   - Проверка идентификаторов шагов и возврат обновлений состояния через LangGraph Command.

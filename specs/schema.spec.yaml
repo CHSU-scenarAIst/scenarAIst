@@ -1,4 +1,4 @@
-module: src/agent/schema.py
+module: app/agent/src/schema.py
 responsibilities:
   - Определение данных сценария и шагов.
   - Определение состояния LangGraph и JSON-контракта обмена.

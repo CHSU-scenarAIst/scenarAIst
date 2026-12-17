@@ -37,7 +37,7 @@ jobs:
         run: uv python install
 
       - name: Resolve Python dependencies
-        run: uv sync --all-groups
+        run: uv sync --locked --all-groups
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -47,16 +47,6 @@ jobs:
 
       - name: Type check Python
         run: uv run mypy
-
-      - name: Tests with coverage
-        run: |
-          uv run pytest \
-            --strict-markers \
-            -ra \
-            --cov=src \
-            --cov-report=term-missing \
-            --cov-report=xml \
-            -v
 
       - name: Cache pre-commit environments
         uses: actions/cache@v4
@@ -68,6 +58,16 @@ jobs:
 
       - name: Pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure
+
+      - name: Tests with coverage
+        run: |
+          uv run pytest \
+            --strict-markers \
+            -ra \
+            --cov=app.agent.src \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            -v
 
   interface-checks:
     name: React interface checks
@@ -82,16 +82,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: my-react-router-app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install interface dependencies
-        working-directory: my-react-router-app
         run: npm ci
 
       - name: Type check interface
-        working-directory: my-react-router-app
         run: npm run typecheck
 
       - name: Build interface
-        working-directory: my-react-router-app
         run: npm run build

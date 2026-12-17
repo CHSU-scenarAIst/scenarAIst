@@ -1,4 +1,4 @@
-module: src/agent/embeddings.py
+module: app/agent/src/embeddings.py
 responsibilities:
   - Локальное получение эмбеддингов с помощью Sentence Transformers.
   - Поддержка модели deepvk/USER2-small на CPU.

@@ -15,13 +15,5 @@
 
   "[toml]": {
     "editor.defaultFormatter": "tamasfe.even-better-toml"
-  },
-
-  "[qml]": {
-    "editor.defaultFormatter": "theqtcompany.qt-qml",
-    "editor.insertSpaces": true,
-    "editor.tabSize": 4
-  },
-
-  "qt-qml.qmlls.customExePath": "${workspaceFolder}/.venv/bin/pyside6-qmlls"
+  }
 }

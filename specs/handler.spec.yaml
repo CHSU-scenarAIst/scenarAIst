@@ -1,67 +1,55 @@
-module: src/handler.py
+module: app/agent/src/api.py
 responsibilities:
-  - Реализация прикладного обработчика между UI и ScenarAIstAgent.
-  - Чтение входных заданий и сценариев.
-  - Сохранение JSON-ответов с резервной копией.
+  - Legacy Python adapter for agent operations.
+  - Reading task and scenario files.
+  - Saving JSON responses with backup and atomic replacement.
+  - Providing a placeholder progress callback for indexing.
 
 public_api:
-  - name: ImplBackendHandler
+  - name: UserInterface
     kind: class
-    constructor: [agent]
+    constructor: [argv, agent, write_response]
     methods:
+      - run
+      - critical
+      - close
       - create_one
       - read_lines_from_file
       - save
       - read_as_csv
       - read_as_back_request
+  - name: IndexProgress
+    kind: class
+    methods:
+      - __call__
+      - close
 
 behavior:
+  run:
+    - Does not start a UI; writes a log message and returns 0.
+    - React interface is started separately.
   create_one:
-    input:
-      task: str
-      min_steps: str
-      instruct: str
-    output: JSON-строка от ScenarAIstAgent.invoke
-    behavior:
-      - min_steps преобразуется через int(); некорректное значение приводит к ValueError.
-
+    - Calls the configured ScenarAIstAgent with task, integer min_steps and instruction.
   read_lines_from_file:
-    input:
-      - path: str
-    behavior:
-      - Читает файл построчно, удаляет пробелы по краям и пропускает пустые строки.
-      - Для отсутствующего файла возвращает пустой список.
-      - Путь передаётся в Path напрямую; относительный путь считается от текущего рабочего каталога.
-
+    - Reads UTF-8 text line by line, strips whitespace and skips empty lines.
+    - Returns an empty list when the path does not exist.
   read_as_csv:
-    input: одна CSV-строка
-    output: [task, min_steps, instruct]
-    behavior:
-      - Используется первая запись CSV.
-      - min_steps преобразуется в int только если поле непустое и состоит из цифр.
-      - При отсутствии или некорректном min_steps возвращается -1.
-      - При отсутствии instruct возвращается пустая строка.
-      - Поля после третьего не используются.
-
+    - Parses the first CSV record.
+    - Returns [task, min_steps, instruction].
+    - Uses -1 when min_steps is absent or invalid.
+    - Returns an empty instruction when it is absent.
   read_as_back_request:
-    input:
-      - path: str
-    behavior:
-      - Возвращает содержимое файла в UTF-8.
-      - При отсутствии файла или ошибке чтения возвращает пустую строку.
-      - Относительный путь считается от текущего рабочего каталога.
-
+    - Reads a file as UTF-8.
+    - Returns an empty string for missing files or read errors.
   save:
-    input:
-      path: str
-      name: str
-      response: str
-    behavior:
-      - Сохраняет файл с расширением .json; содержимое отдельно не валидируется как JSON.
-      - Если path задан, он должен быть относительным каталогом внутри каталога приложения, а name — именем файла без разделителей.
-      - Если path пуст, name должен быть абсолютным путём к файлу.
-      - При относительном path расширение name приводится к .json; для абсолютного пути с другим расширением возникает ValueError.
-      - Создаёт родительский каталог при необходимости.
-      - Перед заменой существующего файла копирует его в файл с суффиксом .bak.
-      - Записывает данные во временный файл в том же каталоге и заменяет целевой файл атомарно.
-      - Запись в целевой файл или backup через символическую ссылку запрещена.
+    - Resolves the destination through resolve_save_path.
+    - Creates the parent directory.
+    - Copies an existing response to a .bak file.
+    - Writes to a temporary file in the target directory and atomically replaces the destination.
+    - Rejects symbolic links for the target and backup.
+  critical:
+    - Writes critical errors to the application log.
+
+implementation_gaps:
+  - React useBackend currently uses local stubs and does not call this adapter.
+  - app/agent/src/__main__.py calls UserInterface without the required agent argument.

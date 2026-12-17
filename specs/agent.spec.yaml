@@ -1,4 +1,4 @@
-module: src/agent/agent.py
+module: app/agent/src/agent.py
 responsibilities:
   - Сборка LangGraph-агента для создания и редактирования сценариев.
   - Получение контекста из доступных RAG-retrievers.
@@ -13,9 +13,9 @@ public_api:
       - invoke
 
 dependencies:
-  model: src/agent/model.py::AgentModel
-  state: src/agent/schema.py::AgentState
-  tools: src/agent/tools.py::AgentToolsBuilder
+  model: app/agent/src/model.py::AgentModel
+  state: app/agent/src/schema.py::AgentState
+  tools: app/agent/src/tools.py::AgentToolsBuilder
 
 graph:
   initial_flow:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import ScenarAIstAgent
+from app.agent.src.agent import ScenarAIstAgent
 from app.agent.src.model import AgentModel
 from app.agent.src.schema import AgentResponse, Scenario, Step
 from app.agent.tests.assertions import check

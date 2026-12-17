@@ -12,7 +12,7 @@ export interface BackendApi {
   // * Разобрать пользовательскую строку CSV.
   readAsCSV: (text: string) => CsvParseResult;
   // * Прочитать существующий сценарий по имени или пути.
-  readAsBackRequest: (task: string) => string | null;
+  readAsBackRequest: (task: string) => Promise<string | null>;
   // * Создать один сценарий.
   createOne: (
     uid: string,
@@ -71,9 +71,26 @@ export function useBackend(): BackendApi {
         return { task, minSteps, instruct };
       },
 
-      // * Загрузка существующего сценария пока не реализована в HTTP API.
-      readAsBackRequest(_task: string): string | null {
-        return null;
+      // * Попытаться прочитать существующий JSON-сценарий через FastAPI.
+      async readAsBackRequest(path: string): Promise<string | null> {
+        const response = await fetch("/api/scenarios/read", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ path }),
+        });
+
+        if (response.status === 404) {
+          return null;
+        }
+
+        const body = await response.text();
+        if (!response.ok) {
+          throw new Error(body || `Ошибка backend: HTTP ${response.status}`);
+        }
+
+        return body;
       },
 
       // * Отправить задачу агенту через FastAPI.

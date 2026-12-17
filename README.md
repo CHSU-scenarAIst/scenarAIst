@@ -39,11 +39,11 @@ notepad .\config.yaml
 
 Примеры находятся в каталоге [config-examples](config-examples/).
 
-| Файл | Назначение |
-| --- | --- |
-| `config.gigachat.yaml` | Минимальная конфигурация GigaChat без RAG. |
+| Файл                                | Назначение                                                           |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `config.gigachat.yaml`              | Минимальная конфигурация GigaChat без RAG.                           |
 | `config.sentence-transformers.yaml` | GigaChat и локальная USER2-small на CPU; путь к коллекции уже задан. |
-| `config.openai.yaml` | OpenAI-совместимый API для чата и эмбеддингов. |
+| `config.openai.yaml`                | OpenAI-совместимый API для чата и эмбеддингов.                       |
 
 Ключи API в примерах являются заполнителями. Перед запуском замените их на собственные значения. Для OpenAI-совместимого сервиса также проверьте `base_url` и `model`.
 
@@ -90,13 +90,13 @@ uv run scenaraist
 
 Основные команды разработки:
 
-| Команда | Назначение |
-| --- | --- |
-| `uv run pytest` | Запуск тестов |
-| `uv run ruff check .` | Проверка стиля и ошибок Ruff |
-| `uv run ruff format --check .` | Проверка форматирования |
-| `uv run mypy` | Статическая проверка типов |
-| `uv run pre-commit run --all-files` | Запуск pre-commit |
+| Команда                             | Назначение                   |
+| ----------------------------------- | ---------------------------- |
+| `uv run pytest`                     | Запуск тестов                |
+| `uv run ruff check .`               | Проверка стиля и ошибок Ruff |
+| `uv run ruff format --check .`      | Проверка форматирования      |
+| `uv run mypy`                       | Статическая проверка типов   |
+| `uv run pre-commit run --all-files` | Запуск pre-commit            |
 
 ## Структура проекта
 

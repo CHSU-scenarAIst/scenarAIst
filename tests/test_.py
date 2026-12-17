@@ -171,6 +171,8 @@ def test_insert_step_missing_after_id_canceled() -> None:
 def test_step_validation_missing_attributes() -> None:
     """Схема отвергает шаг без обязательных атрибутов."""
     # Arrange
+    # Фиксированный некорректный вход состоит только из поля actor.
+
     # Act
     with pytest.raises(ValidationError):
         Step[str](actor="a")  # type: ignore[call-arg]

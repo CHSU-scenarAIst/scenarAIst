@@ -6,42 +6,45 @@ from langgraph.graph import END
 from src.agent.agent import ScenarAIstAgent
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
-
-
-def check(condition: bool, message: str) -> None:
-    if not condition:
-        raise AssertionError(message)
+from tests.assertions import check
 
 
 def test_tls_verification_is_enabled_by_default() -> None:
-    check(
-        CompletionConfig(provider=Providers.OPENAI).verify_ssl_certs,
-        "TLS verification is disabled for chat completion by default.",
-    )
-    check(
-        EmbeddingConfig(provider=Providers.OPENAI).verify_ssl_certs,
-        "TLS verification is disabled for embeddings by default.",
-    )
+    # Arrange
+    completion_config = CompletionConfig(provider=Providers.OPENAI)
+    embedding_config = EmbeddingConfig(provider=Providers.OPENAI)
+
+    # Act
+    completion_tls = completion_config.verify_ssl_certs
+    embedding_tls = embedding_config.verify_ssl_certs
+
+    # Assert
+    check(completion_tls, "TLS verification is disabled for chat completion by default.")
+    check(embedding_tls, "TLS verification is disabled for embeddings by default.")
 
 
 def test_llm_invocation_budget_is_bounded() -> None:
+    # Arrange
+    provider = Providers.OPENAI
+    excessive_budget = 101
+
+    # Act
     with pytest.raises(ValueError):
-        CompletionConfig(provider=Providers.OPENAI, max_invokes=101)
+        CompletionConfig(provider=provider, max_invokes=excessive_budget)
 
-
-class ProviderApiError(Exception):
-    def __init__(self, status_code: int) -> None:
-        super().__init__(f"Provider API returned {status_code}.")
-        self.status_code = status_code
+    # Assert
+    # pytest.raises checks the expected exception type.
 
 
 def test_router_stops_when_call_budget_is_exhausted() -> None:
+    # Arrange
     agent = object.__new__(ScenarAIstAgent)
     agent._tools = []
     agent._min_steps = 10
-
     state = AgentState(invokes_count=2, invokes_max=2)
-    check(
-        agent._router_node(state) == END,
-        "The router must stop when the LLM invocation budget is exhausted.",
-    )
+
+    # Act
+    destination = agent._router_node(state)
+
+    # Assert
+    check(destination == END, "The router must stop when the LLM invocation budget is exhausted.")

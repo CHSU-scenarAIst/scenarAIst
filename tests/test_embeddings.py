@@ -111,7 +111,7 @@ def test_local_provider_defaults_to_user2_small_dimension() -> None:
         local.dim == LOCAL_DEFAULT_DIMENSION,
         "USER2-small должна использовать собственную размерность по умолчанию.",
     )
-    check(local.resolved_model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
+    check(local.model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
     check(
         remote.dim == REMOTE_DEFAULT_DIMENSION,
         "Размерность OpenAI embeddings по умолчанию изменилась.",
@@ -132,7 +132,7 @@ def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path)
     )
     check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")
     check(
-        config.resolved_model == DEFAULT_MODEL,
+        config.model == DEFAULT_MODEL,
         "Локальная модель USER2-small должна выбираться по умолчанию.",
     )
 

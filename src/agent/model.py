@@ -13,7 +13,6 @@ from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
-from src.agent.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
 from src.agent.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
 from src.utils import resolve_application_path
 
@@ -92,7 +91,7 @@ class AgentModel:
                 (
                     self.embed_cfg.provider.value,
                     self.embed_cfg.base_url or "",
-                    self.embed_cfg.resolved_model,
+                    self.embed_cfg.model or "",
                     str(self.embed_cfg.dim),
                 )
             )
@@ -168,15 +167,6 @@ class EmbeddingConfig(BaseModel):
 
         return values
 
-    @property
-    def resolved_model(self) -> str:
-        """Return the configured model or the local USER2-small default."""
-        if self.model:
-            return self.model
-        if self.provider in TRANSFORMER_PROVIDERS:
-            return DEFAULT_MODEL
-        return ""
-
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
@@ -229,7 +219,7 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
     return OpenAIEmbeddings(
         api_key=cfg.api_key,
         base_url=cfg.base_url,
-        model=cfg.resolved_model,
+        model=cfg.model or "",
         dimensions=cfg.dim,
         chunk_size=cfg.batch_size,
         timeout=cfg.timeout,
@@ -238,8 +228,11 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
 
 
 def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
+    try:
+        from src.agent.embeddings import LocalTransformerEmbeddings  # noqa: PLC0415
+    except ImportError as err:
+        raise RuntimeError("Локальные эмбеддинги недоступны в этой сборке.") from err
     return LocalTransformerEmbeddings(
-        model_name=cfg.resolved_model,
         dims=cfg.dim,
         batch_size=cfg.batch_size,
     )

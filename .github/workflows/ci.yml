@@ -29,7 +29,6 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: |
-            .python-version
             pyproject.toml
             uv.lock
 
@@ -52,7 +51,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', '.python-version') }}
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml', 'uv.lock') }}
           restore-keys: |
             pre-commit-${{ runner.os }}-
 
@@ -61,12 +60,12 @@ jobs:
 
       - name: Tests with coverage
         run: |
-          uv run pytest \
-            --strict-markers \
-            -ra \
-            --cov=app.agent.src \
-            --cov-report=term-missing \
-            --cov-report=xml \
+          uv run pytest \\
+            --strict-markers \\
+            -ra \\
+            --cov=app.agent.src \\
+            --cov-report=term-missing \\
+            --cov-report=xml \\
             -v
 
   interface-checks:
@@ -77,10 +76,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Read Node.js requirement
+        id: node-version
+        run: echo "value=$(node -p "require('./package.json').engines.node")" >> "$GITHUB_OUTPUT"
+
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: ${{ steps.node-version.outputs.value }}
           cache: npm
           cache-dependency-path: package-lock.json
 

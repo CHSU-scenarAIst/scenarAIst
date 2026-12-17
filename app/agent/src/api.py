@@ -1,9 +1,11 @@
 """FastAPI backend for the ScenarAIst React interface."""
 
+from __future__ import annotations
+
 import asyncio
 import logging
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -14,6 +16,9 @@ from starlette.concurrency import run_in_threadpool
 from app.agent.src.agent import ScenarAIstAgent
 from app.agent.src.core import resolve_application_path
 from app.agent.src.model import AgentModel
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 LOGGER = logging.getLogger(__name__)
 

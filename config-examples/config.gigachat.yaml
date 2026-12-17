@@ -1,0 +1,5 @@
+# Минимальная конфигурация GigaChat без RAG.
+completion:
+  provider: gigachat
+  api_key: YOUR_GIGACHAT_CREDENTIALS
+  verify_ssl_certs: true

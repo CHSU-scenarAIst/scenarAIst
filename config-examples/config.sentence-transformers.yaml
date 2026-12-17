@@ -1,0 +1,11 @@
+# GigaChat для чата и локальная USER2-small для RAG на CPU.
+# Отсутствие embeddings.provider при непустых collections выбирает Sentence Transformers.
+
+completion:
+  provider: gigachat
+  api_key: YOUR_GIGACHAT_CREDENTIALS
+  verify_ssl_certs: true
+
+embeddings:
+  collections:
+    - path: ./datasets/passports

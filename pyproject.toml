@@ -8,7 +8,7 @@ version = "1.0.0"
 requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
-    "pyside6>=6.10,<6.11",
+    "pyside6>=6.12",
     "platformdirs>=4.13.5",
     "langgraph>=1.2.16",
     "langchain>=1.4.6",
@@ -21,9 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-local-embeddings = [
-    "sentence-transformers>=6.3.0",
-]
+local-embeddings = ["sentence-transformers>=6.3.0"]
 
 [dependency-groups]
 dev = [
@@ -35,9 +33,7 @@ dev = [
     "types-python-dateutil>=2.9.0.20260807",
     "types-pyyaml>=6.0.12.20261030",
 ]
-deploy = [
-    "pip>=26.3.1",
-]
+deploy = ["pip>=26.3.1"]
 
 [project.scripts]
 scenaraist = "src.__main__:main"
@@ -57,55 +53,124 @@ ignore_missing_imports = false
 files = ["src", "tests"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]                # ???
-testpaths = ["tests"]               # Где искать тесты
-python_files = ["test_*.py"]        # Какие файлы считать тестами
-addopts = "--strict-markers -ra"    # Параметры запуска pytest
+pythonpath = ["src"]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "--strict-markers -ra"
 markers = [
     "integration: tests requiring local configuration or external runtime dependencies",
 ]
 
 [tool.ruff]
-target-version = "py314"	# Версия Python, под которую проверяется код
-line-length = 110	        # Максимальная длина строки
+target-version = "py314"
+line-length = 110
 
 [tool.ruff.lint]
 select = [
-	"E",	    # pycodestyle errors
-	"W",	    # pycodestyle warnings
-	"F",	    # pyflakes
-	"I",    	# isort
-	"N",	    # pep8-naming
-	"UP",   	# pyupgrade
-	"S",	    # bandit security
-	"B",	    # flake8-bugbear
-	"PL",	    # Pylint
-	"SIM",	  # flake8-simplify
-	"TC",	    # flake8-type-checking
-	"C4",	    # flake8-comprehensions
-	"RET",	  # flake8-return
-	"RUF",	  # собственные правила Ruff
-	"ANN201",	# missing-return-type-undocumented-public-function
+    "E",
+    "W",
+    "F",
+    "I",
+    "N",
+    "UP",
+    "S",
+    "B",
+    "PL",
+    "SIM",
+    "TC",
+    "C4",
+    "RET",
+    "RUF",
+    "ANN201",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"**/*" = ["RUF001", "RUF002", "RUF003",]    # Отключить проверку русского текста
+"**/*" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.format]
-quote-style = "double"	            # Использовать двойные кавычки
-indent-style = "space"	            # Использовать пробелы вместо табов
-line-ending = "auto"	              # Автоматически определять окончания строк
-skip-magic-trailing-comma = false   # Всегда добавлять запятую в многострочных структурах
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+skip-magic-trailing-comma = false
 
 [tool.uv.sources]
 torch = [
-  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 torchvision = [
-  { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[tool.pyside6-project]
+title = "scenarAIst"
+project_dir = "."
+input_file = "src"
+exec_directory = "build"
+# Иконку лучше скопировать в корень/ресурсы проекта, чтобы не привязываться к .venv
+icon = ".venv/lib/python3.14/site-packages/PySide6/scripts/deploy_lib/pyside_icon.jpg"
+
+files = [
+    "src/__main__.py",
+    "src/ui/qml/Main.qml",
+    "src/ui/qml/components/AgentResponse.qml",
+    "src/ui/qml/components/HotkeyBar.qml",
+    "src/ui/qml/components/Localization.qml",
+    "src/ui/qml/components/StatusBar.qml",
+    "src/ui/qml/components/UserQueries.qml",
+]
+
+[tool.pyside6-project.deploy]
+mode = "standalone"
+modules = ["Core", "DBus", "Gui", "Network", "Qml", "Widgets"]
+excluded_qml_plugins = ["QtCharts", "QtSensors", "QtWebEngine"]
+plugins = [
+    "qml",
+    "accessiblebridge",
+    "egldeviceintegrations",
+    "generic",
+    "iconengines",
+    "imageformats",
+    "networkaccess",
+    "networkinformation",
+    "platforminputcontexts",
+    "platforms",
+    "platforms/darwin",
+    "platformthemes",
+    "qmllint",
+    "qmltooling",
+    "styles",
+    "tls",
+    "wayland-decoration-client",
+    "wayland-graphics-integration-client",
+    "wayland-shell-integration",
+    "xcbglintegrations",
+]
+
+[tool.pyside6-project.deploy.nuitka]
+extra_args = [
+    "--output-filename=scenarAIst",
+    "--python-flag=-m",
+    "--noinclude-qt-translations",
+    "--windows-console-mode=disable",
+    "--include-data-dir=src/ui/qml=src/ui/qml",
+    "--nofollow-import-to=src.agent.embeddings",
+    "--nofollow-import-to=langsmith.testing",
+    "--include-package=langchain_core",
+    "--include-package=langsmith",
+    "--include-package=langchain",
+    "--include-package=langgraph",
+    "--noinclude-dlls=libQt6Charts*",
+    "--noinclude-dlls=libQt6Sensors*",
+    "--noinclude-dlls=libQt6WebEngine*",
+    "--noinclude-dlls=libQt6Multimedia*",
+    "--noinclude-dlls=libQt63D*",
+    "--noinclude-dlls=libQt6Pdf*",
+    "--noinclude-dlls=*/qml/QtQuickEffectMaker/*",
+    "--noinclude-pytest-mode=nofollow",
+    "--noinclude-setuptools-mode=nofollow",
+]

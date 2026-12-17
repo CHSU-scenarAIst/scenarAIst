@@ -78,7 +78,7 @@ notepad .\config.yaml
 ```sh
 git clone https://github.com/CHSU-scenarAIst/scenarAIst
 cd scenarAIst
-uv sync --dev
+uv sync --all-extras
 ```
 
 Для локального запуска скопируйте конфигурацию и запустите приложение:
@@ -122,10 +122,23 @@ uv run scenaraist
 
 В [specs/](specs/) находятся описания, восстановленные по текущей реализации. Исходный код и тесты остаются источником истины; спецификации не являются нормативными требованиями к реализации.
 
-uv sync --no-dev --group deploy && uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests
+```sh
+IGNORE_DIRS=$(grep -vE '^\s*#|^\s*$|!' .gitignore | sed 's:/\*$::' | tr '\n' ',' | sed 's/,$//')
+uv sync --no-dev --group deploy && uv run --no-sync pyside6-deploy \
+ --config-file pysidedeploy.spec \
+ --extra-ignore-dirs "$IGNORE_DIRS"
+```
 
 extra_args = --noinclude-qt-translations --windows-console-mode=disable --nofollow-import-to=src.agent.embeddings --nofollow-import-to=torch --nofollow-import-to=transformers --nofollow-import-to=sentence_transformers --nofollow-import-to=tokenizers --nofollow-import-to=pytest --nofollow-import-to=mypy --nofollow-import-to=langsmith.testing --include-package=langchain_core --include-data-dir=src/ui/qml=src/ui/qml
 
-uv sync --all-extras
+```sh
+INCLUDE_FLAGS=$(uv run --no-sync python -c "
+import tomllib, re
+deps = tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']
+skip = {'pyyaml', 'pyside6', 'platformdirs', 'sentence-transformers'}
+pkgs = [re.split(r'[<>=!~;\[]', d)[0].strip().lower().replace('-', '_') for d in deps]
+print(' '.join(f'--include-package={p}' for p in pkgs if p not in skip))
+")
 
-uv sync --no-dev --group deploy
+uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --mode standalone --extra-args="$INCLUDE_FLAGS"
+```

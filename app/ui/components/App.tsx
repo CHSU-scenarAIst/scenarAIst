@@ -19,7 +19,7 @@ const MODES: Record<number, string> = {
 const MODES_LENGTH = Object.keys(MODES).length;
 
 export function App(): React.JSX.Element {
-  // * Обработчик событий пользовательского интерфейса. Все операции агента пока заменены заглушками.
+  // * HTTP-клиент для взаимодействия с FastAPI backend.
   const backend = useBackend();
 
   // * Текущий режим работы программы.
@@ -34,7 +34,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     document.title = tr("Main.Title", language);
   }, [language]);
-  // * Признак выполняющейся демонстрационной обработки.
+  // * Признак выполняющегося запроса к backend.
   const [isBusy, setIsBusy] = useState<boolean>(false);
   // * Состояние диалога подтверждения выхода.
   const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
@@ -189,11 +189,11 @@ export function App(): React.JSX.Element {
     scrollResponseBy(responseRef.current, delta);
   }, []);
 
-  // * Обработать одну задачу с использованием заглушки вместо Python-ядра.
+  // * Отправить одну задачу в FastAPI backend.
   const processSingleQuery = useCallback(
     async (query: QueryItem): Promise<void> => {
       const parsed = backend.readAsCSV(query.text.trim());
-      const backRequest = backend.readAsBackRequest(parsed.task);
+      const backRequest = await backend.readAsBackRequest(parsed.task);
       const task = backRequest || parsed.task;
       const response = await backend.createOne(
         query.uid,

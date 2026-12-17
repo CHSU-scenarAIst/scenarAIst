@@ -94,8 +94,6 @@ class UserInterface:
         self._engine.addImportPath(qml_dir)
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self.progress`
         self.progress = IndexProgress(self._app)
-        # * Объект обработчика.
-        self._handler: IBackendHandler | None = None
         # ! [AI Note] Не_добавлять_в / удалить_из документации `self._backend`
         self._backend = QtBackend(self._handler, write_response)
         self._engine.rootContext().setContextProperty("handlerBackend", self._backend)
@@ -103,9 +101,9 @@ class UserInterface:
 
     def run(self, handler: IBackendHandler) -> int:
         """Запустить пользовательский интерфейс."""
-        self._handler = handler
         if not self._engine.rootObjects():
             raise RuntimeError("Нет объектов для отрисовки")
+        self._backend.set_handler(handler)
         exit_code = self._app.exec()
         del self._engine
         return exit_code
@@ -159,9 +157,17 @@ class QtBackend(QObject):
         self._handler = handler
         self._write_response = write_response
 
+    def set_handler(self, handler: IBackendHandler) -> None:
+        """Подключить прикладной обработчик после его создания."""
+        self._handler = handler
+
     @Slot(str, str, str, str)
     def createOne(self, uid: str, task: str, min_steps: str, instruct: str) -> None:  # noqa: N802
-        response = self._handler.create_one(task, min_steps, instruct) if self._handler is not None else ""
+        if self._handler is None:
+            LOGGER.error("Запрос '%s' не отправлен: обработчик приложения не подключён.", uid)
+            return
+
+        response = self._handler.create_one(task, min_steps, instruct)
         self.responseReady.emit(uid, response, self._write_response)
 
     @Slot(str, result=list)

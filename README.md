@@ -98,6 +98,19 @@ uv run scenaraist
 | `uv run mypy`                       | Статическая проверка типов   |
 | `uv run pre-commit run --all-files` | Запуск pre-commit            |
 
+### Сборка Windows-приложения
+
+Для локальной сборки требуется Windows x64 и настроенный MSVC C++ toolchain. Параметры сборки хранятся в `[tool.pyside6.deploy]` в `pyproject.toml`.
+
+```powershell
+uv lock --upgrade-package pyside6
+uv sync --no-dev --group deploy
+uv run --no-sync pyside6-deploy --init
+uv run --no-sync pyside6-deploy --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests
+```
+
+Сборка создаёт каталог `build/scenarAIst.dist/`. Команда `--init` генерирует локальный `pysidedeploy.spec` из настроек проекта; этот файл не хранится в репозитории. Публикация ZIP-архива с `config-examples/` и `datasets/` выполняется Release workflow при отправке тега `v*`.
+
 ## Структура проекта
 
 ```text
@@ -121,11 +134,3 @@ uv run scenaraist
 ## Спецификации
 
 В [specs/](specs/) находятся описания, восстановленные по текущей реализации. Исходный код и тесты остаются источником истины; спецификации не являются нормативными требованиями к реализации.
-
-uv sync --no-dev --group deploy && uv run --no-sync pyside6-deploy --config-file pysidedeploy.spec --extra-ignore-dirs .venv,.git,.mypy_cache,.ruff_cache,build,deployment,specs,config-examples,datasets,qdrant,tests
-
-extra_args = --noinclude-qt-translations --windows-console-mode=disable --nofollow-import-to=src.agent.embeddings --nofollow-import-to=torch --nofollow-import-to=transformers --nofollow-import-to=sentence_transformers --nofollow-import-to=tokenizers --nofollow-import-to=pytest --nofollow-import-to=mypy --nofollow-import-to=langsmith.testing --include-package=langchain_core --include-data-dir=src/ui/qml=src/ui/qml
-
-uv sync --all-extras
-
-uv sync --no-dev --group deploy

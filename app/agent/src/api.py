@@ -99,11 +99,7 @@ def _read_scenario_file(path: str) -> str | None:
     """Read an existing JSON scenario without allowing access outside the app directory."""
     application_directory = resolve_application_path(".")
     candidate = Path(path).expanduser()
-    target = (
-        candidate.resolve()
-        if candidate.is_absolute()
-        else (application_directory / candidate).resolve()
-    )
+    target = candidate.resolve() if candidate.is_absolute() else (application_directory / candidate).resolve()
 
     if not target.is_relative_to(application_directory) or target.suffix.lower() != ".json":
         return None
@@ -112,7 +108,7 @@ def _read_scenario_file(path: str) -> str | None:
         if not target.is_file():
             return None
         return target.read_text(encoding="utf-8")
-    except (OSError, ValueError, RuntimeError):
+    except OSError, ValueError, RuntimeError:
         LOGGER.warning("Не удалось прочитать файл сценария '%s'.", target, exc_info=True)
         return None
 

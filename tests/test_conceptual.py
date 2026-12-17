@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from src.agent.agent import ScenarAIstAgent
+from src.agent.model import AgentModel
 from src.agent.schema import AgentResponse, Scenario, Step
 
 LOGGER = logging.getLogger(__name__)
@@ -15,7 +16,8 @@ LOGGER = logging.getLogger(__name__)
 )
 def test_conceptual_agent_from_current_config() -> None:
     """[Надёжность]: агент собирается из текущей конфигурации и готов к запросу."""
-    agent = ScenarAIstAgent()
+    model = AgentModel()
+    agent = ScenarAIstAgent(model)
     agent.build()
     nodes = set(agent.agent.get_graph().nodes)
     check = "chat_node" in nodes and "__start__" in nodes and "__end__" in nodes

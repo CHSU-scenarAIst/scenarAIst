@@ -1,31 +1,18 @@
-"""Command-line entry point for the ScenarAIst desktop application."""
+"""Command-line entry point for the ScenarAIst desktop application.
+! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику ради других модулей.
+"""
 
 import argparse
 import logging
 import sys
 
 from src.agent.agent import ScenarAIstAgent
-from src.app_paths import resolve_application_path
+from src.agent.model import AgentModel
 from src.handler import ImplBackendHandler
 from src.ui import UserInterface
+from src.utils import resolve_application_path
 
 LOGGER = logging.getLogger(__name__)
-
-
-def _parse_arguments() -> tuple[list[str], bool]:
-    """Parse application options and leave Qt-specific arguments untouched."""
-    parser = argparse.ArgumentParser(
-        prog="scenaraist",
-        description="Запуск настольного приложения ScenarAIst.",
-    )
-    parser.add_argument(
-        "--write-response",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Сохранять ответы агента в файлы (по умолчанию включено).",
-    )
-    arguments, qt_arguments = parser.parse_known_args()
-    return [sys.argv[0], *qt_arguments], arguments.write_response
 
 
 def main() -> int:
@@ -44,7 +31,9 @@ def main() -> int:
     ui = UserInterface(argv, write_response)
 
     try:
-        agent = ScenarAIstAgent(on_progress=ui.progress)
+        model = AgentModel()
+        model.build(on_progress=ui.progress)
+        agent = ScenarAIstAgent(model)
         agent.build()
     except Exception as e:
         LOGGER.exception("Критическая ошибка сборки агента.", exc_info=e)
@@ -61,8 +50,22 @@ def main() -> int:
         LOGGER.exception("Критическая ошибка работы UI.", exc_info=e)
         ui.critical(str(e).strip() or type(e).__name__)
         return -1
-    finally:
-        agent.close()
+
+
+def _parse_arguments() -> tuple[list[str], bool]:
+    """Parse application options and leave Qt-specific arguments untouched."""
+    parser = argparse.ArgumentParser(
+        prog="scenaraist",
+        description="Запуск настольного приложения ScenarAIst.",
+    )
+    parser.add_argument(
+        "--write-response",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Сохранять ответы агента в файлы (по умолчанию включено).",
+    )
+    arguments, qt_arguments = parser.parse_known_args()
+    return [sys.argv[0], *qt_arguments], arguments.write_response
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 import pytest
 from langgraph.graph import END
 
-from src.agent.agent import ScenarAIstAgent, _is_retryable_api_error
+from src.agent.agent import ScenarAIstAgent
 from src.agent.model import CompletionConfig, EmbeddingConfig, Providers
 from src.agent.schema import AgentState
 
@@ -33,18 +33,6 @@ class ProviderApiError(Exception):
     def __init__(self, status_code: int) -> None:
         super().__init__(f"Provider API returned {status_code}.")
         self.status_code = status_code
-
-
-def test_retry_classifier_accepts_transient_status_codes() -> None:
-    check(_is_retryable_api_error(ProviderApiError(503)), "HTTP 503 should be retried.")
-    check(_is_retryable_api_error(ProviderApiError(429)), "HTTP 429 should be retried.")
-
-
-def test_retry_classifier_rejects_non_transient_errors() -> None:
-    check(
-        not _is_retryable_api_error(ValueError("invalid configuration")),
-        "A non-transient configuration error must not be retried.",
-    )
 
 
 def test_router_stops_when_call_budget_is_exhausted() -> None:

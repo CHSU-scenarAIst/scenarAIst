@@ -1,5 +1,6 @@
 """Сборщики LLM разных провайдеров.
 - Настройка работы программы через конфигурационный файл (Completion, Embedding).
+! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику ради других модулей.
 """
 
 import logging
@@ -14,17 +15,16 @@ from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from src.agent.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
 from src.agent.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
-from src.app_paths import resolve_application_path
+from src.utils import resolve_application_path
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
     from langchain.embeddings import Embeddings
-    from langchain_core.retrievers import BaseRetriever
 
 LOGGER = logging.getLogger(__name__)
 
 
-class AgentModelBuilder:
+class AgentModel:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
     def __init__(self) -> None:
@@ -71,8 +71,6 @@ class AgentModelBuilder:
         self.embed_cfg: EmbeddingConfig | None = None
         # * Векторное хранилище эмбеддингов документов.
         self.vector_store: VectorStoreBuilder | None = None
-        # * Обработчики эмбеддингов документов.
-        self.retrievers: list[BaseRetriever] = []
         if raw_cfg.get("embeddings") is not None:
             try:
                 self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
@@ -86,7 +84,6 @@ class AgentModelBuilder:
 
         # * ИИ-модель генерации.
         self.chat = CHAT_FACTORIES[name](self.chat_cfg)
-        self.retrievers.clear()
         if self.embed_cfg and self.embed_cfg.collections:
             if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
                 raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
@@ -99,32 +96,14 @@ class AgentModelBuilder:
                     str(self.embed_cfg.dim),
                 )
             )
-            db = VectorStoreBuilder(embedding_id, on_progress)
-            db.build(
+            db = VectorStoreBuilder(
+                embedding_id,
                 resolve_application_path(self.embed_cfg.db_path),
-                self.embed_cfg.dim,
                 embeddings,
-                self.embed_cfg.collections,
+                self.embed_cfg.dim,
+                on_progress,
             )
-            self.vector_store = db
-            self.retrievers = db.retrievers
-
-    # ! [AI Note] Не_добавлять_в / удалить_из документации
-    def close(self) -> None:
-        if self.vector_store is not None:
-            self.vector_store.close()
-
-
-# ! [AI Note] Не_добавлять_в / удалить_из документации этот класс
-class Providers(StrEnum):
-    """Перечисление доступных провайдеров LLM."""
-
-    OPENAI = "openai"
-    GIGACHAT = "gigachat"
-    SENTENCE_TRANSFORMERS = "sentence-transformers"
-
-
-TRANSFORMER_PROVIDERS = frozenset({Providers.SENTENCE_TRANSFORMERS})
+            db.build(self.embed_cfg.collections)
 
 
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
@@ -201,6 +180,17 @@ class EmbeddingConfig(BaseModel):
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
+class Providers(StrEnum):
+    """Перечисление доступных провайдеров LLM."""
+
+    OPENAI = "openai"
+    GIGACHAT = "gigachat"
+    SENTENCE_TRANSFORMERS = "sentence-transformers"
+
+
+TRANSFORMER_PROVIDERS = frozenset({Providers.SENTENCE_TRANSFORMERS})
+
+
 class ICreateChat(Protocol):
     def __call__(self, cfg: CompletionConfig) -> BaseChatModel: ...
 
@@ -217,6 +207,7 @@ def _create_openai_compatible_chat(cfg: CompletionConfig) -> BaseChatModel:
         temperature=cfg.temperature,
         max_completion_tokens=cfg.max_tokens,
         timeout=cfg.timeout,
+        max_retries=3,
     )
 
 
@@ -227,6 +218,9 @@ def _create_gigachat_chat(cfg: CompletionConfig) -> BaseChatModel:
         verify_ssl_certs=cfg.verify_ssl_certs,
         max_tokens=cfg.max_tokens,
         timeout=cfg.timeout,
+        max_retries=3,
+        retry_backoff_factor=0.5,
+        retry_on_status_codes=(408, 425, 429, 500, 502, 503, 504),
     )
 
 
@@ -238,6 +232,7 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
         dimensions=cfg.dim,
         chunk_size=cfg.batch_size,
         timeout=cfg.timeout,
+        max_retries=3,
     )
 
 

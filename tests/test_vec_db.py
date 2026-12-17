@@ -41,42 +41,39 @@ def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path
     progress: list[tuple[int, int, str]] = []
     builder = VectorStoreBuilder(
         "deterministic-test",
+        tmp_path / "qdrant",
+        DeterministicEmbeddings(),
+        3,
         lambda current, total, message: progress.append((current, total, message)),
     )
 
-    try:
-        builder.build(
-            tmp_path / "qdrant",
-            3,
-            DeterministicEmbeddings(),
-            [CollectionConfig(path=collection_path)],
-        )
-        storage = builder.storage
-        if storage is None:
-            raise AssertionError("Qdrant storage was not initialized.")
+    builder.build(
+        [CollectionConfig(path=collection_path)],
+    )
+    storage = builder.storage
+    if storage is None:
+        raise AssertionError("Qdrant storage was not initialized.")
 
-        key = str(collection_path.resolve())
-        manifest_entry = storage.manifest["collections"][key]
-        collection_name = manifest_entry["collection_name"]
-        count = storage.client.count(collection_name=collection_name, exact=True).count
+    key = str(collection_path.resolve())
+    manifest_entry = storage._manifest["collections"][key]
+    collection_name = manifest_entry["collection_name"]
+    count = storage._client.count(collection_name=collection_name, exact=True).count
 
-        check(count > 0, "Qdrant не сохранил ни одного фрагмента.")
-        check(
-            manifest_entry["document_count"] == count,
-            "Количество фрагментов в манифесте не совпадает с Qdrant.",
-        )
-        check(
-            progress[-1][0] == progress[-1][1],
-            "Индексация не сообщила о завершении прогресса.",
-        )
-        check("завершена" in progress[-1][2].lower(), "Не получено финальное сообщение прогресса.")
+    check(count > 0, "Qdrant не сохранил ни одного фрагмента.")
+    check(
+        manifest_entry["document_count"] == count,
+        "Количество фрагментов в манифесте не совпадает с Qdrant.",
+    )
+    check(
+        progress[-1][0] == progress[-1][1],
+        "Индексация не сообщила о завершении прогресса.",
+    )
+    check("завершена" in progress[-1][2].lower(), "Не получено финальное сообщение прогресса.")
 
-        results = storage.search(collection_name, "Колонки Bassilisk 666", limit=3)
-        if not results:
-            raise AssertionError("Поиск по проиндексированному паспорту не вернул документы.")
-        check("Bassilisk 666" in results[0].page_content, "В выдаче отсутствует ожидаемый паспорт.")
-    finally:
-        builder.close()
+    results = storage.search(collection_name, "Колонки Bassilisk 666", limit=3)
+    if not results:
+        raise AssertionError("Поиск по проиндексированному паспорту не вернул документы.")
+    check("Bassilisk 666" in results[0].page_content, "В выдаче отсутствует ожидаемый паспорт.")
 
 
 def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path: Path) -> None:
@@ -95,28 +92,30 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
 
     stale_storage = QdrantStorage(storage_path, embeddings, vector_size=3)
     stale_storage.create_collection("stale_empty_collection")
-    stale_storage.manifest["collections"][collection_key] = {
+    stale_storage._manifest["collections"][collection_key] = {
         "current_hash": config_hash,
         "collection_name": "stale_empty_collection",
         "document_count": 0,
     }
     stale_storage.save_manifest()
-    stale_storage.close()
 
-    builder = VectorStoreBuilder(embedding_id=embedding_id)
-    try:
-        builder.build(storage_path, 3, embeddings, [CollectionConfig(path=collection_path)])
-        active_storage = builder.storage
-        if active_storage is None:
-            raise AssertionError("Qdrant storage was not initialized.")
+    builder = VectorStoreBuilder(
+        embedding_id,
+        storage_path,
+        embeddings,
+        3,
+    )
 
-        manifest_entry = active_storage.manifest["collections"][collection_key]
-        active_name = manifest_entry["collection_name"]
-        count = active_storage.client.count(collection_name=active_name, exact=True).count
-        check(count > 0, "Существующая пустая коллекция не была переиндексирована.")
-        check(
-            active_name != "stale_empty_collection",
-            "Индекс должен быть пересоздан для обнаруженной пустой коллекции.",
-        )
-    finally:
-        builder.close()
+    builder.build([CollectionConfig(path=collection_path)])
+    active_storage = builder.storage
+    if active_storage is None:
+        raise AssertionError("Qdrant storage was not initialized.")
+
+    manifest_entry = active_storage._manifest["collections"][collection_key]
+    active_name = manifest_entry["collection_name"]
+    count = active_storage._client.count(collection_name=active_name, exact=True).count
+    check(count > 0, "Существующая пустая коллекция не была переиндексирована.")
+    check(
+        active_name != "stale_empty_collection",
+        "Индекс должен быть пересоздан для обнаруженной пустой коллекции.",
+    )

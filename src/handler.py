@@ -1,4 +1,6 @@
-"""Сборка и обработка сигналов UI."""
+"""Сборка и обработка сигналов UI.
+! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику ради других модулей.
+"""
 
 import csv
 import logging
@@ -7,8 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from src.app_paths import application_directory
 from src.ui import IBackendHandler
+from src.utils import application_directory
 
 if TYPE_CHECKING:
     from src.agent.agent import ScenarAIstAgent

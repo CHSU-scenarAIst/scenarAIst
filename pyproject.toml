@@ -8,7 +8,6 @@ version = "0.6.0"
 requires-python = ">=3.14"
 dependencies = [
     "pyyaml>=6.0.3",
-    "tenacity>=9.0.0",
     "pyside6>=6.10,<6.11",
     "platformdirs>=4.13.5",
     "langgraph>=1.2.16",

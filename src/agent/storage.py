@@ -23,25 +23,25 @@ class QdrantStorage:
         if vector_size < 1:
             raise ValueError("Размерность эмбеддингов должна быть положительной.")
 
-        self.path = path.expanduser().resolve()
-        self.path.mkdir(parents=True, exist_ok=True)
-        self.embeddings = embeddings
-        self.vector_size = vector_size
-        self.client = QdrantClient(path=str(self.path))
+        self._path = path.expanduser().resolve()
+        self._path.mkdir(parents=True, exist_ok=True)
+        self._embeddings = embeddings
+        self._vector_size = vector_size
+        self._client = QdrantClient(path=str(self._path))
         self._stores: dict[str, QdrantVectorStore] = {}
         self._closed = False
-        self.manifest_path = self.path.with_name(f"{self.path.name}.index.json")
-        self.manifest = self._read_manifest()
+        self._manifest_path = self._path.with_name(f"{self._path.name}.index.json")
+        self._manifest = self._read_manifest()
 
     def _ensure_open(self) -> None:
         if self._closed:
             raise RuntimeError("Векторное хранилище закрыто.")
 
     def _read_manifest(self) -> dict[str, Any]:
-        if not self.manifest_path.exists():
+        if not self._manifest_path.exists():
             return {"version": 1, "collections": {}}
 
-        value = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        value = json.loads(self._manifest_path.read_text(encoding="utf-8"))
         if (
             not isinstance(value, dict)
             or value.get("version") != 1
@@ -52,37 +52,37 @@ class QdrantStorage:
 
     def save_manifest(self) -> None:
         self._ensure_open()
-        self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.manifest_path.with_suffix(self.manifest_path.suffix + ".tmp")
-        content = json.dumps(self.manifest, ensure_ascii=False, indent=2) + "\n"
+        self._manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self._manifest_path.with_suffix(self._manifest_path.suffix + ".tmp")
+        content = json.dumps(self._manifest, ensure_ascii=False, indent=2) + "\n"
         temporary.write_text(content, encoding="utf-8")
-        temporary.replace(self.manifest_path)
+        temporary.replace(self._manifest_path)
 
     def collection_exists(self, name: str) -> bool:
         self._ensure_open()
-        return self.client.collection_exists(name)
+        return self._client.collection_exists(name)
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
         self._ensure_open()
-        exists = self.client.collection_exists(name)
+        exists = self._client.collection_exists(name)
         if exists and recreate:
-            self.client.delete_collection(name)
+            self._client.delete_collection(name)
             self._stores.pop(name, None)
             exists = False
 
         if not exists:
-            self.client.create_collection(
+            self._client.create_collection(
                 collection_name=name,
                 vectors_config=models.VectorParams(
-                    size=self.vector_size,
+                    size=self._vector_size,
                     distance=models.Distance.EUCLID,
                 ),
             )
         else:
-            info = self.client.get_collection(name)
+            info = self._client.get_collection(name)
             vectors = info.config.params.vectors
             if isinstance(vectors, models.VectorParams) and (
-                vectors.size != self.vector_size or vectors.distance != models.Distance.EUCLID
+                vectors.size != self._vector_size or vectors.distance != models.Distance.EUCLID
             ):
                 raise ValueError(f"Несовместимая конфигурация коллекции {name!r}.")
             if isinstance(vectors, dict) or vectors is None:
@@ -93,12 +93,12 @@ class QdrantStorage:
     def get_vector_store(self, name: str) -> QdrantVectorStore:
         self._ensure_open()
         if name not in self._stores:
-            if not self.client.collection_exists(name):
+            if not self._client.collection_exists(name):
                 raise KeyError(f"Коллекция {name!r} не существует.")
             self._stores[name] = QdrantVectorStore(
-                client=self.client,
+                client=self._client,
                 collection_name=name,
-                embedding=self.embeddings,
+                embedding=self._embeddings,
                 distance=models.Distance.EUCLID,
             )
         return self._stores[name]
@@ -126,7 +126,7 @@ class QdrantStorage:
 
     def get_by_ids(self, name: str, ids: Sequence[str | int]) -> list[Document]:
         self._ensure_open()
-        points = self.client.retrieve(
+        points = self._client.retrieve(
             collection_name=name,
             ids=list(ids),
             with_payload=True,
@@ -149,25 +149,19 @@ class QdrantStorage:
 
     def delete_collection(self, name: str) -> None:
         self._ensure_open()
-        if self.client.collection_exists(name):
-            self.client.delete_collection(name)
+        if self._client.collection_exists(name):
+            self._client.delete_collection(name)
         self._stores.pop(name, None)
 
     def health(self) -> dict[str, Any]:
         self._ensure_open()
         collections = []
-        for item in self.client.get_collections().collections:
+        for item in self._client.get_collections().collections:
             collections.append(
                 {
                     "name": item.name,
-                    "points_count": self.client.count(collection_name=item.name, exact=True).count,
-                    "status": str(self.client.get_collection(item.name).status),
+                    "points_count": self._client.count(collection_name=item.name, exact=True).count,
+                    "status": str(self._client.get_collection(item.name).status),
                 }
             )
-        return {"status": "ok", "path": str(self.path), "collections": collections}
-
-    def close(self) -> None:
-        if not self._closed:
-            self.client.close()
-            self._stores.clear()
-            self._closed = True
+        return {"status": "ok", "path": str(self._path), "collections": collections}

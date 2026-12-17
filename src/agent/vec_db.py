@@ -3,6 +3,7 @@
 - Инкрементальное обновление индекса при изменении папки
 - Поддержка моделей через OpenAI-совместимый (в т.ч. llama.cpp-сервер), GigaChat
 - Индексация документов в векторную БД, получение контекста из векторного поиска.
+! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику ради других модулей.
 """
 
 import hashlib
@@ -17,7 +18,7 @@ from langchain_unstructured import UnstructuredLoader
 from pydantic import BaseModel, Field, field_validator
 
 from src.agent.storage import QdrantStorage
-from src.app_paths import resolve_application_path
+from src.utils import resolve_application_path
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -68,58 +69,48 @@ class VectorStoreBuilder:
     def __init__(
         self,
         embedding_id: str,
+        path: Path,
+        embeddings: Embeddings,
+        dim: int,
         on_progress: ProgressCallback | None = None,
     ) -> None:
-        self.embedding_id = embedding_id
-        self.on_progress = on_progress
-        self.storage: QdrantStorage | None = None
+        self._embedding_id = embedding_id
+        self._on_progress = on_progress
+        self.storage = QdrantStorage(path, embeddings, dim)
         self.retrievers: list[BaseRetriever] = []
-
-    def build(
-        self,
-        path: Path,
-        dim: int,
-        embeddings: Embeddings,
-        collections: list[CollectionConfig],
-    ) -> None:
-        """Создать или обновить коллекции и поисковые обработчики."""
-        if self.storage is not None:
-            raise RuntimeError("Векторное хранилище уже инициализировано.")
-
         self._notify_progress(0, 0, "Проверка модели эмбеддингов...")
         dimension = len(embeddings.embed_query("ScenarAIst dimension check"))
         if dimension != dim:
             raise ValueError(f"Размерность embeddings={dimension}, ожидалось {dim}.")
 
+    def build(self, collections: list[CollectionConfig]) -> None:
+        """Создать или обновить коллекции и поисковые обработчики."""
         prepared = [(config, self._list_files(config.path)) for config in collections]
         total_files = sum(len(files) for _, files in prepared)
         total_steps = total_files + len(prepared)
         progress_total = max(total_steps, 1)
         self._notify_progress(0, progress_total, f"Найдено документов: {total_files}")
-
-        storage = QdrantStorage(path, embeddings, dim)
-        self.storage = storage
         self.retrievers.clear()
         processed_files = 0
 
         try:
             for config, files in prepared:
                 folder_hash = self._calculate_hash(config.path, files)
-                folder_name = f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self.embedding_id}"
+                folder_name = f"{folder_hash}:{config.chunk_size}:{config.chunk_overlap}:{self._embedding_id}"
                 config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
                 collection_key = str(config.path.expanduser().resolve())
-                state = storage.manifest["collections"].get(collection_key, {})
+                state = self.storage._manifest["collections"].get(collection_key, {})
                 if not isinstance(state, dict):
                     state = {}
 
                 collection_name = state.get("collection_name")
-                collection_exists = isinstance(collection_name, str) and storage.collection_exists(
+                collection_exists = isinstance(collection_name, str) and self.storage.collection_exists(
                     collection_name
                 )
                 empty_existing_collection = False
                 if files and isinstance(collection_name, str) and collection_exists:
                     empty_existing_collection = (
-                        storage.client.count(collection_name=collection_name, exact=True).count == 0
+                        self.storage._client.count(collection_name=collection_name, exact=True).count == 0
                     )
                 needs_reindex = (
                     state.get("current_hash") != config_hash
@@ -151,7 +142,7 @@ class VectorStoreBuilder:
                     progress_total,
                     f"Коллекция готова: {config.path.name}",
                 )
-                vector_store = storage.get_vector_store(collection_name)
+                vector_store = self.storage.get_vector_store(collection_name)
                 self.retrievers.append(vector_store.as_retriever(search_kwargs={"k": config.top_k}))
 
             if total_steps == 0:
@@ -159,8 +150,6 @@ class VectorStoreBuilder:
             else:
                 self._notify_progress(progress_total, progress_total, "Индексация завершена.")
         except Exception as e:
-            storage.close()
-            self.storage = None
             self.retrievers.clear()
             raise e
 
@@ -170,7 +159,6 @@ class VectorStoreBuilder:
         chunk_size: int,
         chunk_overlap: int,
         files: list[Path],
-        on_processed: Callable[[Path], None] | None = None,
     ) -> Iterator[Document]:
         """Загрузить и разбить документы на фрагменты."""
         text_splitter = RecursiveCharacterTextSplitter(
@@ -228,20 +216,13 @@ class VectorStoreBuilder:
             except Exception:
                 LOGGER.exception("Не удалось обработать документ '%s'.", file_path)
             finally:
-                if on_processed is not None:
-                    on_processed(file_path)
+                self.on_iter_docs(file_path)
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
-    def close(self) -> None:
-        """Корректно закрыть векторное хранилище."""
-        if self.storage is not None:
-            self.storage.close()
-            self.storage = None
-
     def _notify_progress(self, current: int, total: int, message: str) -> None:
-        if self.on_progress is not None:
-            self.on_progress(current, total, message)
+        if self._on_progress is not None:
+            self._on_progress(current, total, message)
 
     @staticmethod
     def _list_files(path: Path) -> list[Path]:
@@ -277,13 +258,14 @@ class VectorStoreBuilder:
                 f"Обработка: {file_path.name}",
             )
 
+        self.on_iter_docs = on_file_processed
+
         documents = list(
             self._iter_docs(
                 config.path,
                 config.chunk_size,
                 config.chunk_overlap,
                 files,
-                on_file_processed,
             )
         )
         if files and not documents:
@@ -302,14 +284,14 @@ class VectorStoreBuilder:
             if documents:
                 self.storage.add_documents(name, documents)
 
-            self.storage.manifest["collections"][key] = {
+            self.storage._manifest["collections"][key] = {
                 "current_hash": digest,
                 "collection_name": name,
                 "document_count": len(documents),
                 "source_path": key,
                 "chunk_size": config.chunk_size,
                 "chunk_overlap": config.chunk_overlap,
-                "embedding_id": self.embedding_id,
+                "embedding_id": self._embedding_id,
             }
             self.storage.save_manifest()
         except Exception as e:

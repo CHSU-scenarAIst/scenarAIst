@@ -28,6 +28,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: |
+            .python-version
             pyproject.toml
             uv.lock
 
@@ -60,6 +61,14 @@ jobs:
             --cov-report=term-missing \
             --cov-report=xml \
             -v
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', '.python-version') }}
+          restore-keys: |
+            pre-commit-${{ runner.os }}-
 
       - name: Pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure

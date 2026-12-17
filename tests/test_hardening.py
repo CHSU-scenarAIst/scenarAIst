@@ -1,4 +1,4 @@
-"""Regression tests for the security and reliability fixes in TODO.md."""
+"""Regression tests for security and reliability guarantees."""
 
 import pytest
 from langgraph.graph import END

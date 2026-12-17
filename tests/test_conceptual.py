@@ -9,15 +9,6 @@ from src.agent.schema import AgentResponse, Scenario, Step
 LOGGER = logging.getLogger(__name__)
 
 
-def test_conceptual_error_logging() -> None:
-    """[Надёжность]: обработка ошибок и их подробное логирование."""
-    logging_configured = logging.getLogger("src.ui.handler").name == "src.ui.handler"
-    print(
-        "Тест концептуальный (логирование ошибок):",
-        "Успешно" if logging_configured else "Провал",
-    )
-
-
 @pytest.mark.skipif(
     not Path("config.yaml").is_file(),
     reason="Requires a local config.yaml, which is intentionally not tracked.",
@@ -44,19 +35,6 @@ def test_conceptual_no_external_network_dependencies() -> None:
         "Зависимости зафиксированы в pyproject.toml/uv.lock; "
         "обращение к сети выполняется только к LLM-провайдеру внутри защищённого контура предприятия.",
         "Успешно",
-    )
-
-
-def test_conceptual_mouse_keyboard_interaction() -> None:
-    """[Способ взаимодействия с программой]: мышь и клавиатура."""
-    qml_dir = Path("src/ui/qml")
-    components = "\n".join(p.read_text(encoding="utf-8") for p in qml_dir.rglob("*.qml"))
-    check_mouse = all(token in components for token in ("Button", "TextField", "ComboBox"))
-    check_keyboard = "Shortcut" in components
-    print(
-        "Тест концептуальный (мышь и клавиатура):",
-        "Успешно" if check_mouse and check_keyboard else "Провал",
-        f"- элементы мыши: {check_mouse}, горячие клавиши: {check_keyboard}",
     )
 
 

@@ -43,9 +43,9 @@
 git clone https://github.com/CHSU-scenarAIst/scenarAIst && cd scenaraist
 cp examples/config.sentence-transformers.yaml config.yaml
 rm -rf .venv
-uv sync --extra local-embeddings
-scenaraist      # Запуск приложения
-uv run -m src   # Запуск без автоматического сохранения ответов в responses
+uv sync
+scenaraist                       # Запуск с автоматическим сохранением ответов
+scenaraist --no-write-response   # Запуск без автоматического сохранения ответов
 
 Лог приложения записывается в `log-scenarAIst.log`.
 ```
@@ -78,7 +78,7 @@ uv run -m src   # Запуск без автоматического сохра�
   - Локальная модель эмбеддингов: `deepvk/USER2-small`, CPU, размерность 384 (поддерживаются MRL-размеры 32, 64, 128, 256 и 384).
   - Примеры конфигураций провайдеров эмбеддингов находятся в `examples/`: `config.sentence-transformers.yaml` и `config.openai.yaml`.
   - Если `embeddings.collections` содержит хотя бы одну коллекцию, а `embeddings.provider` отсутствует, используется локальная USER2-small на CPU.
-  - Для локального backend установите дополнительную зависимость командой `uv sync --extra local-embeddings`. Веса загружаются из Hugging Face при первом запуске и затем используются из локального кэша.
+  - Sentence Transformers устанавливается вместе с основными зависимостями через `uv sync`. Веса модели загружаются из Hugging Face при первом запуске и затем используются из локального кэша.
   - Форматы `.txt`, `.md` и `.csv` читаются напрямую. Для `.docx`, `.pdf`, `.xls` и `.xlsx` нужен локальный парсер Unstructured с соответствующими зависимостями.
   - Файл `config.yaml` (два блока):
     - `completion` — LLM-провайдер, модель, API-ключ, temperature, max_tokens, max_invokes,
@@ -135,8 +135,7 @@ src/
 
 ```sh
 rm -rf .venv
-uv sync --dev                     # Install development dependencies
-uv sync --extra local-embeddings  # ???
+uv sync --dev  # Install application and development dependencies
 ```
 
 ### Команды
@@ -147,11 +146,11 @@ uv sync --extra local-embeddings  # ???
 | `ruff check --fix`                                                                   | Lint the codebase                     |
 | `ruff format`                                                                        | Format the codebase                   |
 | `mypy`                                                                               | Type-check the codebase               |
-| `uv tool install pre-commit`                                                         | TODO                                  |
-| `pre-commit autoupdate`                                                              | TODO                                  |
+| `uv tool install pre-commit`                                                         | Установить pre-commit как инструмент uv |
+| `pre-commit autoupdate`                                                              | Обновить версии хуков pre-commit      |
 | `pre-commit validate-config`                                                         | pre-commit                            |
 | `pre-commit run --all-files --verbose`                                               | Запуск принудительно по всему проекту |
-| uv run python -c "import torch; print(torch.**version**, torch.cuda.is_available())" | TODO                                  |
+| `uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"` | Проверить версию PyTorch и доступность CUDA |
 
 ### Генерация датасета
 

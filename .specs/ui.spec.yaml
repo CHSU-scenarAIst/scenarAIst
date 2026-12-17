@@ -12,10 +12,13 @@ public_api:
     kind: class
     constructor: [argv, write_response]
     methods: [run, critical, close]
+  - name: QtBackend
+    kind: class
+    methods: [set_handler, createOne, readLinesFromFile, save, readAsCSV, readAsBackRequest, copyToClipboard, clipboardText]
 
 integration:
   startup:
-    - Создаёт QApplication и QQmlApplicationEngine.
+    - Создаёт QApplication до QQmlApplicationEngine.
     - Загружает src/ui/qml/Main.qml.
     - Регистрирует QtBackend в QML-контексте под именем handlerBackend.
   bridge:
@@ -40,14 +43,20 @@ integration:
       total: int
       message: str
     behavior: Показывает модальный QProgressDialog и обрабатывает события приложения.
-  methods:
-    run:
-      behavior:
-        - Принимает IBackendHandler.
-        - Проверяет, что QML root objects загружены.
-        - Запускает event loop QApplication и возвращает его код завершения.
-    critical: Показывает QMessageBox с ошибкой запуска.
-    close: Закрывает диалог прогресса.
 
-implementation_gaps:
-  - QtBackend создаётся в UserInterface.__init__ с handler=None. UserInterface.run(handler) записывает обработчик только в self._handler и не обновляет QtBackend._handler. Поэтому QML-вызовы слотов продолжают использовать fallback-значения вместо переданного прикладного обработчика.
+methods:
+  UserInterface.run:
+    behavior:
+      - Принимает IBackendHandler.
+      - Проверяет, что QML root objects загружены.
+      - Перед запуском event loop передаёт обработчик в QtBackend.set_handler.
+      - Запускает event loop QApplication и возвращает его код завершения.
+  UserInterface.critical: Показывает QMessageBox с ошибкой запуска.
+  UserInterface.close: Закрывает диалог прогресса.
+  QtBackend.set_handler:
+    input: IBackendHandler
+    behavior: Сохраняет прикладной обработчик, который используют QML-слоты.
+
+behavior:
+  - Если createOne вызван до подключения прикладного обработчика, QtBackend записывает ошибку в лог и не отправляет responseReady.
+  - После подключения обработчика createOne синхронно вызывает ImplBackendHandler.create_one и отправляет responseReady только после получения результата.

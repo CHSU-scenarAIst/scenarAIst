@@ -8,13 +8,13 @@
 - Инструменты агента для добавления, изменения и удаления шагов.
 - RAG по локальным документам на базе Qdrant Local.
 - Локальные эмбеддинги `deepvk/USER2-small` на CPU или OpenAI-совместимый embedding API.
-- Интерфейс PySide6/QML.
+- Интерфейс React + TypeScript (SPA).
 
 Поддерживаются провайдеры чата GigaChat и OpenAI-совместимые API. Для эмбеддингов доступны Sentence Transformers и OpenAI-совместимые API.
 
 ## Установка из релиза (Windows x64)
 
-Релиз публикуется как ZIP-архив с Windows-приложением. Устанавливать Python и uv не требуется.
+Релиз публикуется как ZIP-архив с Windows-приложением и React-фронтендом. Устанавливать Python и uv не требуется.
 
 1. Скачайте архив `scenarAIst-v1.0.0-windows-x64.zip` на странице [Releases](https://github.com/CHSU-scenarAIst/scenarAIst/releases).
 2. Распакуйте его в каталог, в котором у пользователя есть права на запись. Не размещайте приложение в защищённом системном каталоге.
@@ -31,7 +31,7 @@ notepad .\config.yaml
 .\scenarAIst.exe
 ```
 
-Архив содержит исполняемый файл, необходимые файлы среды Qt, каталог `config-examples/` и обязательный словарь действий `datasets/actions.yaml`. Каталог `datasets/passports/` предназначен для документов пользователя.
+Архив содержит исполняемый файл Python-ядра, React-фронтенд, каталог `config-examples/` и обязательный словарь действий `datasets/actions.yaml`. Каталог `datasets/passports/` предназначен для документов пользователя.
 
 При первом использовании локальной модели USER2-small её веса загружаются из Hugging Face. Для этого запуска требуется подключение к интернету; последующие запуски используют локальный кэш модели.
 
@@ -93,18 +93,17 @@ scenaraist
 | `mypy`                       | Статическая проверка типов   |
 | `pre-commit run --all-files` | Запуск pre-commit            |
 
-### Сборка Windows-приложения
+### Запуск React-фронтенда
 
-Для локальной сборки требуется Windows x64 и настроенный MSVC C++ toolchain. Параметры сборки хранятся в `[tool.pyside6.deploy]` в `pyproject.toml`.
+React-приложение находится в `my-react-router-app/`. Для локальной разработки:
 
 ```sh
-uv sync --no-dev --group deploy
-uv run --no-sync pyside6-deploy --init
-IGNORE_DIRS=$(grep -vE '^\s*#|^\s*$|!' .gitignore | sed 's:/\*$::; s:/$::' | tr '\n' ',' | sed 's/,$//')
-uv sync --no-dev --group deploy && uv run --no-sync pyside6-deploy --extra-ignore-dirs "$IGNORE_DIRS"
+cd my-react-router-app
+npm install
+npm run dev
 ```
 
-Сборка создаёт каталог `build/scenarAIst.dist/`. Команда `--init` генерирует локальный `pysidedeploy.spec` из настроек проекта; этот файл не хранится в репозитории. Публикация ZIP-архива с `config-examples/` и `datasets/` выполняется Release workflow при отправке тега `v*`.
+Фронтенд запускается на `http://localhost:5173` с заглушками бэкенда (в `app/hooks/useBackend.ts`). Для подключения реального Python-ядра замените заглушки на HTTP/WebSocket вызовы.
 
 ## Структура проекта
 
@@ -119,9 +118,10 @@ uv sync --no-dev --group deploy && uv run --no-sync pyside6-deploy --extra-ignor
 │   ├── __main__.py        # Точка входа
 │   ├── agent/             # LangGraph-агент, модели, инструменты и Qdrant
 │   ├── handler.py         # Прикладной обработчик
-│   ├── ui/                # PySide6/QML-интерфейс
+│   ├── ui/                # Заглушка UI (React-фронтенд отдельно)
 │   └── utils.py           # Разрешение путей приложения
 ├── tests/
+├── my-react-router-app/   # React + TypeScript фронтенд
 ├── pyproject.toml
 └── uv.lock
 ```

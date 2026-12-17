@@ -40,8 +40,12 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
+# React UI
+node_modules
+dist
+.cache
+
 # СценарИИст
-docs
 config.yaml
 responses
 qdrant*

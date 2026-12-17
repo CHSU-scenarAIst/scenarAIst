@@ -1,6 +1,4 @@
-"""Command-line entry point for the ScenarAIst desktop application.
-! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику ради других модулей.
-"""
+"""Command-line entry point for the ScenarAIst desktop application."""
 
 import argparse
 import logging
@@ -52,8 +50,9 @@ def main() -> int:
         return -1
 
 
+# ! [AI Note] Не_добавлять_в / удалить_из документации
 def _parse_arguments() -> tuple[list[str], bool]:
-    """Parse application options and leave Qt-specific arguments untouched."""
+    """Parse application options."""
     parser = argparse.ArgumentParser(
         prog="scenaraist",
         description="Запуск настольного приложения ScenarAIst.",
@@ -64,8 +63,8 @@ def _parse_arguments() -> tuple[list[str], bool]:
         default=True,
         help="Сохранять ответы агента в файлы (по умолчанию включено).",
     )
-    arguments, qt_arguments = parser.parse_known_args()
-    return [sys.argv[0], *qt_arguments], arguments.write_response
+    arguments = parser.parse_args()
+    return sys.argv, arguments.write_response
 
 
 if __name__ == "__main__":

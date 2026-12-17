@@ -99,8 +99,9 @@ build:
   - Создаёт chat-модель по completion.provider.
   - Создаёт embedding backend и VectorStoreBuilder только если embeddings настроен и collections непустой.
   - Размерность эмбеддингов проверяется вызовом embed_query до индексации.
-  - Индексация выполняется через VectorStoreBuilder.build.
+  - Выполняет индексацию через VectorStoreBuilder.build.
+  - После успешной индексации сохраняет VectorStoreBuilder в AgentModel.vector_store; ScenarAIstAgent использует его retrievers на этапе retrieve_node.
+  - Если embeddings отсутствует или список collections пустой, AgentModel.vector_store остаётся None.
 
 implementation_gaps:
-  - AgentModel.vector_store инициализируется значением None, но созданный в build VectorStoreBuilder сохраняется только в локальную переменную db. Поэтому ScenarAIstAgent не получает созданные retrievers и не запускает RAG-поиск, хотя индексация может выполниться.
   - verify_ssl_certs передаётся фабрикой только в GigaChat; OpenAI ChatOpenAI и OpenAIEmbeddings этот параметр из конфигурации не получают.

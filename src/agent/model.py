@@ -104,6 +104,7 @@ class AgentModel:
                 on_progress,
             )
             db.build(self.embed_cfg.collections)
+            self.vector_store = db
 
 
 # ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это

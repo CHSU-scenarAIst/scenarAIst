@@ -178,7 +178,7 @@ class BackendStartup:
         # adapted here to the callback passed by the backend.
         from app.agent.src import vec_db  # noqa: PLC0415
 
-        vec_db_module: Any = cast(Any, vec_db)
+        vec_db_module: Any = cast("Any", vec_db)
         original_notify_progress = vec_db_module.notify_progress
         vec_db_module.notify_progress = report_progress
         try:

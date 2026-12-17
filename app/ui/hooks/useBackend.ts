@@ -59,28 +59,7 @@ function parseCsvRecord(value: string): string[] {
   return fields;
 }
 
-// * Симуляция ответа агента вместо вызова Python-ядра.
-async function simulateAgentResponse(
-  uid: string,
-  task: string,
-  minSteps: string,
-  instruct: string,
-): Promise<string> {
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
-
-  return [
-    "Демонстрационный ответ",
-    "",
-    `ID: ${uid}`,
-    `Задача: ${task}`,
-    `Минимум шагов: ${minSteps}`,
-    `Инструкция: ${instruct || "(не задана)"}`,
-    "",
-    "Это заглушка интерфейса. Запрос не отправлялся в Python-ядро.",
-  ].join("\n");
-}
-
-// * Хук предоставляет локальные заглушки интерфейса без сетевых вызовов.
+// * Хук связывает интерфейс с FastAPI и предоставляет операции буфера обмена.
 export function useBackend(): BackendApi {
   return useMemo(
     () => ({
@@ -92,19 +71,36 @@ export function useBackend(): BackendApi {
         return { task, minSteps, instruct };
       },
 
-      // * Чтение существующего сценария.
+      // * Загрузка существующего сценария пока не реализована в HTTP API.
       readAsBackRequest(_task: string): string | null {
         return null;
       },
 
-      // * Заглушка: реальный агент не вызывается.
-      createOne(
-        uid: string,
+      // * Отправить задачу агенту через FastAPI.
+      async createOne(
+        _uid: string,
         task: string,
         minSteps: string,
         instruct: string,
       ): Promise<string> {
-        return simulateAgentResponse(uid, task, minSteps, instruct);
+        const response = await fetch("/api/scenarios/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            task,
+            min_steps: Number(minSteps),
+            instruct,
+          }),
+        });
+
+        const body = await response.text();
+        if (!response.ok) {
+          throw new Error(body || `Ошибка backend: HTTP ${response.status}`);
+        }
+
+        return body;
       },
 
       async copyToClipboard(text: string): Promise<void> {

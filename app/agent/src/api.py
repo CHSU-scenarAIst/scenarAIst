@@ -245,7 +245,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
-    LOGGER.info("FastAPI server started; waiting for frontend initialization request.")
+    LOGGER.info("FastAPI server started; initializing backend in the background.")
     startup = BackendStartup()
     application.state.backend_startup = startup
     startup.start(application)

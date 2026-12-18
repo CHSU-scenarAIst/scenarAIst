@@ -122,8 +122,8 @@ const TRANSLATIONS: Record<string, Record<Language, string>> = {
     ru: "Копировать ответ LLM",
   },
   "Backend.Startup.Title": {
-    en: "Starting backend",
-    ru: "Запуск backend",
+    en: "Connecting to backend",
+    ru: "Подключение к backend",
   },
   "Backend.Startup.FailedTitle": {
     en: "Backend startup failed",

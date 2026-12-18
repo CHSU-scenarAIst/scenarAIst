@@ -27,8 +27,10 @@ export interface BackendApi {
   readAsCSV: (text: string) => CsvParseResult;
   // * Прочитать существующий сценарий по имени или пути.
   readAsBackRequest: (task: string) => Promise<string | null>;
-  // * Подключиться к потоку запуска backend и инициировать загрузку.
+  // * Дождаться backend и получать этапы его самостоятельного запуска.
   startBackend: (onProgress: (progress: BackendStartupProgress) => void) => BackendStartupConnection;
+  // * Повторить неудачную инициализацию backend.
+  retryBackend: () => Promise<void>;
   // * Создать один сценарий.
   createOne: (
     uid: string,
@@ -109,19 +111,18 @@ export function useBackend(): BackendApi {
         return body;
       },
 
-      // * Запустить backend, затем подключиться к потоку его статусов.
+      // * Дождаться запуска backend и подписаться на его SSE-события.
       startBackend(
         onProgress: (progress: BackendStartupProgress) => void,
       ): BackendStartupConnection {
         const controller = new AbortController();
         let events: EventSource | null = null;
         let settled = false;
-        let rejectReady: ((error: Error) => void) | undefined;
+        let waiting = false;
         let resolveReady: (() => void) | undefined;
 
-        const ready = new Promise<void>((resolve, reject) => {
+        const ready = new Promise<void>((resolve) => {
           resolveReady = resolve;
-          rejectReady = reject;
         });
 
         const handleProgress = (progress: BackendStartupProgress): void => {
@@ -131,37 +132,32 @@ export function useBackend(): BackendApi {
             settled = true;
             resolveReady?.();
             events?.close();
-          } else if (progress.status === "failed" && !settled) {
-            settled = true;
-            rejectReady?.(new Error(progress.error || progress.message));
-            events?.close();
           }
         };
 
-        const connect = async (): Promise<void> => {
-          const startedAt = Date.now();
+        const delay = (): Promise<void> =>
+          new Promise((resolve) => setTimeout(resolve, 500));
 
-          while (!controller.signal.aborted && Date.now() - startedAt < 120_000) {
+        const connect = async (): Promise<void> => {
+          while (!controller.signal.aborted && !settled) {
             try {
-              const response = await fetch("/api/backend/start", {
-                method: "POST",
+              // Poll health until the independently started backend is reachable.
+              const response = await fetch("/api/health", {
                 signal: controller.signal,
               });
-
               if (!response.ok) {
-                const details = await response.text();
-                throw new Error(
-                  details || `Не удалось запустить backend: HTTP ${response.status}`,
-                );
+                throw new Error("Backend health check failed: HTTP " + response.status);
               }
 
+              waiting = false;
               handleProgress((await response.json()) as BackendStartupProgress);
               if (settled || controller.signal.aborted) {
                 return;
               }
 
-              events = new EventSource("/api/backend/events");
-              events.onmessage = (event: MessageEvent<string>): void => {
+              const source = new EventSource("/api/backend/events");
+              events = source;
+              source.onmessage = (event: MessageEvent<string>): void => {
                 try {
                   handleProgress(JSON.parse(event.data) as BackendStartupProgress);
                 } catch (error) {
@@ -170,25 +166,40 @@ export function useBackend(): BackendApi {
                   }
                 }
               };
-              events.onerror = (): void => {
-                if (events?.readyState === EventSource.CLOSED && !settled) {
-                  settled = true;
-                  rejectReady?.(new Error("Соединение с потоком статусов backend закрыто."));
+              source.onerror = (): void => {
+                // A proxy error may permanently close EventSource. Resume health
+                // polling so the UI can reconnect if the backend starts later.
+                if (
+                  source.readyState === EventSource.CLOSED &&
+                  !settled &&
+                  !controller.signal.aborted
+                ) {
+                  source.close();
+                  if (events === source) {
+                    events = null;
+                  }
+                  void delay().then(connect);
                 }
               };
               return;
-            } catch (error) {
+            } catch {
               if (controller.signal.aborted || settled) {
                 return;
               }
+
+              if (!waiting) {
+                waiting = true;
+                onProgress({
+                  status: "idle",
+                  stage: "waiting",
+                  message: "Ожидание подключения к backend...",
+                  current: 0,
+                  total: 0,
+                });
+              }
             }
 
-            await new Promise<void>((resolve) => setTimeout(resolve, 500));
-          }
-
-          if (!controller.signal.aborted && !settled) {
-            settled = true;
-            rejectReady?.(new Error("FastAPI backend не стал доступен за 120 секунд."));
+            await delay();
           }
         };
 
@@ -201,6 +212,19 @@ export function useBackend(): BackendApi {
             events?.close();
           },
         };
+      },
+
+      // * Повторить инициализацию после ошибки сборки агента.
+      async retryBackend(): Promise<void> {
+        const response = await fetch("/api/backend/retry", {
+          method: "POST",
+        });
+        if (!response.ok) {
+          const details = await response.text();
+          throw new Error(
+            details || "Не удалось повторить запуск backend: HTTP " + response.status,
+          );
+        }
       },
 
       // * Отправить задачу агенту через FastAPI.

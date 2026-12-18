@@ -246,7 +246,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
     LOGGER.info("FastAPI server started; waiting for frontend initialization request.")
-    application.state.backend_startup = BackendStartup()
+    startup = BackendStartup()
+    application.state.backend_startup = startup
+    startup.start(application)
     try:
         yield
     finally:
@@ -269,9 +271,9 @@ async def health(request: Request) -> dict[str, object]:
     return startup.current
 
 
-@app.post("/api/backend/start")
-async def start_backend(request: Request) -> dict[str, object]:
-    """Begin backend initialization after the frontend has loaded."""
+@app.post("/api/backend/retry")
+async def retry_backend(request: Request) -> dict[str, object]:
+    """Retry backend initialization after a previous attempt has failed."""
     startup: BackendStartup = request.app.state.backend_startup
     return startup.start(request.app)
 

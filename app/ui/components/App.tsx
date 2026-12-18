@@ -31,7 +31,6 @@ export function App(): React.JSX.Element {
   const [queries, setQueries] = useState<QueryItem[]>([]);
   // * Состояние этапов запуска backend.
   const [backendReady, setBackendReady] = useState<boolean>(false);
-  const [startupAttempt, setStartupAttempt] = useState<number>(0);
   const [backendProgress, setBackendProgress] = useState<BackendStartupProgress>({
     status: "idle",
     stage: "waiting",
@@ -48,30 +47,17 @@ export function App(): React.JSX.Element {
       }
     });
 
-    void connection.ready
-      .then(() => {
-        if (active) {
-          setBackendReady(true);
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setBackendProgress({
-            status: "failed",
-            stage: "failed",
-            message: "Не удалось запустить backend.",
-            error: error instanceof Error ? error.message : "Неизвестная ошибка",
-            current: 0,
-            total: 0,
-          });
-        }
-      });
+    void connection.ready.then(() => {
+      if (active) {
+        setBackendReady(true);
+      }
+    });
 
     return () => {
       active = false;
       connection.close();
     };
-  }, [backend, startupAttempt]);
+  }, [backend]);
   // * Текущий язык интерфейса.
   const [language, setLanguage] = useState<Language>("ru");
 
@@ -404,13 +390,22 @@ export function App(): React.JSX.Element {
           language={language}
           onRetry={() => {
             setBackendProgress({
-              status: "idle",
-              stage: "waiting",
-              message: "Повторное подключение к backend...",
+              status: "starting",
+              stage: "configuration",
+              message: "Повторная инициализация backend...",
               current: 0,
               total: 0,
             });
-            setStartupAttempt((attempt) => attempt + 1);
+            void backend.retryBackend().catch((error: unknown) => {
+              setBackendProgress({
+                status: "failed",
+                stage: "failed",
+                message: "Не удалось повторить запуск backend.",
+                error: error instanceof Error ? error.message : "Неизвестная ошибка",
+                current: 0,
+                total: 0,
+              });
+            });
           }}
         />
       )}

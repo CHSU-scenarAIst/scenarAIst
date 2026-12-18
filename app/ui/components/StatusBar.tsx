@@ -1,7 +1,7 @@
 // ! """СтрокаСтатуса. Компонент отображения строки состояния работы приложения."""
 
 import type React from "react";
-import { type Language, tr } from "../translations";
+import { type Language, tr } from "../i18n/ru/old";
 
 interface StatusBarProps {
   // * Текущий режим работы программы.
@@ -23,7 +23,7 @@ export function StatusBar({
   const text = `${modeText}   |   ${queryText}`;
 
   return (
-    <output className="flex h-[30px] min-h-[30px] items-center overflow-hidden whitespace-nowrap bg-black px-2 text-[13px] text-white">
+    <output className="flex h-7.5 min-h-7.5 items-center overflow-hidden whitespace-nowrap bg-black px-2 text-[13px] text-white">
       <span className="truncate">{text}</span>
     </output>
   );

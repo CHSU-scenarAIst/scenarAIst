@@ -3,69 +3,32 @@
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
-from importlib import import_module
-from typing import TYPE_CHECKING, Protocol, cast
-
 from langchain_core.embeddings import Embeddings
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 DEFAULT_MODEL = "deepvk/USER2-small"
 SUPPORTED_DIMENSIONS = frozenset({32, 64, 128, 256, 384})
 
 
-class EmbeddingBatch(Protocol):
-    def tolist(self) -> list[list[float]]: ...
-
-
-class SentenceTransformer(Protocol):
-    def get_embedding_dimension(self) -> int: ...
-
-    def encode(
-        self,
-        texts: list[str],
-        *,
-        prompt_name: str,
-        batch_size: int,
-        normalize_embeddings: bool,
-        show_progress_bar: bool,
-    ) -> EmbeddingBatch: ...
-
-
 class LocalTransformerEmbeddings(Embeddings):
     """Создаёт USER2-эмбеддинги на CPU с префиксами для retrieval-задач."""
 
-    def __init__(
-        self,
-        model_name: str = DEFAULT_MODEL,
-        *,
-        dims: int,
-        batch_size: int,
-    ) -> None:
+    def __init__(self, dims: int, batch_size: int, model_name: str = DEFAULT_MODEL) -> None:
         if dims not in SUPPORTED_DIMENSIONS:
-            supported = ", ".join(str(value) for value in sorted(SUPPORTED_DIMENSIONS))
-            raise ValueError(f"Размерность USER2-small должна быть одной из: {supported}.")
+            raise ValueError(f"Размерность USER2-small должна быть одной из: {SUPPORTED_DIMENSIONS}.")
 
         if batch_size < 1:
             raise ValueError("Размер пакета эмбеддингов должен быть положительным.")
 
         try:
-            module = import_module("sentence_transformers")
-        except ModuleNotFoundError as error:
-            if error.name != "sentence_transformers":
-                raise
+            from sentence_transformers import SentenceTransformer  # noqa: PLC0415
+        except ModuleNotFoundError as e:
+            if e.name != "sentence_transformers":
+                raise e
             raise RuntimeError(
                 "Не найден пакет sentence-transformers. Установите зависимости проекта командой `uv sync`."
-            ) from error
+            ) from e
 
-        model_factory = cast("Callable[..., SentenceTransformer]", module.__dict__["SentenceTransformer"])
-        self.model = model_factory(
-            model_name_or_path=model_name,
-            device="cpu",
-            truncate_dim=dims,
-        )
-
+        self.model = SentenceTransformer(model_name_or_path=model_name, device="cpu", truncate_dim=dims)
         actual_dim = self.model.get_embedding_dimension()
         if actual_dim != dims:
             raise ValueError(f"Модель {model_name!r} выдала размерность {actual_dim}, ожидалась {dims}.")

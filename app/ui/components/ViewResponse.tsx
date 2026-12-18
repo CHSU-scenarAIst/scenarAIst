@@ -1,24 +1,16 @@
 // ! """ОтветАгента. Компонент отображения ответов агента-Сценариста."""
+// TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../translations";
+import { type Language, tr } from "../i18n/ru/old";
 
-interface AgentResponseProps {
-  // * Ответ агента.
-  answer: string;
-  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
-  onCopyRequested: () => void;
-  language: Language;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-}
-
-// * Отображать ответ агента и предоставлять управление его содержимым.
-export function AgentResponse({
+export function ViewResponse({
+  // * Текст ответа.
   answer,
   language,
   textareaRef,
   onCopyRequested,
-}: Readonly<AgentResponseProps>): React.JSX.Element {
+}: Readonly<ViewResponseProps>): React.JSX.Element {
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-7 min-h-7 items-center justify-between border border-[#ccc] bg-[#f2f2f2] pl-2 pr-1">
@@ -48,6 +40,7 @@ export function AgentResponse({
 }
 
 // ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
 export function scrollResponseBy(
   element: HTMLTextAreaElement | null,
   delta: number,
@@ -59,4 +52,11 @@ export function scrollResponseBy(
     0,
     Math.min(maximumScroll, element.scrollTop + delta),
   );
+}
+
+interface ViewResponseProps {
+  answer: string;
+  onCopyRequested: () => void;
+  language: Language;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 }

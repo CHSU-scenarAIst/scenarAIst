@@ -10,7 +10,13 @@ export interface CsvParseResult {
 
 export interface BackendStartupProgress {
   status: "idle" | "starting" | "ready" | "failed";
-  stage: "waiting" | "configuration" | "collections" | "agent" | "ready" | "failed";
+  stage:
+    | "waiting"
+    | "configuration"
+    | "collections"
+    | "agent"
+    | "ready"
+    | "failed";
   message: string;
   current: number;
   total: number;
@@ -28,7 +34,9 @@ export interface BackendApi {
   // * Прочитать существующий сценарий по имени или пути.
   readAsBackRequest: (task: string) => Promise<string | null>;
   // * Дождаться backend и получать этапы его самостоятельного запуска.
-  startBackend: (onProgress: (progress: BackendStartupProgress) => void) => BackendStartupConnection;
+  startBackend: (
+    onProgress: (progress: BackendStartupProgress) => void,
+  ) => BackendStartupConnection;
   // * Повторить неудачную инициализацию backend.
   retryBackend: () => Promise<void>;
   // * Создать один сценарий.
@@ -146,7 +154,9 @@ export function useBackend(): BackendApi {
                 signal: controller.signal,
               });
               if (!response.ok) {
-                throw new Error("Backend health check failed: HTTP " + response.status);
+                throw new Error(
+                  "Backend health check failed: HTTP " + response.status,
+                );
               }
 
               waiting = false;
@@ -159,10 +169,15 @@ export function useBackend(): BackendApi {
               events = source;
               source.onmessage = (event: MessageEvent<string>): void => {
                 try {
-                  handleProgress(JSON.parse(event.data) as BackendStartupProgress);
+                  handleProgress(
+                    JSON.parse(event.data) as BackendStartupProgress,
+                  );
                 } catch (error) {
                   if (error instanceof SyntaxError) {
-                    console.error("Некорректное событие запуска backend:", error);
+                    console.error(
+                      "Некорректное событие запуска backend:",
+                      error,
+                    );
                   }
                 }
               };
@@ -222,7 +237,8 @@ export function useBackend(): BackendApi {
         if (!response.ok) {
           const details = await response.text();
           throw new Error(
-            details || "Не удалось повторить запуск backend: HTTP " + response.status,
+            details ||
+              "Не удалось повторить запуск backend: HTTP " + response.status,
           );
         }
       },

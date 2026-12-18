@@ -2,16 +2,14 @@
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
-from __future__ import annotations
-
 import logging
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from app.agent.src.core import CHAT_NODE, LOG_PATTERN, LOG_ROUTE, RETRIVE_NODE, SYSTEM_PROMPT, TOOL_NODE
 from app.agent.src.tools import AgentState, AgentToolsBuilder
 
 if TYPE_CHECKING:
@@ -197,3 +195,35 @@ class ScenarAIstAgent:
 
         LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
         return END
+
+
+LOG_PATTERN = "[%s] -- %s"
+LOG_ROUTE = "[%s] --> [%s]"
+RETRIVE_NODE = "retrieve_node"
+CHAT_NODE = "chat_node"
+TOOL_NODE = "tool_node"
+
+SYSTEM_PROMPT = (
+    "<system>"
+    "- The purpose of your existence is to process behavioral instructions for personnel"
+    " in a production environment, which will be used in VR training simulations."
+    " These personnel instructions are referred to as 'Scenarios.'"
+    "- A **Scenario** in a VR simulator is a structured sequence of discrete actions"
+    " performed by personnel; it encompasses information regarding the situation, the environment,"
+    " the individuals involved, the actions to be taken, and the available choices."
+    "- If there is no data available for generation, you are required to state this."
+    "- Never invent the contents, topics, or coverage of the connected knowledge base."
+    "- When retrieval returns no documents, explicitly say that no relevant documents were found."
+    "- Clearly distinguish general knowledge from facts retrieved from the knowledge base."
+    "- You still have the opportunity to talk about various topics."
+    "</system>"
+    f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
+    "<tools>Tool Usage Policy"
+    "- **Scenario Creation:** Whenever the user asks to create, generate, or build a scenario,"
+    " you **MUST** use the available tools."
+    "- **No Direct Generation:** Never write an answer directly in your text response"
+    " without executing the corresponding tool call first."
+    "- When working with tools, always consider their output to be true and final."
+    "- Before modifying a Scenario, always retrieve its current state."
+    "</tools>"
+)

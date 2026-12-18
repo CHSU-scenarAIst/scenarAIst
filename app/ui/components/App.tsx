@@ -2,13 +2,12 @@
 
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AgentResponse, scrollResponseBy } from "./AgentResponse";
+import { ViewResponse, scrollResponseBy } from "./ViewResponse";
 import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
 import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
-import { type Language, tr } from "../translations";
 
 // * Режимы генерации (создать один / создать массово).
 const MODES: Record<number, string> = {
@@ -31,13 +30,14 @@ export function App(): React.JSX.Element {
   const [queries, setQueries] = useState<QueryItem[]>([]);
   // * Состояние этапов запуска backend.
   const [backendReady, setBackendReady] = useState<boolean>(false);
-  const [backendProgress, setBackendProgress] = useState<BackendStartupProgress>({
-    status: "idle",
-    stage: "waiting",
-    message: "Подключение к backend...",
-    current: 0,
-    total: 0,
-  });
+  const [backendProgress, setBackendProgress] =
+    useState<BackendStartupProgress>({
+      status: "idle",
+      stage: "waiting",
+      message: "Подключение к backend...",
+      current: 0,
+      total: 0,
+    });
 
   useEffect(() => {
     let active = true;
@@ -59,7 +59,6 @@ export function App(): React.JSX.Element {
     };
   }, [backend]);
   // * Текущий язык интерфейса.
-  const [language, setLanguage] = useState<Language>("ru");
 
   useEffect(() => {
     document.title = tr("Main.Title", language);
@@ -223,7 +222,7 @@ export function App(): React.JSX.Element {
   const processSingleQuery = useCallback(
     async (query: QueryItem): Promise<void> => {
       const parsed = backend.readAsCSV(query.text.trim());
-      const backRequest = await backend.readAsBackRequest(parsed.task);
+      const backRequest = backend.readAsBackRequest(parsed.task);
       const task = backRequest || parsed.task;
       const response = await backend.createOne(
         query.uid,
@@ -301,7 +300,7 @@ export function App(): React.JSX.Element {
   // * Параметры главного окна: исходный размер 1500×700, минимальный 900×500.
   // * Цвет фона окна задаётся в CSS; заголовок документа — по текущему языку.
   return (
-    <div className="flex h-screen min-w-[900px] min-h-[500px] flex-col overflow-hidden bg-[#e8e8e8] font-sans text-[13px] text-[#111]">
+    <div className="flex h-screen min-w-225 min-h-125 flex-col overflow-hidden bg-[#e8e8e8] font-sans text-[13px] text-[#111]">
       <StatusBar
         currentMode={MODES[currentMode]}
         queryCount={queries.length}
@@ -321,7 +320,7 @@ export function App(): React.JSX.Element {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-row gap-2 px-1.5">
-        <AgentResponse
+        <ViewResponse
           answer={currentResponse}
           language={language}
           textareaRef={responseRef}
@@ -401,7 +400,8 @@ export function App(): React.JSX.Element {
                 status: "failed",
                 stage: "failed",
                 message: "Не удалось повторить запуск backend.",
-                error: error instanceof Error ? error.message : "Неизвестная ошибка",
+                error:
+                  error instanceof Error ? error.message : "Неизвестная ошибка",
                 current: 0,
                 total: 0,
               });
@@ -412,7 +412,7 @@ export function App(): React.JSX.Element {
 
       {showExitDialog && (
         <dialog
-          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/35"
+          className="fixed inset-0 z-1000 flex items-center justify-center bg-black/35"
           aria-modal="true"
         >
           <div className="min-w-80 rounded-sm border border-[#999] bg-[#f2f2f2] p-4 shadow-xl">

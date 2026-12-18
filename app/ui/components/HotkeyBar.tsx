@@ -1,7 +1,7 @@
 // ! """ГорячиеКлавиши. Компонент отображения и обработки сочетаний горячих клавиш."""
 
 import type React from "react";
-import { type Language, tr } from "../translations";
+import { type Language, tr } from "../i18n/ru/old";
 import { useEffect, useMemo } from "react";
 
 interface HotkeyBinding {
@@ -180,7 +180,7 @@ export function HotkeyBar({
 
   return (
     <footer
-      className="flex h-[30px] min-h-[30px] items-center gap-3 overflow-x-auto whitespace-nowrap bg-black px-2"
+      className="flex h-7.5 min-h-7.5 items-center gap-3 overflow-x-auto whitespace-nowrap bg-black px-2"
       aria-label="Keyboard shortcuts"
     >
       {bindings.map((binding) => (

@@ -2,8 +2,8 @@
 
 import type React from "react";
 import { useEffect, useRef } from "react";
-import { type Language, tr } from "../translations";
 
+// ! [AI Note] Не_добавлять_в / удалить_из документации
 export interface QueryItem {
   uid: string;
   text: string;
@@ -23,12 +23,10 @@ interface UserQueriesProps {
   // ! [AI Note] Секция не_добавлять_в / удалить_из документации
   lastInputRef: React.RefObject<HTMLInputElement | null>;
   isBusy: boolean;
-  language: Language;
 }
 
 export function UserQueries({
   queries,
-  language,
   isBusy,
   lastInputRef,
   onAddQuery,
@@ -74,12 +72,12 @@ export function UserQueries({
         {queries.map((query, index) => (
           <div
             key={query.uid}
-            className="flex h-[34px] min-h-[34px] items-center gap-0.5 rounded-sm border border-[#ccc] bg-white px-1"
+            className="flex h-8.5 min-h-8.5 items-center gap-0.5 rounded-sm border border-[#ccc] bg-white px-1"
           >
             <input
               ref={index === queries.length - 1 ? lastInputRef : null}
               type="text"
-              className="h-[26px] min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] text-[#111] outline-none"
+              className="h-6.5 min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] text-[#111] outline-none"
               value={query.text}
               onChange={(event) => onUpdateQuery(query.uid, event.target.value)}
               disabled={isBusy}
@@ -87,7 +85,7 @@ export function UserQueries({
             />
             <button
               type="button"
-              className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-[#333] hover:bg-[#ececec] disabled:cursor-wait disabled:opacity-60"
+              className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-[#333] hover:bg-[#ececec] disabled:cursor-wait disabled:opacity-60"
               onClick={() => onRemoveQuery(query.uid)}
               title={tr("Query.Delete.Tip", language)}
               disabled={isBusy}

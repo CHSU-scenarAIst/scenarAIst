@@ -6,14 +6,13 @@
 import logging
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import yaml
 from langchain_gigachat import GigaChat
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr
 
-from app.agent.src.core import resolve_application_path
 from app.agent.src.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
 
 if TYPE_CHECKING:
@@ -27,7 +26,8 @@ class AgentModel:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
     def __init__(self) -> None:
-        cfg_path = resolve_application_path("config.yaml")
+        """Конструктор сборщика модели ИИ"""
+        cfg_path = Path("config.yaml")
         try:
             with cfg_path.open(encoding="utf-8") as f:
                 raw_cfg = yaml.safe_load(f)
@@ -48,7 +48,7 @@ class AgentModel:
         except Exception as e:
             raise ValueError(f"Ошибка конфигурации модели генерации ('completion'):\n{e}") from e
 
-        actions_path = resolve_application_path(self.chat_cfg.actions_path)
+        actions_path = Path(self.chat_cfg.actions_path)
         try:
             with actions_path.open(encoding="utf-8") as f:
                 # * Список стандартизированных действий сотрудников.
@@ -90,14 +90,13 @@ class AgentModel:
                     str(self.embed_cfg.dim),
                 )
             )
-            db = VectorStoreBuilder(
-                embedding_id,
-                resolve_application_path(self.embed_cfg.db_path),
+            db = VectorStoreBuilder(embedding_id, on_progress)
+            db.build(
+                self.embed_cfg.db_path,
                 embeddings,
                 self.embed_cfg.dim,
-                on_progress,
+                self.embed_cfg.collections,
             )
-            db.build(self.embed_cfg.collections)
             self.vector_store = db
 
 
@@ -127,45 +126,6 @@ class CompletionConfig(BaseModel):
     actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
 
 
-class EmbeddingConfig(BaseModel):
-    """Конфигурация 2/3. Конфигурация LLM эмбеддингов и векторного хранилища."""
-
-    # ! [AI Note] В документации `provider` тип `str`.
-    provider: Providers = Field(description="Провайдер эмбеддингов.")
-
-    base_url: str | None = Field(default=None, description="Путь API провайдера LLM эмбеддингов.")
-    # ! [AI Note] В документации `api_key` тип `str`.
-    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера эмбеддингов.")
-    model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
-    collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
-    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    dim: int = Field(default=1024, ge=1, description="Размерность вектора эмбеддинга.")
-    db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
-    batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
-    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
-
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
-
-    @model_validator(mode="before")
-    @classmethod
-    def set_default_provider_for_collections(cls, values: Any) -> Any:
-        """Use the local CPU model when collections are configured without a provider."""
-        if not isinstance(values, dict):
-            return values
-
-        values = {**values}
-        if values.get("provider") is None and values.get("collections"):
-            values["provider"] = Providers.SENTENCE_TRANSFORMERS
-
-        if values.get("provider") in TRANSFORMER_PROVIDERS:
-            values.setdefault("dim", 384)
-
-        return values
-
-
-# ! [AI Note] Секция не_добавлять_в / удалить_из документации
-
-
 class Providers(StrEnum):
     """Перечисление доступных провайдеров LLM."""
 
@@ -174,7 +134,24 @@ class Providers(StrEnum):
     SENTENCE_TRANSFORMERS = "sentence-transformers"
 
 
-TRANSFORMER_PROVIDERS = frozenset({Providers.SENTENCE_TRANSFORMERS})
+class EmbeddingConfig(BaseModel):
+    """Конфигурация 2/3. Конфигурация LLM эмбеддингов и векторного хранилища."""
+
+    # ! [AI Note] В документации `provider` тип `str`.
+    provider: Providers = Field(default=Providers.SENTENCE_TRANSFORMERS, description="Провайдер эмбеддингов.")
+    base_url: str | None = Field(default=None, description="Путь API провайдера LLM эмбеддингов.")
+    # ! [AI Note] В документации `api_key` тип `str`.
+    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера эмбеддингов.")
+    model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
+    collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
+    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
+    dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
+    db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
+    batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
+    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
+
+
+# ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
 class ICreateChat(Protocol):

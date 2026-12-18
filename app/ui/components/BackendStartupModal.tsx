@@ -2,7 +2,7 @@
 
 import type React from "react";
 import type { BackendStartupProgress } from "../hooks/useBackend";
-import { type Language, tr } from "../translations";
+import { type Language, tr } from "../i18n/ru/old";
 
 interface BackendStartupModalProps {
   progress: BackendStartupProgress;
@@ -10,20 +10,14 @@ interface BackendStartupModalProps {
   onRetry: () => void;
 }
 
-const STAGES = [
-  "configuration",
-  "collections",
-  "agent",
-] as const;
+const STAGES = ["configuration", "collections", "agent"] as const;
 
 export function BackendStartupModal({
   progress,
   language,
   onRetry,
 }: Readonly<BackendStartupModalProps>): React.JSX.Element {
-  const activeStage = STAGES.indexOf(
-    progress.stage as (typeof STAGES)[number],
-  );
+  const activeStage = STAGES.indexOf(progress.stage as (typeof STAGES)[number]);
   const isReady = progress.status === "ready";
   const isFailed = progress.status === "failed";
   const hasCollectionProgress =
@@ -33,13 +27,9 @@ export function BackendStartupModal({
     : 0;
 
   return (
-    <div
-      className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/45 p-4"
-      role="presentation"
-    >
-      <section
-        className="w-full max-w-[440px] rounded-md border border-[#aaa] bg-white p-5 shadow-2xl"
-        role="dialog"
+    <div className="fixed inset-0 z-2000 flex items-center justify-center bg-black/45 p-4">
+      <dialog
+        className="w-full max-w-110 rounded-md border border-[#aaa] bg-white p-5 shadow-2xl"
         aria-modal="true"
         aria-labelledby="backend-startup-title"
         aria-describedby="backend-startup-message"
@@ -86,19 +76,25 @@ export function BackendStartupModal({
         {!isFailed && (
           <ol className="mb-4 space-y-3">
             {STAGES.map((stage, index) => {
-              const complete = isReady || (activeStage >= 0 && index < activeStage);
+              const complete =
+                isReady || (activeStage >= 0 && index < activeStage);
               const active = !isReady && !isFailed && index === activeStage;
 
+              const completeStyle =
+                "border-[#166534] bg-[#dcfce7] text-[#166534]";
+              const activeStyle = "border-[#555] bg-[#f2f2f2] text-[#111]";
+              const nonActiveStyle = "border-[#ccc] text-[#888]";
+              const style = complete
+                ? completeStyle
+                : active
+                  ? activeStyle
+                  : nonActiveStyle;
               return (
                 <li key={stage} className="flex items-center gap-2 text-sm">
                   <span
                     className={[
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs",
-                      complete
-                        ? "border-[#166534] bg-[#dcfce7] text-[#166534]"
-                        : active
-                          ? "border-[#555] bg-[#f2f2f2] text-[#111]"
-                          : "border-[#ccc] text-[#888]",
+                      style,
                     ].join(" ")}
                   >
                     {complete ? "✓" : index + 1}
@@ -129,9 +125,8 @@ export function BackendStartupModal({
                 {progress.current} / {progress.total}
               </span>
             </div>
-            <div
+            <progress
               className="h-2 overflow-hidden rounded-full bg-[#e5e5e5]"
-              role="progressbar"
               aria-valuemin={0}
               aria-valuemax={progress.total}
               aria-valuenow={Math.min(progress.current, progress.total)}
@@ -140,7 +135,7 @@ export function BackendStartupModal({
                 className="h-full rounded-full bg-[#555] transition-[width]"
                 style={{ width: `${percentage}%` }}
               />
-            </div>
+            </progress>
           </div>
         )}
 
@@ -161,7 +156,7 @@ export function BackendStartupModal({
             </button>
           </div>
         )}
-      </section>
+      </dialog>
     </div>
   );
 }

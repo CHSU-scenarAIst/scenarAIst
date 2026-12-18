@@ -1,14 +1,7 @@
-// ! [AI Note] Секция не_добавлять_в / удалить_из документации этот компонент и все его связи целиком
-// TODO как делают в рекальных проектах?
-
+import type { BaseTranslation } from "typesafe-i18n";
 export type Language = "ru" | "en";
-// TODO Метод setLanguage чтобы не передавать каждый раз Language который уже известен здесь
 
 const TRANSLATIONS: Record<string, Record<Language, string>> = {
-  "Main.Title": {
-    en: "scenarAIst",
-    ru: "СценарИИст",
-  },
   "Response.Title": {
     en: "Model Responses",
     ru: "Ответы LLM",
@@ -162,6 +155,8 @@ const TRANSLATIONS: Record<string, Record<Language, string>> = {
     ru: "Нет",
   },
 };
+
+// TODO Метод setLanguage чтобы не передавать каждый раз Language который уже известен здесь
 
 export function tr(key: string, language: Language): string {
   const entry = TRANSLATIONS[key];

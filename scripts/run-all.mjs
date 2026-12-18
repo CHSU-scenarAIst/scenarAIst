@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const useShell = process.platform === "win32";
-const scripts = ["run:front", "run:back"];
+const scripts = ["front", "back"];
 const children = [];
 
 let stopping = false;

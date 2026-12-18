@@ -1,0 +1,648 @@
+ui:
+  scope:
+    component: React-интерфейс scenarAIst
+    entrypoint: app/ui/root.tsx
+    main_component: app/ui/components/App.tsx
+    delivery: static SPA
+    responsibilities:
+      - Управление состоянием пользовательского интерфейса.
+      - Отображение ответов агента и списка задач.
+      - Переключение языка и режима работы.
+      - Обработка горячих клавиш.
+      - Импорт текстовых задач и экспорт ответа.
+    out_of_scope:
+      - Запуск Python-ядра из браузера.
+      - Сетевое взаимодействие с сервером.
+      - Реализация генерации сценариев и RAG.
+
+  architecture:
+    runtime:
+      framework: React
+      language: TypeScript
+      router: React Router
+      router_app_directory: app/ui
+      bundler: Vite
+      rendering: client-only
+    components:
+      App:
+        module: app/ui/components/App.tsx
+        behavior:
+          - Управляет режимом, языком, задачами, ответом и состоянием обработки.
+          - Выполняет последовательную обработку задач в массовом режиме.
+          - Передаёт операции обработки в useBackend.
+      AgentResponse:
+        module: app/ui/components/AgentResponse.tsx
+        behavior:
+          - Отображает ответ в доступной только для чтения текстовой области.
+          - Обеспечивает копирование и прокрутку ответа.
+      UserQueries:
+        module: app/ui/components/UserQueries.tsx
+        behavior:
+          - Отображает список задач и позволяет добавлять, изменять и удалять задачи.
+          - Устанавливает фокус на последнюю добавленную задачу.
+          - Запускает обработку по запросу пользователя.
+      StatusBar:
+        module: app/ui/components/StatusBar.tsx
+        behavior:
+          - Показывает текущий режим и количество задач.
+      HotkeyBar:
+        module: app/ui/components/HotkeyBar.tsx
+        behavior:
+          - Отображает доступные сочетания клавиш.
+          - Регистрирует обработчики действий интерфейса.
+      translations:
+        module: app/ui/translations.ts
+        behavior:
+          - Предоставляет русские и английские строки интерфейса.
+
+  backend_stub:
+    module: app/ui/hooks/useBackend.ts
+    behavior:
+      readAsCSV:
+        - Разбирает одну CSV-строку на задачу, минимальное число шагов и инструкцию.
+      readAsBackRequest:
+        - Возвращает null; чтение ранее сохранённого сценария не подключено.
+      createOne:
+        - Возвращает демонстрационный текст после искусственной задержки.
+        - Не выполняет HTTP-запросы и не вызывает Python-ядро.
+      clipboard:
+        - Использует Clipboard API браузера.
+
+  build:
+    manifest: package.json
+    lockfile: package-lock.json
+    configuration:
+      - vite.config.ts
+      - react-router.config.ts
+      - tsconfig.json
+    commands:
+      install: npm ci
+      typecheck: npm run typecheck
+      development: npm run dev
+      production: npm run build
+    output: build/client/
+    release:
+      trigger: tag v*
+      artifact: scenaraist-ui-<tag>.zip
+
+agent:
+  api:
+  module: app/agent/src/api.py
+  responsibilities:
+    - Legacy Python adapter for agent operations.
+    - Reading task and scenario files.
+    - Saving JSON responses with backup and atomic replacement.
+    - Providing a placeholder progress callback for indexing.
+
+  public_api:
+    - name: UserInterface
+      kind: class
+      constructor: [argv, agent, write_response]
+      methods:
+        - run
+        - critical
+        - close
+        - create_one
+        - read_lines_from_file
+        - save
+        - read_as_csv
+        - read_as_back_request
+    - name: IndexProgress
+      kind: class
+      methods:
+        - __call__
+        - close
+
+  behavior:
+    run:
+      - Does not start a UI; writes a log message and returns 0.
+      - React interface is started separately.
+    create_one:
+      - Calls the configured ScenarAIstAgent with task, integer min_steps and instruction.
+    read_lines_from_file:
+      - Reads UTF-8 text line by line, strips whitespace and skips empty lines.
+      - Returns an empty list when the path does not exist.
+    read_as_csv:
+      - Parses the first CSV record.
+      - Returns [task, min_steps, instruction].
+      - Uses -1 when min_steps is absent or invalid.
+      - Returns an empty instruction when it is absent.
+    read_as_back_request:
+      - Reads a file as UTF-8.
+      - Returns an empty string for missing files or read errors.
+    save:
+      - Resolves the destination through resolve_save_path.
+      - Creates the parent directory.
+      - Copies an existing response to a .bak file.
+      - Writes to a temporary file in the target directory and atomically replaces the destination.
+      - Rejects symbolic links for the target and backup.
+    critical:
+      - Writes critical errors to the application log.
+
+  implementation_gaps:
+    - React useBackend currently uses local stubs and does not call this adapter.
+    - app/agent/src/__main__.py calls UserInterface without the required agent argument.
+
+  tools:
+    module: app/agent/src/tools.py
+    responsibilities:
+      - Сборка набора инструментов LangChain для редактирования сценария.
+      - Проверка идентификаторов шагов и возврат обновлений состояния через LangGraph Command.
+
+    public_api:
+      - name: AgentToolsBuilder
+        kind: class
+        methods:
+          - build
+      - name: DeleteStepSchema
+        kind: class
+      - name: InsertStepSchema
+        kind: generic class
+      - name: InsertStepsSchema
+        kind: generic class
+      - name: UpdateStepSchema
+        kind: generic class
+      - name: UpdateStepsSchema
+        kind: generic class
+      - name: get_scenario
+        kind: function
+      - name: delete_step
+        kind: function
+      - name: insert_step
+        kind: function
+      - name: update_step
+        kind: function
+
+    builder:
+      build:
+        input:
+          - data: dict[str, str], словарь кодов действий и их описаний
+        behavior:
+          - Создаёт StrEnum действий на основе ключей data.
+          - Формирует Step с этим enum в качестве типа action.
+          - Возвращает инструменты get_scenario, delete_step, insert_step и update_step.
+
+    schemas:
+      DeleteStepSchema:
+        fields:
+          id: str
+      InsertStepSchema:
+        fields:
+          step_after_id: str | null, default null
+          step: Step с динамическим enum действий
+      InsertStepsSchema:
+        fields:
+          steps: list[InsertStepSchema]
+      UpdateStepSchema:
+        fields:
+          id: str
+          new_step: Step с динамическим enum действий
+      UpdateStepsSchema:
+        fields:
+          steps: list[UpdateStepSchema]
+
+    tools:
+      get_scenario:
+        behavior: Возвращает сериализованный текущий сценарий в ToolMessage, не изменяя response.
+      delete_step:
+        input: список DeleteStepSchema
+        behavior:
+          - Если хотя бы один id отсутствует, операция отменяется целиком.
+          - Иначе удаляет все шаги с указанными id и перестраивает индекс.
+      insert_step:
+        input: список InsertStepSchema
+        behavior:
+          - step_after_id равный null означает вставку в конец.
+          - Иначе шаг вставляется после указанного существующего шага.
+          - Если хотя бы один целевой шаг не найден, вся операция отменяется.
+          - При нескольких вставках порядок входного списка сохраняется.
+      update_step:
+        input: список UpdateStepSchema
+        behavior:
+          - Сохраняет id исходного шага и заменяет остальные поля данными new_step.
+          - Если хотя бы один id не найден, операция отменяется целиком.
+      state_updates:
+        - Успешные операции изменения обновляют response и добавляют ToolMessage.
+        - При отменённой операции response не изменяется, но ToolMessage с причиной добавляется.
+        - get_scenario добавляет ToolMessage без изменения response.
+
+  schema:
+    module: app/agent/src/schema.py
+    responsibilities:
+      - Определение данных сценария и шагов.
+      - Определение состояния LangGraph и JSON-контракта обмена.
+
+    public_api:
+      - name: Step
+        kind: generic class
+        type_parameter: ActionT, ограничен str
+      - name: Scenario
+        kind: class
+      - name: AgentResponse
+        kind: class
+        methods:
+          - find
+          - count_steps
+          - serialize
+      - name: AgentState
+        kind: class
+        methods:
+          - from_back_request
+          - from_task
+      - name: SerStep
+        kind: class
+      - name: SerializedResponse
+        kind: class
+
+    contracts:
+      Step:
+        fields:
+          id: str, UUID hex генерируется по умолчанию
+          actor: str
+          target: str
+          action: ActionT
+      Scenario:
+        fields:
+          steps: list[Step[str]], пустой список по умолчанию
+      AgentResponse:
+        fields:
+          query: str, default ""
+          answer: str, default ""
+          sources: dict[int, dict[str, str]], пустой словарь по умолчанию
+          scenario: Scenario, пустой сценарий по умолчанию
+        behavior:
+          - steps property читает и записывает scenario.steps.
+          - find(id) возвращает индекс первого шага с таким id или None.
+          - count_steps() возвращает число уникальных непустых id в индексе.
+          - Пустые id не попадают в индекс.
+          - Дубликаты id записываются в лог; в индексе остаётся первая позиция.
+          - serialize() возвращает JSON с полями query, answer, sources и steps.
+          - В сериализованных шагах добавляется order с нумерацией от единицы.
+      AgentState:
+        fields:
+          messages: list[AnyMessage], объединяется reducer-ом LangGraph add_messages
+          response: AgentResponse
+          invokes_count: int, накапливается через operator.add
+          invokes_max: int, default 1
+        constructors:
+          - from_task(task) создаёт response.query из task.
+          - from_back_request(task, instruct) разбирает SerializedResponse, удаляет order из шагов и задаёт response.query равным instruct.
+          - Для пустого списка шагов from_back_request задаёт ответ "Передан пустой Сценарий."
+      SerStep:
+        extends: Step[str]
+        fields:
+          order: int
+      SerializedResponse:
+        fields:
+          query: str
+          answer: str
+          sources: dict[int, dict[str, str]]
+          steps: list[SerStep]
+        required: все перечисленные поля обязательны
+
+  agent:
+    module: app/agent/src/agent.py
+    responsibilities:
+      - Сборка LangGraph-агента для создания и редактирования сценариев.
+      - Получение контекста из доступных RAG-retrievers.
+      - Управление вызовами LLM и инструментов в пределах бюджета вызовов.
+
+    public_api:
+      - name: ScenarAIstAgent
+        kind: class
+        constructor: [model]
+        methods:
+          - build
+          - invoke
+
+    dependencies:
+      model: app/agent/src/model.py::AgentModel
+      state: app/agent/src/schema.py::AgentState
+      tools: app/agent/src/tools.py::AgentToolsBuilder
+
+    graph:
+      initial_flow:
+        - START
+        - retrieve_node
+        - chat_node
+      tool_flow:
+        - chat_node вызывает tool_node, если последнее сообщение содержит tool_calls и бюджет вызовов не исчерпан.
+        - После tool_node выполнение возвращается в chat_node.
+      routing:
+        - Если бюджет вызовов исчерпан, граф завершается.
+        - Если tool_calls присутствуют, но бюджет исчерпан, инструменты не запускаются.
+        - Если число шагов меньше min_steps, chat_node вызывается повторно.
+        - Иначе граф завершается.
+      notes:
+        - retrieve_node всегда присутствует в графе, даже если RAG не настроен.
+        - tool_node добавляется при наличии инструментов.
+
+    invoke:
+      input:
+        task: str, запрос или сериализованный сценарий
+        min_steps: int, минимальное требуемое число шагов
+        instruct: str, дополнительная инструкция
+      behavior:
+        - min_steps ограничивается снизу нулём.
+        - Сначала task проверяется как JSON SerializedResponse.
+        - Если JSON корректен, но сценарий не содержит шагов, сериализованный ответ возвращается без вызова LLM.
+        - Для обычного запроса непустой instruct добавляется к task в блоке instruct.
+        - Для распознанного back request исходный task передаётся LLM как пользовательское сообщение; instruct используется как query ответа.
+        - Ошибка выполнения графа преобразуется в сериализованный ответ с сообщением об ошибке LLM.
+      output: JSON-строка контракта SerializedResponse
+
+    retrieval:
+      activation_condition: model.vector_store существует и содержит retrievers
+      behavior:
+        - Каждый retriever вызывается отдельно.
+        - Ошибка одного retriever записывается в лог и не прерывает обработку остальных.
+        - Результаты объединяются Reciprocal Rank Fusion.
+        - Повторяющиеся документы удаляются по источнику, document_id, chunk_index и тексту.
+        - В контекст передаётся не более пяти документов.
+        - При отсутствии результатов для настроенного RAG в prompt добавляется статус NO_RELEVANT_DOCUMENTS.
+        - Если retrievers не настроены, в prompt добавляется статус NOT_CONFIGURED.
+
+    limits:
+      invokes_max: completion.max_invokes, ограничение числа вызовов LLM
+      min_steps: целевое минимальное число шагов; при его недостижении chat_node повторяется, пока остаётся бюджет вызовов. Это не жёсткий верхний предел количества шагов.
+
+    retries:
+      agent_level: отсутствуют
+      note: Повторы запросов настраиваются в фабриках провайдеров; см. model.spec.yaml.
+
+  model:
+    module: app/agent/src/model.py
+    responsibilities:
+      - Загрузка config.yaml и datasets/actions.yaml.
+      - Валидация конфигурации LLM и эмбеддингов через Pydantic.
+      - Создание моделей и запуск индексации Qdrant.
+
+    public_api:
+      - name: AgentModel
+        kind: class
+        methods:
+          - __init__
+          - build
+      - name: CompletionConfig
+        kind: class
+      - name: EmbeddingConfig
+        kind: class
+      - name: Providers
+        kind: StrEnum
+
+    configuration:
+      files:
+        config:
+          path: config.yaml
+          resolution: resolve_application_path, относительно каталога приложения
+          required_sections:
+            - completion
+        actions:
+          default_path: ./datasets/actions.yaml
+          resolution: resolve_application_path, относительно каталога приложения
+          validation: непустой YAML-словарь, в котором ключи и значения являются строками
+
+      providers:
+        enum_values:
+          - openai
+          - gigachat
+          - sentence-transformers
+        chat_factories:
+          - openai
+          - gigachat
+        embedding_factories:
+          - openai
+          - sentence-transformers
+
+      completion:
+        required: true
+        provider: обязательное поле; фабрики поддерживают openai и gigachat
+        defaults:
+          verify_ssl_certs: true
+          base_url: null
+          api_key: api_key, тип SecretStr
+          model: null
+          temperature: 0.1
+          max_tokens: 10000
+          max_invokes: 30
+          timeout: 30
+          system_prompt: You are a helpful assistant.
+          actions_path: ./datasets/actions.yaml
+        validation:
+          max_invokes: 1..100
+
+      embeddings:
+        required: false
+        absent_or_null: векторное хранилище не настраивается
+        provider: обязательное поле, кроме случая автоматического выбора локального провайдера
+        provider_values:
+          - openai
+          - sentence-transformers
+        defaults:
+          base_url: null
+          api_key: api_key, тип SecretStr
+          model: null
+          collections: []
+          verify_ssl_certs: true
+          dim: 1024
+          db_path: ./qdrant
+          batch_size: 4
+          timeout: 30
+        conditional_defaults:
+          - Если provider не задан, но collections непустой, выбирается sentence-transformers.
+          - Для sentence-transformers dim по умолчанию равен 384, если dim не задан явно.
+          - Если provider не задан и collections пустой или отсутствует, валидация завершается ошибкой.
+        model_resolution:
+          - Явно заданный непустой model используется без изменений.
+          - Для sentence-transformers без model используется deepvk/USER2-small.
+          - Для openai без model используется пустая строка.
+        validation:
+          batch_size: ">=1"
+          dim: ">=1 на уровне Pydantic; локальная модель дополнительно ограничивает значения [32, 64, 128, 256, 384]."
+
+    factories:
+      chat:
+        openai:
+          implementation: ChatOpenAI
+          max_retries: 3
+          default_model: пустая строка
+        gigachat:
+          implementation: GigaChat
+          max_retries: 3
+          retry_backoff_factor: 0.5
+          retry_on_status_codes: [408, 425, 429, 500, 502, 503, 504]
+          default_model: GigaChat-2
+      embeddings:
+        openai:
+          implementation: OpenAIEmbeddings
+          max_retries: 3
+        sentence-transformers:
+          implementation: LocalTransformerEmbeddings
+          device: cpu
+
+    build:
+      - Создаёт chat-модель по completion.provider.
+      - Создаёт embedding backend и VectorStoreBuilder только если embeddings настроен и collections непустой.
+      - Размерность эмбеддингов проверяется вызовом embed_query до индексации.
+      - Выполняет индексацию через VectorStoreBuilder.build.
+      - После успешной индексации сохраняет VectorStoreBuilder в AgentModel.vector_store; ScenarAIstAgent использует его retrievers на этапе retrieve_node.
+      - Если embeddings отсутствует или список collections пустой, AgentModel.vector_store остаётся None.
+
+    implementation_gaps:
+      - verify_ssl_certs передаётся фабрикой только в GigaChat; OpenAI ChatOpenAI и OpenAIEmbeddings этот параметр из конфигурации не получают.
+
+  embeddings:
+    module: app/agent/src/embeddings.py
+    responsibilities:
+      - Локальное получение эмбеддингов с помощью Sentence Transformers.
+      - Поддержка модели deepvk/USER2-small на CPU.
+
+    public_api:
+      - name: LocalTransformerEmbeddings
+        kind: class
+        constructor:
+          model_name: str, default deepvk/USER2-small
+          dims: int, required keyword-only argument
+          batch_size: int, required keyword-only argument
+        methods:
+          - embed_documents
+          - embed_query
+
+    behavior:
+      default_model: deepvk/USER2-small
+      device: cpu
+      supported_dimensions: [32, 64, 128, 256, 384]
+      validation:
+        - dims должен входить в supported_dimensions.
+        - batch_size должен быть не меньше единицы.
+        - После загрузки модели фактическая размерность проверяется и должна совпасть с dims.
+      encoding:
+        - Документы кодируются с prompt_name=search_document.
+        - Запросы кодируются с prompt_name=search_query.
+        - Векторы нормализуются.
+        - Индикатор прогресса отключён.
+        - Для пустого списка документов возвращается пустой список без вызова модели.
+
+    dependency:
+      package: sentence-transformers
+      scope: обязательная runtime-зависимость проекта
+      installation: uv sync
+      missing_package: raises RuntimeError с инструкцией установить зависимости проекта
+
+  vec_db:
+    responsibilities:
+      - Загрузка документов и разбиение текста на фрагменты.
+      - Инкрементальная индексация локальных коллекций в векторное хранилище.
+      - Создание retriever-объектов для RAG.
+
+    public_api:
+      - name: VectorStoreBuilder
+        kind: class
+        methods:
+          - __init__
+          - build
+
+    configuration:
+      CollectionConfig:
+        fields:
+          path: Path, разрешается относительно каталога приложения; каталог должен существовать
+          top_k: int, default 3, minimum 1
+          chunk_size: int, default 512, minimum 1
+          chunk_overlap: int, default 64, minimum 0
+      VectorStoreBuilder:
+        constructor:
+          embedding_id: str
+          path: Path, путь к локальному каталогу Qdrant
+          embeddings: Embeddings
+          dim: int, ожидаемая размерность вектора
+          on_progress: optional callback(current, total, message)
+        build:
+          collections: list[CollectionConfig]
+          returns: None
+
+    storage:
+      backend: Qdrant Local через внутренний адаптер QdrantStorage
+      vector_distance: EUCLID
+      manifest: JSON-файл рядом с каталогом Qdrant
+
+    indexing:
+      supported_extensions: [.txt, .md, .csv, .docx, .pdf, .xls, .xlsx]
+      plain_text_extensions: [.txt, .md, .csv]
+      document_size_limit_bytes: 26214400
+      behavior:
+        - Файлы обрабатываются в стабильном порядке сортировки путей.
+        - Символические ссылки и файлы больше 25 МиБ пропускаются.
+        - Текстовые форматы читаются как UTF-8 с поддержкой BOM; остальные форматы обрабатываются UnstructuredLoader.
+        - Текст разбивается RecursiveCharacterTextSplitter с chunk_size и chunk_overlap из конфигурации.
+        - Для каждого фрагмента записываются document_id (SHA-256 относительного пути файла), source_file (относительный путь) и chunk_index.
+        - Индексный хеш учитывает содержимое файлов, относительные пути, параметры чанкинга и embedding_id.
+        - Коллекция переиндексируется при изменении хеша, отсутствии коллекции или наличии пустой коллекции при существующих исходных файлах.
+        - Ошибки обработки отдельных файлов записываются в лог; обработка остальных файлов продолжается.
+        - Если исходные файлы есть, но ни одного фрагмента извлечь не удалось, build завершается RuntimeError; существующий индекс сохраняется.
+        - Если поддерживаемых файлов нет, выводится предупреждение; при необходимости может быть создана пустая коллекция.
+        - После успешной обработки создаётся retriever для каждой коллекции с search_kwargs.k = top_k.
+        - При ошибке build очищает список retrievers и повторно выбрасывает исключение.
+
+    progress:
+      - Передаёт callback значения current, total и текстовое сообщение.
+      - Вызовы сообщают о проверке размерности эмбеддингов, ходе обработки коллекций и завершении индексации.
+
+  tests:
+    scope: app/agent/tests/
+    framework: pytest
+
+    principles:
+      structure:
+        pattern: AAA
+        phases:
+          arrange:
+            purpose: Подготовить входные данные, временные файлы, состояние и зависимости.
+            rules:
+              - Использовать pytest fixtures для временных каталогов и подмены зависимостей.
+              - Подготавливать только данные, необходимые для одного проверяемого поведения.
+              - Не выполнять проверяемое действие на этапе подготовки.
+          act:
+            purpose: Выполнить проверяемое действие.
+            rules:
+              - Вызывать публичный API или конкретную точку поведения, которую проверяет тест.
+              - По возможности ограничивать тест одним основным действием.
+              - Не смешивать подготовку тестовых данных с вызовом проверяемого поведения.
+          assert:
+            purpose: Проверить наблюдаемый результат действия.
+            rules:
+              - Проверять результат, изменение состояния или ожидаемое исключение.
+              - Формулировать проверки через app.agent.tests.assertions.check().
+              - Для ожидаемых исключений использовать pytest.raises().
+              - Не подменять проверки выводом в stdout/stderr или ручной проверкой.
+      isolation:
+        - Тесты не должны зависеть от порядка выполнения и состояния других тестов.
+        - Временные файлы и каталоги создавать через pytest fixtures.
+        - Внешние сервисы и сеть не использовать; зависимости подменять детерминированными реализациями.
+        - Не обращаться к пользовательской конфигурации, кроме явно помеченных интеграционных тестов.
+      quality:
+        - Один тест должен проверять одно связное поведение.
+        - Имя теста должно описывать проверяемое поведение.
+        - Не оставлять тесты, которые только печатают результат или всегда завершаются успешно.
+        - Не дублировать один и тот же тестовый сценарий без отдельного проверяемого контракта.
+
+    assertions:
+      built_in_assert_statement: запрещён в тестах; правило Ruff S101 входит в общую конфигурацию линтера.
+      condition_checks: использовать общий helper app.agent.tests.assertions.check(condition, message).
+      expected_exceptions: использовать pytest.raises().
+      messages: Сообщения проверок должны пояснять ожидаемое поведение или причину отказа.
+
+    fixtures:
+      preferred:
+        - tmp_path
+        - monkeypatch
+        - pytest fixtures для повторно используемого Arrange-кода
+      external_dependencies:
+        - Использовать фейки или детерминированные реализации.
+        - Не загружать модели и не выполнять сетевые запросы в модульных тестах.
+
+    execution:
+      command: uv run pytest
+      test_directory: app/agent/tests/
+      naming:
+        files: test_*.py
+        functions: test_*

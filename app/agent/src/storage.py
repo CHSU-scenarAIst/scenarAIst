@@ -17,13 +17,9 @@ if TYPE_CHECKING:
     from langchain_core.embeddings import Embeddings
 
 
+# ? Выделять интерфейс?
 class QdrantStorage:
-    """Owns one Qdrant Local client and exposes vector operations."""
-
     def __init__(self, path: Path, embeddings: Embeddings, vector_size: int) -> None:
-        if vector_size < 1:
-            raise ValueError("Размерность эмбеддингов должна быть положительной.")
-
         self._path = path.expanduser().resolve()
         self._path.mkdir(parents=True, exist_ok=True)
         self._embeddings = embeddings
@@ -34,15 +30,7 @@ class QdrantStorage:
         self._manifest_path = self._path.with_name(f"{self._path.name}.index.json")
         self._manifest = self._read_manifest()
 
-    def _ensure_open(self) -> None:
-        if self._closed:
-            raise RuntimeError("Векторное хранилище закрыто.")
-
     def close(self) -> None:
-        """Close the Qdrant client and release its local storage lock."""
-        if self._closed:
-            return
-
         self._client.close()
         self._closed = True
         self._stores.clear()
@@ -61,7 +49,6 @@ class QdrantStorage:
         return value
 
     def save_manifest(self) -> None:
-        self._ensure_open()
         self._manifest_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._manifest_path.with_suffix(self._manifest_path.suffix + ".tmp")
         content = json.dumps(self._manifest, ensure_ascii=False, indent=2) + "\n"
@@ -69,11 +56,9 @@ class QdrantStorage:
         temporary.replace(self._manifest_path)
 
     def collection_exists(self, name: str) -> bool:
-        self._ensure_open()
         return self._client.collection_exists(name)
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
-        self._ensure_open()
         exists = self._client.collection_exists(name)
         if exists and recreate:
             self._client.delete_collection(name)
@@ -101,7 +86,6 @@ class QdrantStorage:
         return self.get_vector_store(name)
 
     def get_vector_store(self, name: str) -> QdrantVectorStore:
-        self._ensure_open()
         if name not in self._stores:
             if not self._client.collection_exists(name):
                 raise KeyError(f"Коллекция {name!r} не существует.")
@@ -114,11 +98,9 @@ class QdrantStorage:
         return self._stores[name]
 
     def add_documents(self, name: str, documents: list[Document]) -> list[str]:
-        self._ensure_open()
         return self.get_vector_store(name).add_documents(documents)
 
     def delete_documents(self, name: str, ids: Sequence[str | int]) -> bool | None:
-        self._ensure_open()
         return self.get_vector_store(name).delete(ids=list(ids))
 
     def search(
@@ -129,13 +111,11 @@ class QdrantStorage:
         limit: int = 5,
         filter: models.Filter | None = None,
     ) -> list[Document]:
-        self._ensure_open()
         if limit < 1:
             raise ValueError("Лимит поиска должен быть положительным.")
         return self.get_vector_store(name).similarity_search(query, k=limit, filter=filter)
 
     def get_by_ids(self, name: str, ids: Sequence[str | int]) -> list[Document]:
-        self._ensure_open()
         points = self._client.retrieve(
             collection_name=name,
             ids=list(ids),
@@ -158,13 +138,11 @@ class QdrantStorage:
         return documents
 
     def delete_collection(self, name: str) -> None:
-        self._ensure_open()
         if self._client.collection_exists(name):
             self._client.delete_collection(name)
         self._stores.pop(name, None)
 
     def health(self) -> dict[str, Any]:
-        self._ensure_open()
         collections = []
         for item in self._client.get_collections().collections:
             collections.append(

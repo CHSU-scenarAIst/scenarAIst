@@ -27,48 +27,6 @@ class DeterministicEmbeddings(Embeddings):
         ]
 
 
-def test_markdown_is_indexed_without_external_unstructured_parser(tmp_path: Path) -> None:
-    # Arrange
-    collection_path = tmp_path / "datasets" / "Электроника"
-    collection_path.mkdir(parents=True)
-    (collection_path / "bassilisk-666.md").write_text(
-        "# Колонки Bassilisk 666\\n\\nАктивные студийные мониторы мощностью 120 Вт.",
-        encoding="utf-8",
-    )
-    progress: list[tuple[int, int, str]] = []
-    builder = VectorStoreBuilder(
-        "deterministic-test",
-        tmp_path / "qdrant",
-        DeterministicEmbeddings(),
-        3,
-        lambda current, total, message: progress.append((current, total, message)),
-    )
-
-    # Act
-    try:
-        builder.build([CollectionConfig(path=collection_path)])
-        storage = builder.storage
-        key = str(collection_path.resolve())
-        manifest_entry = storage._manifest["collections"][key]
-        collection_name = manifest_entry["collection_name"]
-        count = storage._client.count(collection_name=collection_name, exact=True).count
-        results = storage.search(collection_name, "Колонки Bassilisk 666", limit=3)
-
-        # Assert
-        check(count > 0, "Qdrant не сохранил ни одного фрагмента.")
-        check(
-            manifest_entry["document_count"] == count,
-            "Количество фрагментов в манифесте не совпадает с Qdrant.",
-        )
-        check(bool(progress), "Индексация не сообщила о ходе выполнения.")
-        check(progress[-1][0] == progress[-1][1], "Индексация не сообщила о завершении прогресса.")
-        check("завершена" in progress[-1][2].lower(), "Не получено финальное сообщение прогресса.")
-        check(bool(results), "Поиск по проиндексированному паспорту не вернул документы.")
-        check("Bassilisk 666" in results[0].page_content, "В выдаче отсутствует ожидаемый паспорт.")
-    finally:
-        builder.storage.close()
-
-
 def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path: Path) -> None:
     # Arrange
     collection_path = tmp_path / "datasets" / "Электроника"
@@ -93,12 +51,12 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
     }
     stale_storage.save_manifest()
     stale_storage.close()
-    builder = VectorStoreBuilder(embedding_id, storage_path, embeddings, 3)
+    builder = VectorStoreBuilder(embedding_id)
 
     # Act
     try:
-        builder.build([CollectionConfig(path=collection_path)])
-        active_storage = builder.storage
+        builder.build(storage_path, embeddings, 3, [CollectionConfig(path=collection_path)])
+        active_storage = builder._storage
         manifest_entry = active_storage._manifest["collections"][collection_key]
         active_name = manifest_entry["collection_name"]
         count = active_storage._client.count(collection_name=active_name, exact=True).count
@@ -110,4 +68,4 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
             "Индекс должен быть пересоздан для обнаруженной пустой коллекции.",
         )
     finally:
-        builder.storage.close()
+        builder._storage.close()

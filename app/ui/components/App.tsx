@@ -3,10 +3,11 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentResponse, scrollResponseBy } from "./AgentResponse";
+import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
-import { useBackend } from "../hooks/useBackend";
+import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
 import { type Language, tr } from "../translations";
 
 // * Режимы генерации (создать один / создать массово).
@@ -19,7 +20,7 @@ const MODES: Record<number, string> = {
 const MODES_LENGTH = Object.keys(MODES).length;
 
 export function App(): React.JSX.Element {
-  // * Обработчик событий пользовательского интерфейса. Все операции агента пока заменены заглушками.
+  // * HTTP-клиент для взаимодействия с FastAPI backend.
   const backend = useBackend();
 
   // * Текущий режим работы программы.
@@ -28,13 +29,42 @@ export function App(): React.JSX.Element {
   const [currentResponse, setCurrentResponse] = useState<string>("");
   // * Список пользовательских запросов.
   const [queries, setQueries] = useState<QueryItem[]>([]);
+  // * Состояние этапов запуска backend.
+  const [backendReady, setBackendReady] = useState<boolean>(false);
+  const [backendProgress, setBackendProgress] = useState<BackendStartupProgress>({
+    status: "idle",
+    stage: "waiting",
+    message: "Подключение к backend...",
+    current: 0,
+    total: 0,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const connection = backend.startBackend((progress) => {
+      if (active) {
+        setBackendProgress(progress);
+      }
+    });
+
+    void connection.ready.then(() => {
+      if (active) {
+        setBackendReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      connection.close();
+    };
+  }, [backend]);
   // * Текущий язык интерфейса.
   const [language, setLanguage] = useState<Language>("ru");
 
   useEffect(() => {
     document.title = tr("Main.Title", language);
   }, [language]);
-  // * Признак выполняющейся демонстрационной обработки.
+  // * Признак выполняющегося запроса к backend.
   const [isBusy, setIsBusy] = useState<boolean>(false);
   // * Состояние диалога подтверждения выхода.
   const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
@@ -189,11 +219,11 @@ export function App(): React.JSX.Element {
     scrollResponseBy(responseRef.current, delta);
   }, []);
 
-  // * Обработать одну задачу с использованием заглушки вместо Python-ядра.
+  // * Отправить одну задачу в FastAPI backend.
   const processSingleQuery = useCallback(
     async (query: QueryItem): Promise<void> => {
       const parsed = backend.readAsCSV(query.text.trim());
-      const backRequest = backend.readAsBackRequest(parsed.task);
+      const backRequest = await backend.readAsBackRequest(parsed.task);
       const task = backRequest || parsed.task;
       const response = await backend.createOne(
         query.uid,
@@ -353,6 +383,32 @@ export function App(): React.JSX.Element {
           void handleLoadFile(event);
         }}
       />
+
+      {!backendReady && (
+        <BackendStartupModal
+          progress={backendProgress}
+          language={language}
+          onRetry={() => {
+            setBackendProgress({
+              status: "starting",
+              stage: "configuration",
+              message: "Повторная инициализация backend...",
+              current: 0,
+              total: 0,
+            });
+            void backend.retryBackend().catch((error: unknown) => {
+              setBackendProgress({
+                status: "failed",
+                stage: "failed",
+                message: "Не удалось повторить запуск backend.",
+                error: error instanceof Error ? error.message : "Неизвестная ошибка",
+                current: 0,
+                total: 0,
+              });
+            });
+          }}
+        />
+      )}
 
       {showExitDialog && (
         <dialog

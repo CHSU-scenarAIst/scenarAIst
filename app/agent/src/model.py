@@ -4,16 +4,14 @@
 """
 
 import logging
-from enum import StrEnum
-from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-import yaml
 from langchain_gigachat import GigaChat
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from pydantic import BaseModel, Field, SecretStr
 
-from app.agent.src.vec_db import CollectionConfig, ProgressCallback, VectorStoreBuilder
+from app.agent.src.config import AppConfig, CompletionConfig, EmbeddingConfig, Providers
+from app.agent.src.vec_db import ProgressCallback, VectorStoreBuilder
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
@@ -25,130 +23,27 @@ LOGGER = logging.getLogger(__name__)
 class AgentModel:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
-    def __init__(self) -> None:
-        """Конструктор сборщика модели ИИ"""
-        cfg_path = Path("config.yaml")
-        try:
-            with cfg_path.open(encoding="utf-8") as f:
-                raw_cfg = yaml.safe_load(f)
-        except FileNotFoundError as e:
-            raise FileNotFoundError(
-                f"Конфигурация не найдена: '{cfg_path}': "
-                "Скопируйте подходящий пример из каталога `config-examples` в файл `config.yaml`."
-            ) from e
-        except yaml.YAMLError as e:
-            raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
+    def build(self, cfg: AppConfig, on_progress: ProgressCallback | None = None) -> None:
+        """Собрать модель ИИ."""
 
-        if not isinstance(raw_cfg, dict):
-            raise ValueError(f"Корень конфигурации '{cfg_path}' должен быть YAML-словарём.")
-
-        try:
-            # * Объект конфигурации модели генерации.
-            self.chat_cfg = CompletionConfig.model_validate(raw_cfg["completion"])
-        except Exception as e:
-            raise ValueError(f"Ошибка конфигурации модели генерации ('completion'):\n{e}") from e
-
-        actions_path = Path(self.chat_cfg.actions_path)
-        try:
-            with actions_path.open(encoding="utf-8") as f:
-                # * Список стандартизированных действий сотрудников.
-                self._actions_data: dict[str, str] = yaml.safe_load(f)
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"Файл действий не найден: '{actions_path}'.") from e
-        except yaml.YAMLError as e:
-            raise ValueError(f"Некорректный YAML в '{actions_path}': {e}") from e
-
-        if not self._actions_data:
-            raise ValueError(f"Файл действий '{actions_path}' должен содержать непустой словарь строк.")
-
-        # * Объект конфигурации модели эмбеддингов.
-        self.embed_cfg: EmbeddingConfig | None = None
         # * Векторное хранилище эмбеддингов документов.
         self.vector_store: VectorStoreBuilder | None = None
-        if raw_cfg.get("embeddings") is not None:
-            try:
-                self.embed_cfg = EmbeddingConfig.model_validate(raw_cfg["embeddings"])
-            except Exception as e:
-                raise ValueError(f"Ошибка конфигурации модели эмбеддингов ('embeddings'):\n{e}") from e
 
-    def build(self, on_progress: ProgressCallback | None = None) -> None:
-        """Собрать ИИ-модель."""
-        if (name := self.chat_cfg.provider.strip().lower()) not in CHAT_FACTORIES:
-            raise TypeError(f"Ошибка загрузки 'completion' -> 'provider': '{name}'.")
+        # * Модель ИИ генерации.
+        self.chat = CHAT_FACTORIES[cfg.completion.provider.strip().lower()](self.chat_cfg)
+        if cfg.embeddings and cfg.embeddings.collections:
+            provider = cfg.embeddings.provider.value.strip().lower()
+            base_url = cfg.embeddings.base_url or ""
+            model = cfg.embeddings.model or ""
+            db_path = cfg.embeddings.db_path
+            dim = cfg.embeddings.dim
+            collections = cfg.embeddings.collections
 
-        # * ИИ-модель генерации.
-        self.chat = CHAT_FACTORIES[name](self.chat_cfg)
-        if self.embed_cfg and self.embed_cfg.collections:
-            if (name := self.embed_cfg.provider.strip().lower()) not in EMBEDDING_FACTORIES:
-                raise TypeError(f"Ошибка загрузки 'embeddings' -> 'provider': '{name}'.")
-            embeddings = EMBEDDING_FACTORIES[name](self.embed_cfg)
-            embedding_id = "|".join(
-                (
-                    self.embed_cfg.provider.value,
-                    self.embed_cfg.base_url or "",
-                    self.embed_cfg.model or "",
-                    str(self.embed_cfg.dim),
-                )
-            )
+            embeddings = EMBEDDING_FACTORIES[provider](cfg.embeddings)
+            embedding_id = "|".join((provider, base_url, model, str(dim)))
             db = VectorStoreBuilder(embedding_id, on_progress)
-            db.build(
-                self.embed_cfg.db_path,
-                embeddings,
-                self.embed_cfg.dim,
-                self.embed_cfg.collections,
-            )
+            db.build(db_path, embeddings, dim, collections)
             self.vector_store = db
-
-
-# ! [AI Note] `CompletionConfig`, `EmbeddingConfig` и `CollectionConfig` в документации это
-# ! один класс """.Конфигурация. Конфигурация работы программы и МоделиИИ."""
-class CompletionConfig(BaseModel):
-    """Конфигурация 1/3. Конфигурация LLM генерации."""
-
-    # ! [AI Note] В документации `provider` тип `str`.
-    provider: Providers = Field(description="Провайдер LLM.")
-
-    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    base_url: str | None = Field(default=None, description="Путь API провайдера.")
-    # ! [AI Note] В документации `api_key` тип `str`.
-    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера.")
-    model: str | None = Field(default=None, description="Название LLM чата.")
-    temperature: float = Field(default=0.1, description="Температура выборки токенов (0..1).")
-    max_tokens: int = Field(default=10000, description="Максимальное число токенов в одном ответе агента.")
-    max_invokes: int = Field(
-        default=30,
-        ge=1,
-        le=100,
-        description="Максимальное число вызовов в одном ответе агента (1–100).",
-    )
-    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
-    system_prompt: str = Field(default="You are a helpful assistant.", description="Системный промпт.")
-    actions_path: str = Field(default="./datasets/actions.yaml", description="Путь к Действиям персонала.")
-
-
-class Providers(StrEnum):
-    """Перечисление доступных провайдеров LLM."""
-
-    OPENAI = "openai"
-    GIGACHAT = "gigachat"
-    SENTENCE_TRANSFORMERS = "sentence-transformers"
-
-
-class EmbeddingConfig(BaseModel):
-    """Конфигурация 2/3. Конфигурация LLM эмбеддингов и векторного хранилища."""
-
-    # ! [AI Note] В документации `provider` тип `str`.
-    provider: Providers = Field(default=Providers.SENTENCE_TRANSFORMERS, description="Провайдер эмбеддингов.")
-    base_url: str | None = Field(default=None, description="Путь API провайдера LLM эмбеддингов.")
-    # ! [AI Note] В документации `api_key` тип `str`.
-    api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера эмбеддингов.")
-    model: str | None = Field(default=None, description="Название LLM эмбеддингов.")
-    collections: list[CollectionConfig] = Field(default_factory=list, description="Список путей к папкам.")
-    verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
-    dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
-    db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
-    batch_size: int = Field(default=4, ge=1, description="Сколько документов обрабатывается за один запрос.")
-    timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
@@ -200,24 +95,34 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
 
 
 def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
-    try:
-        from app.agent.src.embeddings import LocalTransformerEmbeddings  # noqa: PLC0415
-    except ImportError as err:
-        raise RuntimeError("Локальные эмбеддинги недоступны в этой сборке.") from err
-    return LocalTransformerEmbeddings(
-        dims=cfg.dim,
-        batch_size=cfg.batch_size,
+    return HuggingFaceEmbeddings(
+        model_name=cfg.model or "deepvk/USER2-small",
+        model_kwargs={
+            "device": "cpu",
+            "truncate_dim": cfg.dim,
+        },
+        encode_kwargs={
+            "prompt_name": "search_document",
+            "batch_size": cfg.batch_size,
+            "normalize_embeddings": True,
+        },
+        query_encode_kwargs={
+            "prompt_name": "search_query",
+            "batch_size": cfg.batch_size,
+            "normalize_embeddings": True,
+        },
+        show_progress=False,
     )
 
 
 """Машина состояний фабрики чата в функциональном стиле."""
 CHAT_FACTORIES: dict[str, ICreateChat] = {
     Providers.OPENAI.value: _create_openai_compatible_chat,
-    Providers.GIGACHAT.value: _create_gigachat_chat,
+    # Providers.GIGACHAT.value: _create_gigachat_chat,
 }
 
 """Машина состояний фабрики эмбеддингов в функциональном стиле."""
 EMBEDDING_FACTORIES: dict[str, ICreateEmbeddings] = {
     Providers.OPENAI.value: _create_openai_embeddings,
-    Providers.SENTENCE_TRANSFORMERS.value: _create_sentence_transformer_embeddings,
+    Providers.LOCAL.value: _create_sentence_transformer_embeddings,
 }

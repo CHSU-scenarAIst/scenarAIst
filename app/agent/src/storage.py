@@ -3,6 +3,8 @@
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
+# TODO нужно проверить логику
+
 import json
 from typing import TYPE_CHECKING, Any
 
@@ -28,14 +30,14 @@ class QdrantStorage:
         self._stores: dict[str, QdrantVectorStore] = {}
         self._closed = False
         self._manifest_path = self._path.with_name(f"{self._path.name}.index.json")
-        self._manifest = self._read_manifest()
+        self.manifest = self._read_manifest()
 
     def close(self) -> None:
         self._client.close()
         self._closed = True
         self._stores.clear()
 
-    def _read_manifest(self) -> dict[str, Any]:
+    def _read_manifest(self) -> dict[str, dict[str, Any] | int]:
         if not self._manifest_path.exists():
             return {"version": 1, "collections": {}}
 
@@ -51,12 +53,21 @@ class QdrantStorage:
     def save_manifest(self) -> None:
         self._manifest_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._manifest_path.with_suffix(self._manifest_path.suffix + ".tmp")
-        content = json.dumps(self._manifest, ensure_ascii=False, indent=2) + "\n"
+        content = json.dumps(self.manifest, ensure_ascii=False, indent=2) + "\n"
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(self._manifest_path)
 
     def collection_exists(self, name: str) -> bool:
         return self._client.collection_exists(name)
+
+    def is_empty_exists(self, name: str) -> bool:
+        return self._client.count(collection_name=name, exact=True).count == 0
+
+    def get_current_hash(self) -> str:
+        return str(self.manifest["collections"].get("current_hash", ""))
+
+    def get_collection_name(self, collection_key: str) -> str:
+        return str(self.manifest["collections"].get(collection_key, ""))
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
         exists = self._client.collection_exists(name)

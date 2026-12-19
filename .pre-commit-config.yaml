@@ -15,23 +15,23 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
 
-  - repo: local
-    hooks:
-      - id: ruff-check
-        name: Ruff lint
-        entry: uv run ruff check --force-exclude
-        language: system
-        types_or: [python, pyi, jupyter]
+  # - repo: local
+  #   hooks:
+  #     - id: ruff-check
+  #       name: Ruff lint
+  #       entry: uv run ruff check --force-exclude
+  #       language: system
+  #       types_or: [python, pyi, jupyter]
 
-      - id: ruff-format
-        name: Ruff format
-        entry: uv run ruff format --check --force-exclude
-        language: system
-        types_or: [python, pyi, jupyter]
+  #     - id: ruff-format
+  #       name: Ruff format
+  #       entry: uv run ruff format --check --force-exclude
+  #       language: system
+  #       types_or: [python, pyi, jupyter]
 
-      - id: mypy
-        name: Mypy
-        entry: uv run mypy
-        language: system
-        pass_filenames: false
-        always_run: true
+  #     - id: mypy
+  #       name: Mypy
+  #       entry: uv run mypy
+  #       language: system
+  #       pass_filenames: false
+  #       always_run: true

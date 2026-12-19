@@ -5,8 +5,8 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
-
 from app.agent.src.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
+
 from app.agent.src.model import EmbeddingConfig, Providers
 from app.agent.src.vec_db import CollectionConfig
 from app.agent.tests.assertions import check
@@ -99,7 +99,7 @@ def test_sentence_transformer_rejects_unsupported_dimensions() -> None:
 
 def test_local_provider_defaults_to_user2_small_dimension() -> None:
     # Arrange
-    local_provider = Providers.SENTENCE_TRANSFORMERS
+    local_provider = Providers.LOCAL
     remote_provider = Providers.OPENAI
 
     # Act
@@ -127,7 +127,7 @@ def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path)
 
     # Assert
     check(
-        config.provider == Providers.SENTENCE_TRANSFORMERS,
+        config.provider == Providers.LOCAL,
         "Коллекции без провайдера должны выбирать локальный backend Sentence Transformers.",
     )
     check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")

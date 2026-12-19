@@ -44,7 +44,7 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
 
     stale_storage = QdrantStorage(storage_path, embeddings, vector_size=3)
     stale_storage.create_collection("stale_empty_collection")
-    stale_storage._manifest["collections"][collection_key] = {
+    stale_storage.manifest["collections"][collection_key] = {
         "current_hash": config_hash,
         "collection_name": "stale_empty_collection",
         "document_count": 0,
@@ -57,7 +57,7 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
     try:
         builder.build(storage_path, embeddings, 3, [CollectionConfig(path=collection_path)])
         active_storage = builder._storage
-        manifest_entry = active_storage._manifest["collections"][collection_key]
+        manifest_entry = active_storage.manifest["collections"][collection_key]
         active_name = manifest_entry["collection_name"]
         count = active_storage._client.count(collection_name=active_name, exact=True).count
 

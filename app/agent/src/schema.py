@@ -7,8 +7,7 @@ import operator
 import uuid
 from typing import Annotated, Self
 
-# AnyMessage must remain a runtime import.
-from langchain.messages import AnyMessage  # noqa: TC002
+from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remain a runtime import.
 from langgraph.graph import add_messages
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
@@ -39,7 +38,7 @@ class Scenario(BaseModel):
 class AgentResponse(BaseModel):
     """ОтветАгента. Структура выходного ответа."""
 
-    query: str = Field(default="", description="Исходный запрос агенту.")
+    query: str = Field(description="Исходный запрос агенту.")
     answer: str = Field(default="", description="Сообщение от агента.")
     sources: dict[int, dict[str, str]] = Field(default_factory=dict, description="Источники данных.")
     scenario: Scenario = Field(default_factory=Scenario, description="Итоговый Сценарий от агента.")
@@ -65,7 +64,9 @@ class AgentResponse(BaseModel):
 
     def serialize(self) -> str:
         """Вернуть Сценарий с порядковыми номерами Шагов."""
-        steps = [SerStep(**s.model_dump(), order=i) for i, s in enumerate(self.scenario.steps, start=1)]
+        steps = [
+            SerializedStep(**s.model_dump(), order=i) for i, s in enumerate(self.scenario.steps, start=1)
+        ]
         return SerializedResponse(
             query=self.query,
             answer=self.answer,
@@ -101,7 +102,7 @@ class AgentState(BaseModel):
         default_factory=list,
         description="История общения с агентом.",
     )
-    response: AgentResponse = Field(default_factory=AgentResponse, description="Ответа агента.")
+    response: AgentResponse = Field(description="Ответа агента.")
     invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов агента.")
     invokes_max: int = Field(default=1, description="Максимальное число вызовов агента.")
 
@@ -128,7 +129,7 @@ class AgentState(BaseModel):
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
-class SerStep(Step[str]):
+class SerializedStep(Step[str]):
     """Шаг для контракта API с явным полем order."""
 
     order: int
@@ -140,4 +141,4 @@ class SerializedResponse(BaseModel):
     query: str
     answer: str
     sources: dict[int, dict[str, str]]
-    steps: list[SerStep]
+    steps: list[SerializedStep]

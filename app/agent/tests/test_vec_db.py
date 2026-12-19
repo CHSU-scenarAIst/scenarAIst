@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING
 
 from langchain_core.embeddings import Embeddings
 
+from app.agent.src.config import CollectionConfig
 from app.agent.src.storage import QdrantStorage
-from app.agent.src.vec_db import CollectionConfig, VectorStoreBuilder
+from app.agent.src.vec_db import VectorStoreBuilder
 from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:
@@ -44,20 +45,30 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
 
     stale_storage = QdrantStorage(storage_path, embeddings, vector_size=3)
     stale_storage.create_collection("stale_empty_collection")
-    stale_storage.manifest["collections"][collection_key] = {
-        "current_hash": config_hash,
-        "collection_name": "stale_empty_collection",
-        "document_count": 0,
-    }
+    collections = stale_storage._manifest["collections"]
+    if isinstance(collections, dict):
+        collections[collection_key] = {
+            "current_hash": config_hash,
+            "collection_name": "stale_empty_collection",
+            "document_count": 0,
+        }
     stale_storage.save_manifest()
     stale_storage.close()
-    builder = VectorStoreBuilder(embedding_id)
+    builder = VectorStoreBuilder(
+        embedding_id=embedding_id,
+        collections=[CollectionConfig(path=collection_path)],
+        storage=stale_storage,
+    )
 
     # Act
     try:
-        builder.build(storage_path, embeddings, 3, [CollectionConfig(path=collection_path)])
         active_storage = builder._storage
-        manifest_entry = active_storage.manifest["collections"][collection_key]
+        collections = active_storage._manifest["collections"]
+        if not isinstance(collections, dict):
+            raise RuntimeError("Некорректная структура манифеста.")
+        manifest_entry = collections[collection_key]
+        if not isinstance(manifest_entry, dict):
+            raise RuntimeError("Некорректная запись коллекции.")
         active_name = manifest_entry["collection_name"]
         count = active_storage._client.count(collection_name=active_name, exact=True).count
 

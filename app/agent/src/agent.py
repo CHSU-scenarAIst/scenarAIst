@@ -10,12 +10,14 @@ from langchain.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from app.agent.src.tools import AgentState, AgentToolsBuilder
+from app.agent.src.schema import AgentState
+from app.agent.src.tools import AgentTools
 
 if TYPE_CHECKING:
+    from langchain.chat_models import BaseChatModel
     from langchain_core.documents import Document
+    from langchain_core.retrievers import BaseRetriever
 
-    from app.agent.src.model import AgentModel
 
 LOGGER = logging.getLogger(__name__)
 
@@ -23,17 +25,24 @@ LOGGER = logging.getLogger(__name__)
 class ScenarAIstAgent:
     """АгентСценарист. Модель ИИ-Сценариста."""
 
-    def __init__(self, model: AgentModel) -> None:
-        self._model = model
-        # * Инструменты агента.
-        self._tools = AgentToolsBuilder().build(actions=self._model._actions_data)
+    def __init__(
+        self,
+        actions: dict[str, str],
+        system_prompt: str,
+        chat: BaseChatModel,
+        max_chat_invokes: int,
+        retrievers: list[BaseRetriever],
+    ) -> None:
+        # * TODO
+        self._retrievers = retrievers
+        # * Инструменты модели ИИ.
+        self._tools = AgentTools(actions=actions).tools
         # * Агент-Сценарист.
-        self._agent_llm = self._model.chat.bind_tools(self._tools)
+        self._agent_llm = chat.bind_tools(self._tools)
         # * Главные инструкции агента
-        self._system_prompt = SYSTEM_PROMPT + "<user>" + self._model.chat_cfg.system_prompt + "</user>"
-        LOGGER.info(self._model.chat_cfg.model_dump_json())
-        if e_cfg := self._model.embed_cfg:
-            LOGGER.info(e_cfg.model_dump_json())
+        self._system_prompt = SYSTEM_PROMPT + "<user>" + system_prompt + "</user>"
+        # * TODO
+        self._max_chat_invokes = max_chat_invokes
 
     def build(self) -> None:
         """Сборка ИИ-агента."""
@@ -74,16 +83,13 @@ class ScenarAIstAgent:
             state = AgentState.from_task(task)
 
         state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
-        state.invokes_max = self._model.chat_cfg.max_invokes
+        state.invokes_max = self._max_chat_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
             data = self.agent.invoke(input=state)
         except Exception as e:
             LOGGER.exception("Не удалось выполнить запрос к агенту.", exc_info=e)
-            state.response.answer = (
-                "Не удалось получить ответ от языковой модели."
-                " Проверьте подключение и настройки провайдера и повторите запрос."
-            )
+            state.response.answer = "Не удалось получить ответ от модели ИИ."
             return state.response.serialize()
 
         response = AgentState.model_validate(data)
@@ -96,15 +102,14 @@ class ScenarAIstAgent:
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
 
-        vector_store = self._model.vector_store
-        if vector_store is None or not vector_store.retrievers:
+        if not self._retrievers:
             return {
                 "response": response,
             }
 
         scores: dict[tuple[str, str, str, str], float] = {}
         documents: dict[tuple[str, str, str, str], Document] = {}
-        for retriever in vector_store.retrievers:
+        for retriever in self._retrievers:
             seen: set[tuple[str, str, str, str]] = set()
             for rank, document in enumerate(retriever.invoke(response.query), start=1):
                 metadata = document.metadata
@@ -141,7 +146,7 @@ class ScenarAIstAgent:
         prompt = [*state.messages]
         if response.sources:
             prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
-        elif self._model.vector_store is not None and self._model.vector_store.retrievers:
+        elif self._retrievers:
             prompt.append(
                 HumanMessage(
                     "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"

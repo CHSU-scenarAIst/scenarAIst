@@ -4,8 +4,8 @@ import pytest
 from langgraph.graph import END
 
 from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.model import CompletionConfig, EmbeddingConfig, Providers
-from app.agent.src.schema import AgentState
+from app.agent.src.config import CompletionConfig, EmbeddingConfig, Providers
+from app.agent.src.schema import AgentResponse, AgentState
 from app.agent.tests.assertions import check
 
 
@@ -30,7 +30,7 @@ def test_llm_invocation_budget_is_bounded() -> None:
 
     # Act
     with pytest.raises(ValueError):
-        CompletionConfig(provider=provider, max_invokes=excessive_budget)
+        CompletionConfig(provider=provider, max_chat_invokes=excessive_budget)
 
     # Assert
     # pytest.raises checks the expected exception type.
@@ -41,7 +41,7 @@ def test_router_stops_when_call_budget_is_exhausted() -> None:
     agent = object.__new__(ScenarAIstAgent)
     agent._tools = []
     agent._min_steps = 10
-    state = AgentState(invokes_count=2, invokes_max=2)
+    state = AgentState(response=AgentResponse(query=""), invokes_count=2, invokes_max=2)
 
     # Act
     destination = agent._router_node(state)

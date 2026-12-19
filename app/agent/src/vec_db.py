@@ -13,14 +13,12 @@ from typing import TYPE_CHECKING
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 
-from app.agent.src.storage import QdrantStorage
-
 if TYPE_CHECKING:
     from langchain_core.documents import Document
-    from langchain_core.embeddings import Embeddings
     from langchain_core.retrievers import BaseRetriever
 
     from app.agent.src.config import CollectionConfig
+    from app.agent.src.storage import QdrantStorage
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,29 +31,25 @@ MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 class VectorStoreBuilder:
     """Векторное хранилище и обработчики документов для RAG."""
 
-    def __init__(self, embedding_id: str, on_progress: ProgressCallback | None = None) -> None:
-        self._embedding_id = embedding_id
-        self._on_progress = on_progress
+    retrievers: list[BaseRetriever]
 
-    def build(
+    def __init__(
         self,
-        path: Path,
-        embeddings: Embeddings,
-        dim: int,
+        embedding_id: str,
+        storage: QdrantStorage,
         collections: list[CollectionConfig],
+        on_progress: ProgressCallback | None = None,
     ) -> None:
         """Создать или обновить коллекции и поисковые обработчики."""
-        dimension = len(embeddings.embed_query("ScenarAIst dimension check"))
-        if dimension != dim:
-            raise ValueError(f"Размерность embeddings={dimension}, ожидалось {dim}.")
-
-        self._storage = QdrantStorage(path, embeddings, dim)
+        self._embedding_id = embedding_id
+        self._on_progress = on_progress
+        self.retrievers = []
+        self._storage = storage
         prepared = [(cfg, self._list_files(cfg.path)) for cfg in collections]
         total_files = sum(len(files) for _, files in prepared)
         total_steps = total_files + len(prepared)
         total = max(total_steps, 1)
         self._notify_progress(0, total, f"Найдено документов: {total_files}")
-        self.retrievers: list[BaseRetriever] = []
 
         start = 0
         processed = 0
@@ -173,7 +167,8 @@ class VectorStoreBuilder:
                 LOGGER.warning("TODO")
 
             self._storage.add_documents(name, docs)
-            self._storage.manifest["collections"][key] = {
+            collections = self._storage.get_collections()
+            collections[key] = {
                 "current_hash": digest,
                 "collection_name": name,
                 "document_count": len(docs),
@@ -195,6 +190,8 @@ class VectorStoreBuilder:
 
     @classmethod
     def _calculate_hash(cls, folder_path: Path, files: list[Path] | None = None) -> str:
+        if files is None:
+            files = []
         hasher = hashlib.sha256()
         for file_path in files:
             try:

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 from pydantic import ValidationError
 
-from app.agent.src.model import Providers
+from app.agent.src.config import CollectionConfig, Providers
 from app.agent.src.schema import AgentResponse, AgentState, Scenario, SerializedResponse, Step
 from app.agent.src.tools import (
     DeleteStepToolSchema,
@@ -17,7 +17,7 @@ from app.agent.src.tools import (
     insert_step,
     update_step,
 )
-from app.agent.src.vec_db import ALLOWED_EXTS, CollectionConfig, VectorStoreBuilder
+from app.agent.src.vec_db import ALLOWED_EXTS, VectorStoreBuilder
 from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ def make_steps(count: int) -> list[Step[str]]:
 
 def make_tool_runtime(steps: list[Step[str]]) -> ToolRuntime[None, AgentState]:
     """Создать минимальный ToolRuntime для прямого вызова инструментов агента."""
-    state = AgentState(response=AgentResponse(scenario=Scenario(steps=steps)))
+    state = AgentState(response=AgentResponse(query="", scenario=Scenario(steps=steps)))
     return cast(
         "ToolRuntime[None, AgentState]",
         SimpleNamespace(state=state, tool_call_id="test-call-id"),
@@ -58,7 +58,7 @@ def test_response_format() -> None:
     """Сериализованный ответ содержит шаги и их порядковые номера."""
     # Arrange
     step_count = 3
-    response = AgentResponse(scenario=Scenario(steps=make_steps(step_count)))
+    response = AgentResponse(query="", scenario=Scenario(steps=make_steps(step_count)))
 
     # Act
     data = json.loads(response.serialize())
@@ -198,7 +198,7 @@ def test_duplicate_step_ids_keep_first_index() -> None:
     # Arrange
     steps = make_steps(3)
     steps[2].id = "s1"
-    response = AgentResponse(scenario=Scenario(steps=steps))
+    response = AgentResponse(query="", scenario=Scenario(steps=steps))
 
     # Act
     index = response.find("s1")
@@ -300,7 +300,7 @@ def test_unknown_provider_rejected() -> None:
 def test_contract_fields() -> None:
     """Сериализованный ответ соответствует контракту SerializedResponse."""
     # Arrange
-    response = AgentResponse(scenario=Scenario(steps=make_steps(1)))
+    response = AgentResponse(query="", scenario=Scenario(steps=make_steps(1)))
 
     # Act
     data = json.loads(response.serialize())

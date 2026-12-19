@@ -1,28 +1,27 @@
 """Инструменты для редактирования Сценария.
+! [AI Note]: Не добавляй в документацию этот модуль.
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
-
-__all__ = ["AgentResponse", "AgentState"]
 
 import logging
 from enum import StrEnum
 from typing import Any
 
 from langchain.messages import ToolMessage
-from langchain.tools import BaseTool, tool
+from langchain.tools import tool
 from langgraph.prebuilt import ToolRuntime  # noqa: TC002 # Runtime import for LangGraph tool argument injection.
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from app.agent.src.schema import AgentResponse, AgentState, Step
+from app.agent.src.schema import AgentState, Step
 
 LOGGER = logging.getLogger(__name__)
 
 
-class AgentToolsBuilder:
-    """Сборщик инструментов для ИИ-Сценариста."""
+class AgentTools:
+    """Сборщик инструментов для модели ИИ."""
 
-    def build(self, actions: dict[str, str]) -> list[BaseTool]:
+    def __init__(self, actions: dict[str, str]) -> None:
         """Собрать инструменты агента."""
 
         ActionT = StrEnum("Action", actions)  # type: ignore[misc]  # noqa: N806
@@ -31,15 +30,12 @@ class AgentToolsBuilder:
         insert_step_tool = tool(name_or_callable=insert_step, args_schema=InsertStepsToolSchema[DynamicStep])
         update_step_tool = tool(name_or_callable=update_step, args_schema=UpdateStepsToolSchema[DynamicStep])
 
-        return [
+        self.tools = [
             tool(get_scenario),
             tool(delete_step),
             insert_step_tool,
             update_step_tool,
         ]
-
-
-# ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
 class DeleteStepToolSchema(BaseModel):
@@ -49,13 +45,13 @@ class DeleteStepToolSchema(BaseModel):
 class InsertStepToolSchema[StepT: Step[Any]](BaseModel):
     step_after_id: str | None = Field(
         default=None,
-        description="ID шага, после которого нужно вставить Шаг, или None для вставки в конец.",
+        description="ID шага, после которого нужно вставить новый Шаг, или None для вставки в конец.",
     )
     step: StepT = Field(description="Новый Шаг для вставки.")
 
 
 class InsertStepsToolSchema[StepT: Step[Any]](BaseModel):
-    steps: list[InsertStepToolSchema[StepT]] = Field(description="Список шагов для вставки.")
+    steps: list[InsertStepToolSchema[StepT]] = Field(description="Список Шагов для вставки.")
 
 
 class UpdateStepToolSchema[StepT: Step[Any]](BaseModel):
@@ -64,13 +60,15 @@ class UpdateStepToolSchema[StepT: Step[Any]](BaseModel):
 
 
 class UpdateStepsToolSchema[StepT: Step[Any]](BaseModel):
-    steps: list[UpdateStepToolSchema[StepT]] = Field(description="Список шагов для обновления.")
+    steps: list[UpdateStepToolSchema[StepT]] = Field(description="Список Шагов для обновления.")
 
 
 LOG_PATTERN = "[%s] -- %s"
 
 
-def get_scenario(rtm: ToolRuntime[None, AgentState]) -> Command[Any]:
+def get_scenario(
+    rtm: ToolRuntime[None, AgentState],
+) -> Command[Any]:
     """Получить текущее актуальное состояние Сценария с порядковыми номерами шагов."""
 
     response = rtm.state.response.model_copy(deep=True)
@@ -85,7 +83,10 @@ def get_scenario(rtm: ToolRuntime[None, AgentState]) -> Command[Any]:
     )
 
 
-def delete_step(rtm: ToolRuntime[None, AgentState], steps: list[DeleteStepToolSchema]) -> Command[Any]:
+def delete_step(
+    rtm: ToolRuntime[None, AgentState],
+    steps: list[DeleteStepToolSchema],
+) -> Command[Any]:
     """Удалить Шаги из Сценария по их ids."""
 
     response = rtm.state.response.model_copy(deep=True)
@@ -116,7 +117,8 @@ def delete_step(rtm: ToolRuntime[None, AgentState], steps: list[DeleteStepToolSc
 
 
 def insert_step(
-    rtm: ToolRuntime[None, AgentState], steps: list[InsertStepToolSchema[Step[str]]]
+    rtm: ToolRuntime[None, AgentState],
+    steps: list[InsertStepToolSchema[Step[str]]],
 ) -> Command[Any]:
     "Добавить Шаги в Сценарий после указанных id Шагов."
 
@@ -165,7 +167,8 @@ def insert_step(
 
 
 def update_step(
-    rtm: ToolRuntime[None, AgentState], steps: list[UpdateStepToolSchema[Step[str]]]
+    rtm: ToolRuntime[None, AgentState],
+    steps: list[UpdateStepToolSchema[Step[str]]],
 ) -> Command[Any]:
     "Изменить существующие Шаги Сценария."
 

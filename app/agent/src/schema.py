@@ -2,7 +2,7 @@
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
-import logging
+# import logging
 import operator
 import uuid
 from typing import Annotated, Self
@@ -11,7 +11,7 @@ from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remai
 from langgraph.graph import add_messages
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
-LOGGER = logging.getLogger(__name__)
+# LOGGER = logging.getLogger(__name__)
 
 
 class Step[ActionT: str](BaseModel):
@@ -88,9 +88,9 @@ class AgentResponse(BaseModel):
         for i, s in enumerate(self.scenario.steps):
             if not s.id:
                 continue
-            if s.id in indexes:
-                LOGGER.warning("Обнаружен дубликат id Шага '%s' (позиции %d и %d).", s.id, indexes[s.id], i)
-                continue
+            # if s.id in indexes:
+            #     LOGGER.warning("Обнаружен дубликат id Шага '%s' (позиции %d и %d).", s.id, indexes[s.id], i)
+            #     continue
             indexes[s.id] = i
         self._steps_indexes = indexes
 

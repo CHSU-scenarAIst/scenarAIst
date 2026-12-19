@@ -30,7 +30,7 @@ class QdrantStorage:
         self._stores: dict[str, QdrantVectorStore] = {}
         self._closed = False
         self._manifest_path = self._path.with_name(f"{self._path.name}.index.json")
-        self.manifest = self._read_manifest()
+        self._manifest = self._read_manifest()
 
     def close(self) -> None:
         self._client.close()
@@ -53,7 +53,7 @@ class QdrantStorage:
     def save_manifest(self) -> None:
         self._manifest_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self._manifest_path.with_suffix(self._manifest_path.suffix + ".tmp")
-        content = json.dumps(self.manifest, ensure_ascii=False, indent=2) + "\n"
+        content = json.dumps(self._manifest, ensure_ascii=False, indent=2) + "\n"
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(self._manifest_path)
 
@@ -63,11 +63,23 @@ class QdrantStorage:
     def is_empty_exists(self, name: str) -> bool:
         return self._client.count(collection_name=name, exact=True).count == 0
 
+    def get_collections(self) -> dict[str, Any]:
+        collections = self._manifest["collections"]
+        if not isinstance(collections, dict):
+            raise ValueError("Некорректная структура манифеста: collections.")
+        return collections
+
     def get_current_hash(self) -> str:
-        return str(self.manifest["collections"].get("current_hash", ""))
+        collections = self._manifest["collections"]
+        if not isinstance(collections, dict):
+            return ""
+        return str(collections.get("current_hash", ""))
 
     def get_collection_name(self, collection_key: str) -> str:
-        return str(self.manifest["collections"].get(collection_key, ""))
+        collections = self._manifest["collections"]
+        if not isinstance(collections, dict):
+            return ""
+        return str(collections.get(collection_key, ""))
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
         exists = self._client.collection_exists(name)

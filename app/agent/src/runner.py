@@ -6,10 +6,13 @@ import json
 import logging
 from typing import TYPE_CHECKING
 
+from app.agent.src.agent import ScenarAIstAgent
+from app.agent.src.model import AgentModelBuilder
+
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-    from app.agent.src.agent import ScenarAIstAgent
+    from app.agent.src.config import AppConfig
 
 
 LOGGER = logging.getLogger(__name__)
@@ -71,12 +74,9 @@ class AgentRunner:
         self._task = asyncio.create_task(self._initialize(application))
         return self._current
 
-    async def _initialize(self, application: FastAPI) -> None:
+    async def _initialize(self, app: FastAPI) -> None:
         """Загрузить конфиг, собрать модель и агента."""
         try:
-            from app.agent.src.agent import ScenarAIstAgent  # noqa: PLC0415
-            from app.agent.src.model import AgentModel  # noqa: PLC0415
-
             self.publish(
                 {
                     "status": "starting",
@@ -87,9 +87,12 @@ class AgentRunner:
                 }
             )
 
-            config = application.state.config
-            model = AgentModel()
-            model.build()
+            cfg: AppConfig = app.state.config
+            model = AgentModelBuilder(
+                chat_cfg=cfg.completion,
+                embed_cfg=cfg.embeddings,
+                on_progress=None,
+            )
 
             self.publish(
                 {
@@ -101,11 +104,17 @@ class AgentRunner:
                 }
             )
 
-            agent = ScenarAIstAgent(model)
+            agent = ScenarAIstAgent(
+                retrievers=model.retrievers,
+                actions=cfg.actions,
+                system_prompt=cfg.completion.system_prompt,
+                chat=model.chat,
+                max_chat_invokes=cfg.completion.max_chat_invokes,
+            )
             agent.build()
 
             self._agent = agent
-            application.state.agent = agent
+            app.state.agent = agent
 
             self.publish(
                 {

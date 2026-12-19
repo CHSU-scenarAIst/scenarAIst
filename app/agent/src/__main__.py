@@ -33,16 +33,15 @@ def main() -> int:
     LOGGER.info("\n%s\n%s\n%s", blank_line, "=== Запуск СценарИИста ===", blank_line)
 
     try:
-        config_path = "config.yaml"
-        config = AppConfig.from_file(config_path)
-        LOGGER.info("Конфигурация загружена: %s", config_path)
+        cfg = AppConfig.from_file()
+        LOGGER.info("Конфигурация загружена.\n%s", cfg.model_dump_json())
     except Exception as e:
         LOGGER.exception("Критическая ошибка загрузки конфигурации.", exc_info=e)
         return -1
 
-    app = create_app(config)
+    app = create_app(cfg)
 
-    backend_cfg = config.backend
+    backend_cfg = cfg.backend
     uvicorn.run(
         app,
         host=backend_cfg.host,
@@ -52,7 +51,7 @@ def main() -> int:
     return 0
 
 
-def create_app(config: AppConfig) -> FastAPI:
+def create_app(cfg: AppConfig) -> FastAPI:
     """Создать ASGI-приложение и связать его компоненты."""
     runner = AgentRunner()
 
@@ -72,12 +71,12 @@ def create_app(config: AppConfig) -> FastAPI:
         version=__version__,
         lifespan=lifespan,
     )
-    app.state.config = config
+    app.state.config = cfg
     app.state.runner = runner
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=config.backend.cors_origins_list,
+        allow_origins=cfg.backend.cors_origins_list,
         allow_methods=["*"],
         allow_headers=["*"],
     )

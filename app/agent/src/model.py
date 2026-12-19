@@ -3,47 +3,54 @@
 ! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
-import logging
 from typing import TYPE_CHECKING, Protocol
 
 from langchain_gigachat import GigaChat
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-from app.agent.src.config import AppConfig, CompletionConfig, EmbeddingConfig, Providers
+from app.agent.src.config import CompletionConfig, EmbeddingConfig, Providers
+from app.agent.src.storage import QdrantStorage
 from app.agent.src.vec_db import ProgressCallback, VectorStoreBuilder
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
     from langchain.embeddings import Embeddings
+    from langchain_core.retrievers import BaseRetriever
 
-LOGGER = logging.getLogger(__name__)
 
-
-class AgentModel:
+class AgentModelBuilder:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
-    def build(self, cfg: AppConfig, on_progress: ProgressCallback | None = None) -> None:
+    retrievers: list[BaseRetriever]
+    chat: BaseChatModel
+
+    def __init__(
+        self,
+        chat_cfg: CompletionConfig,
+        embed_cfg: EmbeddingConfig | None = None,
+        on_progress: ProgressCallback | None = None,
+    ) -> None:
         """Собрать модель ИИ."""
+        self.chat = CHAT_FACTORIES[chat_cfg.provider.strip().lower()](chat_cfg)
+        self.retrievers = []
+        if embed_cfg is not None and embed_cfg.collections:
+            provider = embed_cfg.provider.value.strip().lower()
 
-        # * Векторное хранилище эмбеддингов документов.
-        self.vector_store: VectorStoreBuilder | None = None
+            embed = EMBEDDING_FACTORIES[provider](embed_cfg)
+            dimension = len(embed.embed_query("ScenarAIst dimension check"))
+            if dimension != embed_cfg.dim:
+                raise ValueError(f"Размерность '{embed_cfg.dim}', ожидалось {dimension}.")
 
-        # * Модель ИИ генерации.
-        self.chat = CHAT_FACTORIES[cfg.completion.provider.strip().lower()](self.chat_cfg)
-        if cfg.embeddings and cfg.embeddings.collections:
-            provider = cfg.embeddings.provider.value.strip().lower()
-            base_url = cfg.embeddings.base_url or ""
-            model = cfg.embeddings.model or ""
-            db_path = cfg.embeddings.db_path
-            dim = cfg.embeddings.dim
-            collections = cfg.embeddings.collections
-
-            embeddings = EMBEDDING_FACTORIES[provider](cfg.embeddings)
-            embedding_id = "|".join((provider, base_url, model, str(dim)))
-            db = VectorStoreBuilder(embedding_id, on_progress)
-            db.build(db_path, embeddings, dim, collections)
-            self.vector_store = db
+            embedding_id = "|".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
+            storage = QdrantStorage(path=embed_cfg.db_path, embeddings=embed, vector_size=embed_cfg.dim)
+            db = VectorStoreBuilder(
+                embedding_id=embedding_id,
+                collections=embed_cfg.collections,
+                storage=storage,
+                on_progress=on_progress,
+            )
+            self.retrievers = db.retrievers
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации
@@ -86,7 +93,7 @@ def _create_openai_embeddings(cfg: EmbeddingConfig) -> Embeddings:
     return OpenAIEmbeddings(
         api_key=cfg.api_key,
         base_url=cfg.base_url,
-        model=cfg.model or "",
+        model=cfg.model,
         dimensions=cfg.dim,
         chunk_size=cfg.batch_size,
         timeout=cfg.timeout,
@@ -118,7 +125,7 @@ def _create_sentence_transformer_embeddings(cfg: EmbeddingConfig) -> Embeddings:
 """Машина состояний фабрики чата в функциональном стиле."""
 CHAT_FACTORIES: dict[str, ICreateChat] = {
     Providers.OPENAI.value: _create_openai_compatible_chat,
-    # Providers.GIGACHAT.value: _create_gigachat_chat,
+    Providers.GIGACHAT.value: _create_gigachat_chat,
 }
 
 """Машина состояний фабрики эмбеддингов в функциональном стиле."""

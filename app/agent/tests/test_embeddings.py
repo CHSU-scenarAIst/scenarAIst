@@ -5,10 +5,9 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
-from app.agent.src.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings
+from app.agent.src.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings  # type: ignore[import-untyped]
 
-from app.agent.src.model import EmbeddingConfig, Providers
-from app.agent.src.vec_db import CollectionConfig
+from app.agent.src.config import CollectionConfig, EmbeddingConfig, Providers
 from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:

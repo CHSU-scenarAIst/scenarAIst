@@ -19,7 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _get_runner(request: Request) -> AgentRunner:
-    return request.app.state.runner
+    return request.app.state.runner  # type: ignore[no-any-return]
 
 
 RunnerDep = Annotated[AgentRunner, Depends(_get_runner)]

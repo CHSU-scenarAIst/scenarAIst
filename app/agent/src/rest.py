@@ -10,10 +10,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from app.agent.src.deps import AgentDep, RunnerDep
+
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
-
-    from app.agent.src.deps import AgentDep, RunnerDep
 
 
 BACKEND = APIRouter(prefix="/backend", tags=["backend"])

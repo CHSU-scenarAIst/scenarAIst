@@ -3,11 +3,12 @@
 """
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -69,14 +70,17 @@ SCENARIOS = APIRouter(prefix="/scenarios", tags=["scenarios"])
 @SCENARIOS.post("/generate")
 async def generate_scenario(
     request: CreateScenarioRequest,
+    http_request: Request,
     agent: AgentDep,
 ) -> str:
-    """Сгенерировать новый сценарий через агента."""
-    return agent.invoke(
-        task=request.task.strip(),
-        min_steps=request.min_steps,
-        instruct=request.instruct,
-    )
+    """Сгенерировать сценарий, не блокируя event loop FastAPI."""
+    async with http_request.app.state.agent_lock:
+        return await run_in_threadpool(
+            agent.invoke,
+            task=request.task.strip(),
+            min_steps=request.min_steps,
+            instruct=request.instruct,
+        )
 
 
 class CreateScenarioRequest(BaseModel):
@@ -97,11 +101,10 @@ class CreateScenarioRequest(BaseModel):
 
 
 class ProgressEvent(BaseModel):
-    """TODO Событие прогресса инициализации бэкенда (SSE)."""
+    """Событие статуса инициализации бэкенда (SSE)."""
 
-    status: str = Field(description="Статус: idle / starting / ready / failed.")
-    stage: str = Field(description="Текущий этап инициализации.")
-    message: str = Field(description="Человекочитаемое сообщение.")
-    current: int = Field(default=0, description="Текущий шаг.")
-    total: int = Field(default=0, description="Общее число шагов.")
-    error: str | None = Field(default=None, description="Текст ошибки (при status=failed).")
+    status: Literal["idle", "starting", "ready", "failed"] = Field(
+        description="Текущий статус backend.",
+    )
+    message: str = Field(description="Сообщение для отображения клиенту.")
+    error: str | None = Field(default=None, description="Текст ошибки при status=failed.")

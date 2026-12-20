@@ -27,8 +27,8 @@ async def health(runner: RunnerDep) -> dict[str, object]:
 
 @BACKEND.post("/retry")
 async def retry_backend(
-    runner: RunnerDep,
     request: Request,
+    runner: RunnerDep,
 ) -> dict[str, object]:
     """Повторить инициализацию после предыдущей ошибки."""
     return runner.start(request.app)

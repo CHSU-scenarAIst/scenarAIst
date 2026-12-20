@@ -63,9 +63,21 @@ class VectorStoreBuilder:
             config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
             collection_key = str(cfg.path.expanduser().resolve())
             collection_name = self._storage.get_collection_name(collection_key)
+            if not collection_name:
+                collection_name = (
+                    "collection_"
+                    + hashlib.sha256(collection_key.encode("utf-8")).hexdigest()[:12]
+                    + "_"
+                    + config_hash[:16]
+                )
             exists = self._storage.collection_exists(collection_name)
-            is_empty_exists = self._storage.is_empty_exists(collection_name)
-            needs_reindex = self._storage.get_current_hash() != config_hash or not exists or is_empty_exists
+            is_empty_exists = self._storage.is_empty_exists(collection_name) if exists else False
+            needs_reindex = (
+                not collection_name
+                or self._storage.get_current_hash() != config_hash
+                or not exists
+                or is_empty_exists
+            )
             if needs_reindex:
                 collection_name = self._reindex(cfg, config_hash, collection_name, files)
                 processed += 1

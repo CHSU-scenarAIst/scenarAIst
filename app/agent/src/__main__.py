@@ -2,6 +2,7 @@
 Command-line entry point for the ScenarAIst FastAPI backend.
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -73,6 +74,7 @@ def create_app(cfg: AppConfig) -> FastAPI:
     )
     app.state.config = cfg
     app.state.runner = runner
+    app.state.agent_lock = asyncio.Lock()
 
     app.add_middleware(
         CORSMiddleware,

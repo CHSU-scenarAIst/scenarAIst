@@ -2,29 +2,29 @@
 // TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/i18n-helper";
+import { useI18n } from "../i18n/i18n-helper";
 
 export function ViewResponse({
   // * Текст ответа.
   answer,
-  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`, `textareaRef`, `onCopyRequested`
-  language,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации `textareaRef`, `onCopyRequested`
   textareaRef,
   onCopyRequested,
 }: Readonly<ViewResponseProps>): React.JSX.Element {
+  const { t } = useI18n();
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-7 min-h-7 items-center justify-between border border-[#ccc] bg-[#f2f2f2] pl-2 pr-1">
         <span className="text-sm font-bold text-[#111]">
-          {tr("Response.Title", language)}
+          {t("Response.Title")}
         </span>
         <button
           type="button"
           className="cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-sm leading-tight text-[#222] hover:border-[#bdbdbd] hover:bg-[#e0e0e0]"
           onClick={onCopyRequested}
-          title={tr("Query.Copy.Tip", language)}
+          title={t("Query.Copy.Tip")}
         >
-          {tr("Query.Copy.Text", language)}
+          {t("Query.Copy.Text")}
         </button>
       </div>
 
@@ -34,7 +34,7 @@ export function ViewResponse({
         value={answer}
         readOnly
         wrap="soft"
-        aria-label={tr("Response.Title", language)}
+        aria-label={t("Response.Title")}
       />
     </section>
   );
@@ -46,7 +46,7 @@ interface ViewResponseProps {
   answer: string;
   onCopyRequested: () => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-  language: Language;
+
 }
 
 export function scrollResponseBy(

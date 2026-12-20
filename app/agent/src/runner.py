@@ -6,6 +6,8 @@ import json
 import logging
 from typing import TYPE_CHECKING
 
+from starlette.concurrency import run_in_threadpool
+
 from app.agent.src.agent import ScenarAIstAgent
 from app.agent.src.model import AgentModelBuilder
 
@@ -19,16 +21,13 @@ LOGGER = logging.getLogger(__name__)
 
 
 class AgentRunner:
-    """Управление жизненным циклом агента и SSE-рассылкой прогресса."""
+    """Управление жизненным циклом агента и SSE-рассылкой статуса."""
 
     def __init__(self) -> None:
         self._agent: ScenarAIstAgent | None = None
         self._current: dict[str, object] = {
             "status": "idle",
-            "stage": "waiting",
             "message": "Ожидание запуска.",
-            "current": 0,
-            "total": 0,
         }
         self._subscribers: set[asyncio.Queue[str]] = set()
         self._task: asyncio.Task[None] | None = None
@@ -58,37 +57,32 @@ class AgentRunner:
         self._subscribers.discard(subscriber)
 
     def start(self, app: FastAPI) -> dict[str, object]:
-        """Запустить инициализацию (без блокировки)."""
+        """Запустить инициализацию (без блокировки event loop)."""
         if self._current["status"] in {"starting", "ready"}:
             return self._current
 
         self.publish(
             {
                 "status": "starting",
-                "stage": "configuration",
-                "message": "Чтение config.yaml и проверка конфигурации.",
-                "current": 0,
-                "total": 0,
+                "message": "Инициализация backend запущена.",
             }
         )
         self._task = asyncio.create_task(self._init(app))
         return self._current
 
     async def _init(self, app: FastAPI) -> None:
-        """Загрузить конфиг, собрать модель и агента."""
+        """Загрузить модель и собрать агента вне event loop."""
         try:
             self.publish(
                 {
                     "status": "starting",
-                    "stage": "collections",
-                    "message": "Конфигурация прочитана. Подготовка модели и коллекций.",
-                    "current": 0,
-                    "total": 0,
+                    "message": "Подготовка модели и коллекций.",
                 }
             )
 
             cfg: AppConfig = app.state.config
-            model = AgentModelBuilder(
+            model = await run_in_threadpool(
+                AgentModelBuilder,
                 chat_cfg=cfg.completion,
                 embed_cfg=cfg.embeddings,
                 on_progress=None,
@@ -97,10 +91,7 @@ class AgentRunner:
             self.publish(
                 {
                     "status": "starting",
-                    "stage": "agent",
-                    "message": "Сборка графа и инструментов агента.",
-                    "current": 0,
-                    "total": 0,
+                    "message": "Сборка агента.",
                 }
             )
 
@@ -111,7 +102,7 @@ class AgentRunner:
                 chat=model.chat,
                 max_chat_invokes=cfg.completion.max_chat_invokes,
             )
-            agent.build()
+            await run_in_threadpool(agent.build)
 
             self._agent = agent
             app.state.agent = agent
@@ -119,10 +110,7 @@ class AgentRunner:
             self.publish(
                 {
                     "status": "ready",
-                    "stage": "ready",
                     "message": "Backend готов к работе.",
-                    "current": 1,
-                    "total": 1,
                 }
             )
             LOGGER.info("FastAPI backend готов принимать запросы.")
@@ -132,11 +120,8 @@ class AgentRunner:
             self.publish(
                 {
                     "status": "failed",
-                    "stage": "failed",
                     "message": "Не удалось запустить backend.",
                     "error": str(error),
-                    "current": 0,
-                    "total": 0,
                 }
             )
 

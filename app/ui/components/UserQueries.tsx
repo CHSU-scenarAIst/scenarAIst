@@ -3,7 +3,7 @@
 
 import type React from "react";
 import { useEffect, useRef } from "react";
-import { type Language, tr } from "../i18n/i18n-helper";
+import { useI18n } from "../i18n/i18n-helper";
 
 export function UserQueries({
   // * Список пользовательских задач.
@@ -16,11 +16,11 @@ export function UserQueries({
   onUpdateQuery,
   // * Сигнал запроса запуска обработки.
   onRunRequested,
-  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`, `lastInputRef`, `isBusy`
-  language,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации `lastInputRef`, `isBusy`
   lastInputRef,
   isBusy,
 }: Readonly<UserQueriesProps>): React.JSX.Element {
+  const { t } = useI18n();
   // * Ссылка на контейнер списка для автоматической прокрутки.
   const listRef = useRef<HTMLDivElement | null>(null);
   // * Признак автоматического фокуса последнего поля.
@@ -46,7 +46,7 @@ export function UserQueries({
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sm border border-[#ccc] bg-white">
       <div className="flex h-7 min-h-7 items-center justify-between border-b border-[#ccc] bg-[#f2f2f2] px-2">
         <span className="text-sm font-bold text-[#111]">
-          {tr("Query.Title", language)}
+          {t("Query.Title")}
         </span>
         <span className="tabular-nums text-[#555]">{queryCount}</span>
       </div>
@@ -73,7 +73,7 @@ export function UserQueries({
               type="button"
               className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-[#333] hover:bg-[#ececec] disabled:cursor-wait disabled:opacity-60"
               onClick={() => onRemoveQuery(query.uid)}
-              title={tr("Query.Delete.Tip", language)}
+              title={t("Query.Delete.Tip")}
               disabled={isBusy}
             >
               ✕
@@ -87,19 +87,19 @@ export function UserQueries({
           type="button"
           className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
           onClick={onAddQuery}
-          title={tr("Query.Add.Tip", language)}
+          title={t("Query.Add.Tip")}
           disabled={isBusy}
         >
-          {tr("Query.Add.Text", language)}
+          {t("Query.Add.Text")}
         </button>
         <button
           type="button"
           className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
           onClick={onRunRequested}
-          title={tr("Query.Send.Tip", language)}
+          title={t("Query.Send.Tip")}
           disabled={isBusy || queryCount === 0}
         >
-          {isBusy ? "…" : tr("Query.Send.Text", language)}
+          {isBusy ? "…" : t("Query.Send.Text")}
         </button>
       </div>
     </section>
@@ -141,7 +141,7 @@ interface UserQueriesProps {
   onRemoveQuery: (uid: string) => void;
   onUpdateQuery: (uid: string, text: string) => void;
   onRunRequested: () => void;
-  language: Language;
+
   lastInputRef: React.RefObject<HTMLInputElement | null>;
   isBusy: boolean;
 }

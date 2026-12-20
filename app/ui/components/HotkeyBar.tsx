@@ -2,7 +2,7 @@
 // TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/i18n-helper";
+import { useI18n } from "../i18n/i18n-helper";
 import { useEffect, useMemo } from "react";
 
 // * Отображает подсказки сочетаний горячих клавиш и регистрирует их обработчики.
@@ -30,90 +30,90 @@ export function HotkeyBar({
   onScrollUp,
   // * Обработчик события прокрутки вниз.
   onScrollDown,
-  language,
 }: Readonly<HotkeyBarProps>): React.JSX.Element {
+  const { t } = useI18n();
   const bindings = useMemo<HotkeyBinding[]>(
     () => [
       {
         key: "Space",
         view: "^Space",
-        label: tr("Hotkeys.Send", language),
+        label: t("Hotkeys.Send"),
         handler: onSend,
         withModifier: true,
       },
       {
         key: "KeyV",
         view: "^V",
-        label: tr("Hotkeys.Insert", language),
+        label: t("Hotkeys.Insert"),
         handler: onPaste,
         withModifier: true,
       },
       {
         key: "KeyM",
         view: "^M",
-        label: tr("Hotkeys.Mode", language),
+        label: t("Hotkeys.Mode"),
         handler: onMode,
         withModifier: true,
       },
       {
         key: "KeyC",
         view: "^C",
-        label: tr("Hotkeys.Copy", language),
+        label: t("Hotkeys.Copy"),
         handler: onCopy,
         withModifier: true,
       },
       {
         key: "KeyS",
         view: "^S",
-        label: tr("Hotkeys.Save", language),
+        label: t("Hotkeys.Save"),
         handler: onSave,
         withModifier: true,
       },
       {
         key: "KeyE",
         view: "^E",
-        label: tr("Hotkeys.New", language),
+        label: t("Hotkeys.New"),
         handler: onAdd,
         withModifier: true,
       },
       {
         key: "KeyD",
         view: "^D",
-        label: tr("Hotkeys.Delete", language),
+        label: t("Hotkeys.Delete"),
         handler: onDelete,
         withModifier: true,
       },
       {
         key: "KeyL",
         view: "^L",
-        label: tr("Hotkeys.Load", language),
+        label: t("Hotkeys.Load"),
         handler: onLoad,
         withModifier: true,
       },
       {
         key: "KeyQ",
         view: "^Q",
-        label: tr("Hotkeys.Exit", language),
+        label: t("Hotkeys.Exit"),
         handler: onExit,
         withModifier: true,
       },
       {
         key: "ArrowUp",
         view: "↑",
-        label: tr("Hotkeys.Scroll.Up", language),
+        label: t("Hotkeys.Scroll.Up"),
         handler: onScrollUp,
         withModifier: false,
       },
       {
         key: "ArrowDown",
         view: "↓",
-        label: tr("Hotkeys.Scroll.Down", language),
+        label: t("Hotkeys.Scroll.Down"),
         handler: onScrollDown,
         withModifier: false,
       },
     ],
     [
-      language,
+      t,
       onAdd,
       onCopy,
       onDelete,
@@ -181,7 +181,6 @@ interface HotkeyBarProps {
   onCopy: () => void;
   onScrollUp: () => void;
   onScrollDown: () => void;
-  language: Language;
 }
 
 interface HotkeyBinding {

@@ -1,6 +1,4 @@
-import type { BaseTranslation } from "../i18n-types.js";
-
-const ru: BaseTranslation = {
+const ru = {
   "Main.Title": "СценарИИст",
   "Response.Title": "Ответы LLM",
   "Query.Count": "Запросов",
@@ -19,7 +17,7 @@ const ru: BaseTranslation = {
   "Hotkeys.Scroll.Down": "Вниз",
   "Hotkeys.New": "Новая задача",
   "Hotkeys.Delete": "Удалить последнюю задачу",
-  "Hotkeys.Load": "Загрузить задачи из файла",
+  "Hotkeys.Load": "Загрузить задачи или сценарий",
   "Hotkeys.Exit": "Выход",
   "Mode.CreateOne": "Вопрос–ответ",
   "Mode.CreateSome": "Массовое создание",
@@ -32,14 +30,15 @@ const ru: BaseTranslation = {
   "Query.Copy.Tip": "Копировать ответ LLM",
   "Backend.Startup.Title": "Подключение к backend",
   "Backend.Startup.FailedTitle": "Не удалось запустить backend",
-  "Backend.Startup.Stage.configuration": "Чтение файла конфигурации",
-  "Backend.Startup.Stage.collections": "Обработка коллекций документов",
-  "Backend.Startup.Stage.agent": "Сборка агента",
-  "Backend.Startup.InProgress": "Выполняется",
-  "Backend.Startup.CollectionsProgress": "Обработка коллекций",
   "Backend.Startup.Retry": "Повторить",
+  "Backend.Startup.Waiting": "Ожидание подключения к backend...",
+  "Backend.Startup.Reconnect": "Подключиться сейчас",
+  "Backend.Startup.RetryIn": "Повторное подключение через {{seconds}} с",
+  "Backend.Startup.Retrying": "Повторная инициализация backend...",
+  "Scenario.Save.Failed": "Не удалось сохранить сценарий",
+  "Scenario.Read.Failed": "Не удалось прочитать сценарий",
   "Dialog.Yes": "Да",
   "Dialog.No": "Нет",
-} satisfies BaseTranslation;
+} as const;
 
 export default ru;

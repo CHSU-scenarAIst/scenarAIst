@@ -2,7 +2,7 @@
 // TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/i18n-helper";
+import { useI18n, type TranslationKey } from "../i18n/i18n-helper";
 
 // * Отображает состояние приложения.
 export function StatusBar({
@@ -10,11 +10,10 @@ export function StatusBar({
   currentMode,
   // * Текущее число запросов.
   queryCount,
-  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`
-  language,
 }: Readonly<StatusBarProps>): React.JSX.Element {
-  const modeText = `${tr("Hotkeys.Mode", language)}: ${tr(currentMode, language)}`;
-  const queryText = `${tr("Query.Count", language)}: ${queryCount}`;
+  const { t } = useI18n();
+  const modeText = `${t("Hotkeys.Mode")}: ${t(currentMode)}`;
+  const queryText = `${t("Query.Count")}: ${queryCount}`;
   const text = `${modeText}   |   ${queryText}`;
 
   return (
@@ -27,7 +26,7 @@ export function StatusBar({
 // ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 interface StatusBarProps {
-  currentMode: string;
+  currentMode: TranslationKey;
   queryCount: number;
-  language: Language;
+
 }

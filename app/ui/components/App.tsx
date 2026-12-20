@@ -7,10 +7,20 @@ import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
-import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
-import { type Language, tr } from "../i18n/i18n-helper";
+import { type BackendStartupConnection, type BackendStartupProgress, useBackend } from "../hooks/useBackend";
+import { I18nProvider, useI18n, type Language, type TranslationKey } from "../i18n/i18n-helper";
+import { readLinesFromFile, readScenario, saveScenarioFile } from "../services/scenarioFiles";
 
 export function App(): React.JSX.Element {
+  return (
+    <I18nProvider>
+      <AppContent />
+    </I18nProvider>
+  );
+}
+
+function AppContent(): React.JSX.Element {
+  const { language, setLanguage, t } = useI18n();
   // * HTTP-клиент для взаимодействия с FastAPI backend.
   const backend = useBackend();
 
@@ -18,18 +28,18 @@ export function App(): React.JSX.Element {
   const [currentMode, setCurrentMode] = useState<number>(0);
   // * Текущий ответ агента.
   const [currentResponse, setCurrentResponse] = useState<string>("");
+  const [scenarioName, setScenarioName] = useState<string | null>(null);
   // * Список пользовательских запросов.
   const [queries, setQueries] = useState<QueryItem[]>([]);
-  // * Состояние этапов запуска backend.
+  // * Состояние подключения и запуска backend.
   const [backendReady, setBackendReady] = useState<boolean>(false);
   const [backendProgress, setBackendProgress] =
-    useState<BackendStartupProgress>({
+    useState<BackendStartupProgress>(() => ({
       status: "idle",
-      stage: "waiting",
-      message: "Подключение к backend...",
-      current: 0,
-      total: 0,
-    });
+      message: t("Backend.Startup.Waiting"),
+    }));
+
+  const backendConnectionRef = useRef<BackendStartupConnection | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +48,7 @@ export function App(): React.JSX.Element {
         setBackendProgress(progress);
       }
     });
+    backendConnectionRef.current = connection;
 
     void connection.ready.then(() => {
       if (active) {
@@ -48,14 +59,15 @@ export function App(): React.JSX.Element {
     return () => {
       active = false;
       connection.close();
+      if (backendConnectionRef.current === connection) {
+        backendConnectionRef.current = null;
+      }
     };
   }, [backend]);
-  // * Текущий язык интерфейса.
-  const [language, setLanguage] = useState<Language>("ru");
-
   useEffect(() => {
-    document.title = tr("Main.Title", language);
-  }, [language]);
+    document.title = t("Main.Title");
+    document.documentElement.lang = language;
+  }, [language, t]);
   // * Признак выполняющегося запроса к backend.
   const [isBusy, setIsBusy] = useState<boolean>(false);
   // * Состояние диалога подтверждения выхода.
@@ -113,6 +125,7 @@ export function App(): React.JSX.Element {
   // * Очистить ответ агента и список задач (эквивалент clear).
   const clearAll = useCallback((): void => {
     setCurrentResponse("");
+    setScenarioName(null);
     // * Очистить список задач (замена clear из компонента UserQueries).
     setQueries([]);
   }, []);
@@ -192,19 +205,17 @@ export function App(): React.JSX.Element {
   }, [addQuery, backend]);
 
   // * Сохранить текущий ответ как JSON-файл.
-  const saveAsJson = useCallback((): void => {
-    const blob = new Blob([currentResponse], {
-      type: "application/json;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${makeUid()}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-  }, [currentResponse, makeUid]);
+  const saveAsJson = useCallback(async (): Promise<void> => {
+    if (!currentResponse.trim()) return;
+
+    try {
+      await saveScenarioFile(currentResponse, scenarioName ?? makeUid());
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      const details = error instanceof Error ? error.message : String(error);
+      window.alert(t("Scenario.Save.Failed") + ": " + details);
+    }
+  }, [currentResponse, makeUid, scenarioName, t]);
 
   // * Прокрутить область ответа агента на заданное число пикселей.
   const scrollResponse = useCallback((delta: number): void => {
@@ -213,7 +224,7 @@ export function App(): React.JSX.Element {
 
   // * Отправить одну задачу в FastAPI backend.
   const processSingleQuery = useCallback(
-    async (query: QueryItem): Promise<void> => {
+    async (query: QueryItem): Promise<{ uid: string; response: string }> => {
       const parsed = backend.readAsCSV(query.text.trim());
       const response = await backend.createOne(
         query.uid,
@@ -222,8 +233,7 @@ export function App(): React.JSX.Element {
         parsed.instruct,
       );
 
-      setQueries((current) => current.filter((item) => item.uid !== query.uid));
-      setCurrentResponse(response);
+      return { uid: query.uid, response };
     },
     [backend],
   );
@@ -243,8 +253,33 @@ export function App(): React.JSX.Element {
 
     setIsBusy(true);
     try {
-      for (const query of targets) {
-        await processSingleQuery(query);
+      const results = await Promise.allSettled(targets.map(processSingleQuery));
+      const completed = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+
+      if (completed.length > 0) {
+        const completedIds = new Set(completed.map((item) => item.uid));
+        setQueries((current) =>
+          current.filter((query) => !completedIds.has(query.uid)),
+        );
+        setScenarioName(null);
+      }
+
+      if (completed.length > 0) {
+        setCurrentResponse(completed[completed.length - 1].response);
+      }
+
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed?.status === "rejected") {
+        const message =
+          failed.reason instanceof Error
+            ? failed.reason.message
+            : "Неизвестная ошибка";
+        setCurrentResponse((current) =>
+          (completed.length > 0 ? current + "\n\n" : "") +
+          "Не удалось обработать одну из задач: " + message,
+        );
       }
     } catch (error) {
       const message =
@@ -262,22 +297,29 @@ export function App(): React.JSX.Element {
       event.target.value = "";
       if (!file) return;
 
-      const contents = await file.text();
-      const lines = contents
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
+      try {
+        if (file.name.toLowerCase().endsWith(".json")) {
+          setCurrentResponse(await readScenario(file));
+          setScenarioName(file.name.slice(0, -5));
+          return;
+        }
 
-      if (lines.length === 0) return;
+        const lines = await readLinesFromFile(file);
+        if (lines.length === 0) return;
 
-      const loadedQueries = lines.map((text) => ({
-        uid: makeUid(),
-        text,
-      }));
-      setQueries((current) => [...current, ...loadedQueries]);
-      setCurrentMode(1);
+        const loadedQueries = lines.map((text) => ({
+          uid: makeUid(),
+          text,
+        }));
+        setQueries((current) => [...current, ...loadedQueries]);
+        setCurrentMode(1);
+        setScenarioName(null);
+      } catch (error) {
+        const details = error instanceof Error ? error.message : String(error);
+        window.alert(t("Scenario.Read.Failed") + ": " + details);
+      }
     },
-    [makeUid],
+    [makeUid, t],
   );
 
   // * Сменить язык интерфейса.
@@ -285,7 +327,7 @@ export function App(): React.JSX.Element {
     (event: React.ChangeEvent<HTMLSelectElement>): void => {
       setLanguage(event.target.value as Language);
     },
-    [],
+    [setLanguage],
   );
 
   // * Параметры главного окна: исходный размер 1500×700, минимальный 900×500.
@@ -295,7 +337,6 @@ export function App(): React.JSX.Element {
       <StatusBar
         currentMode={MODES[currentMode]}
         queryCount={queries.length}
-        language={language}
       />
 
       <div className="flex justify-end px-1.5 py-1">
@@ -313,7 +354,6 @@ export function App(): React.JSX.Element {
       <div className="flex min-h-0 flex-1 flex-row gap-2 px-1.5">
         <ViewResponse
           answer={currentResponse}
-          language={language}
           textareaRef={responseRef}
           onCopyRequested={() => {
             void copyToClipboard(currentResponse);
@@ -322,7 +362,6 @@ export function App(): React.JSX.Element {
 
         <UserQueries
           queries={queries}
-          language={language}
           isBusy={isBusy}
           lastInputRef={lastInputRef}
           onUpdateQuery={updateQuery}
@@ -338,15 +377,14 @@ export function App(): React.JSX.Element {
         <button
           type="button"
           className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
-          title={tr("Clear.Tip", language)}
+          title={t("Clear.Tip")}
           onClick={clearAll}
         >
-          {tr("Clear.Btn", language)}
+          {t("Clear.Btn")}
         </button>
       </div>
 
       <HotkeyBar
-        language={language}
         onSend={() => {
           void send();
         }}
@@ -367,7 +405,7 @@ export function App(): React.JSX.Element {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".csv,.txt,text/csv,text/plain"
+        accept=".csv,.txt,.json,text/csv,text/plain,application/json"
         hidden
         onChange={(event) => {
           void handleLoadFile(event);
@@ -377,24 +415,18 @@ export function App(): React.JSX.Element {
       {!backendReady && (
         <BackendStartupModal
           progress={backendProgress}
-          language={language}
+          onReconnect={() => backendConnectionRef.current?.reconnect()}
           onRetry={() => {
             setBackendProgress({
               status: "starting",
-              stage: "configuration",
-              message: "Повторная инициализация backend...",
-              current: 0,
-              total: 0,
+              message: t("Backend.Startup.Retrying"),
             });
             void backend.retryBackend().catch((error) => {
               setBackendProgress({
                 status: "failed",
-                stage: "failed",
-                message: "Не удалось повторить запуск backend.",
+                message: t("Backend.Startup.FailedTitle"),
                 error:
                   error instanceof Error ? error.message : "Неизвестная ошибка",
-                current: 0,
-                total: 0,
               });
             });
           }}
@@ -408,7 +440,7 @@ export function App(): React.JSX.Element {
         >
           <div className="min-w-80 rounded-sm border border-[#999] bg-[#f2f2f2] p-4 shadow-xl">
             <div className="mb-4 text-sm font-semibold text-[#111]">
-              {tr("Exit.Question", language)}
+              {t("Exit.Question")}
             </div>
             <div className="flex justify-end gap-2">
               <button
@@ -420,7 +452,7 @@ export function App(): React.JSX.Element {
                   window.close();
                 }}
               >
-                {tr("Dialog.Yes", language)}
+                {t("Dialog.Yes")}
               </button>
               <button
                 type="button"
@@ -428,7 +460,7 @@ export function App(): React.JSX.Element {
                 autoFocus
                 onClick={() => setShowExitDialog(false)}
               >
-                {tr("Dialog.No", language)}
+                {t("Dialog.No")}
               </button>
             </div>
           </div>
@@ -439,7 +471,7 @@ export function App(): React.JSX.Element {
 }
 
 // * Режимы генерации (создать один / создать массово).
-const MODES: Record<number, string> = {
+const MODES: Record<number, TranslationKey> = {
   0: "Mode.CreateOne",
   1: "Mode.CreateSome",
 };

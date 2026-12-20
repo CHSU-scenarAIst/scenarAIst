@@ -31,12 +31,12 @@ function AppContent(): React.JSX.Element {
   const [scenarioName, setScenarioName] = useState<string | null>(null);
   // * Список пользовательских запросов.
   const [queries, setQueries] = useState<QueryItem[]>([]);
-  // * Состояние этапов запуска backend.
+  // * Состояние подключения и запуска backend.
   const [backendReady, setBackendReady] = useState<boolean>(false);
   const [backendProgress, setBackendProgress] =
     useState<BackendStartupProgress>(() => ({
       status: "idle",
-      message: "Ожидание подключения к backend...",
+      message: t("Backend.Startup.Waiting"),
     }));
 
   useEffect(() => {
@@ -403,12 +403,12 @@ function AppContent(): React.JSX.Element {
           onRetry={() => {
             setBackendProgress({
               status: "starting",
-              message: "Повторная инициализация backend...",
+              message: t("Backend.Startup.Retrying"),
             });
             void backend.retryBackend().catch((error) => {
               setBackendProgress({
                 status: "failed",
-                message: "Не удалось повторить запуск backend.",
+                message: t("Backend.Startup.FailedTitle"),
                 error:
                   error instanceof Error ? error.message : "Неизвестная ошибка",
               });

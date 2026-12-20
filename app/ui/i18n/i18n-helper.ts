@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, createElement, useContext, useMemo, useState } from "react";
 import type { Dispatch, JSX, ReactNode, SetStateAction } from "react";
 import en from "./en";
 import ru from "./ru";
@@ -42,7 +42,7 @@ export function I18nProvider({
     [language],
   );
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return createElement(I18nContext.Provider, { value }, children);
 }
 
 export function useI18n(): I18nContextValue {

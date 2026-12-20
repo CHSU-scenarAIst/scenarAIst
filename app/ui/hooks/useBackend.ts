@@ -2,27 +2,6 @@
 
 import Papa from "papaparse";
 import { useMemo } from "react";
-// import { z } from "zod";
-
-// const Player = z.object({
-//   username: z.string(),
-//   xp: z.number(),
-// });
-// type Player = z.infer<typeof Player>;
-// try {
-//   // await Player.parseAsync({ username: "billie", xp: 100 });
-//   const result = Player.safeParse({ username: 42, xp: "100" });
-//   const player: Player = { username: "billie", xp: 100 };
-//   if (!result.success) {
-//     result.error;
-//   } else {
-//     result.data;
-//   }
-// } catch (error) {
-//   if (error instanceof z.ZodError) {
-//     error.issues;
-//   }
-// }
 
 export interface CsvParseResult {
   task: string;
@@ -32,46 +11,37 @@ export interface CsvParseResult {
 
 export interface BackendStartupProgress {
   status: "idle" | "starting" | "ready" | "failed";
-  stage:
-    | "waiting"
-    | "configuration"
-    | "collections"
-    | "agent"
-    | "ready"
-    | "failed";
   message: string;
-  current: number;
-  total: number;
   error?: string;
+  retryInSeconds?: number;
 }
 
 export interface BackendStartupConnection {
   ready: Promise<void>;
+  reconnect: () => void;
   close: () => void;
 }
 
 export interface BackendApi {
-  // * Разобрать пользовательскую строку CSV.
   readAsCSV: (text: string) => CsvParseResult;
-  // * Дождаться backend и получать этапы его самостоятельного запуска.
   startBackend: (
     onProgress: (progress: BackendStartupProgress) => void,
   ) => BackendStartupConnection;
-  // * Повторить неудачную инициализацию backend.
   retryBackend: () => Promise<void>;
-  // * Создать один сценарий.
   createOne: (
     uid: string,
     task: string,
     minSteps: string,
     instruct: string,
   ) => Promise<string>;
-  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
   copyToClipboard: (text: string) => Promise<void>;
   clipboardText: () => Promise<string>;
 }
 
-// * Хук связывает интерфейс с FastAPI и предоставляет операции буфера обмена.
+const INITIAL_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 30_000;
+const HEALTH_TIMEOUT_MS = 5_000;
+
 export function useBackend(): BackendApi {
   return useMemo(
     () => ({
@@ -92,102 +62,141 @@ export function useBackend(): BackendApi {
         return { task, minSteps, instruct };
       },
 
-      // * Дождаться запуска backend и подписаться на его SSE-события.
       startBackend(
         onProgress: (progress: BackendStartupProgress) => void,
       ): BackendStartupConnection {
-        const controller = new AbortController();
-        let events: EventSource | null = null;
+        const lifecycle = new AbortController();
+        let eventSource: EventSource | null = null;
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+        let attemptController: AbortController | null = null;
+        let retryDelay = INITIAL_RETRY_DELAY_MS;
         let settled = false;
-        let waiting = false;
         let resolveReady: (() => void) | undefined;
 
         const ready = new Promise<void>((resolve) => {
           resolveReady = resolve;
         });
 
-        const handleProgress = (progress: BackendStartupProgress): void => {
-          onProgress(progress);
-
-          if (progress.status === "ready" && !settled) {
-            settled = true;
-            resolveReady?.();
-            events?.close();
+        const clearRetry = (): void => {
+          if (retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
           }
         };
 
-        const delay = (): Promise<void> =>
-          new Promise((resolve) => setTimeout(resolve, 500));
+        const closeEvents = (): void => {
+          eventSource?.close();
+          eventSource = null;
+        };
 
-        const connect = async (): Promise<void> => {
-          while (!controller.signal.aborted && !settled) {
+        const publish = (progress: BackendStartupProgress): void => {
+          onProgress(progress);
+          if (progress.status === "ready" && !settled) {
+            settled = true;
+            clearRetry();
+            closeEvents();
+            resolveReady?.();
+          }
+        };
+
+        const scheduleReconnect = (): void => {
+          if (lifecycle.signal.aborted || settled || retryTimer !== null) return;
+
+          closeEvents();
+          const delay = retryDelay;
+          retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS);
+          const deadline = Date.now() + delay;
+
+          const updateCountdown = (): void => {
+            if (lifecycle.signal.aborted || settled) return;
+
+            const remaining = Math.max(
+              0,
+              Math.ceil((deadline - Date.now()) / 1_000),
+            );
+            publish({
+              status: "idle",
+              message: "Backend недоступен. Ожидание повторного подключения.",
+              retryInSeconds: remaining,
+            });
+
+            if (remaining === 0) {
+              retryTimer = setTimeout(() => {
+                retryTimer = null;
+                void connect();
+              }, 0);
+            } else {
+              retryTimer = setTimeout(() => {
+                retryTimer = null;
+                updateCountdown();
+              }, 1_000);
+            }
+          };
+
+          updateCountdown();
+        };
+
+        const openEvents = (): void => {
+          if (lifecycle.signal.aborted || settled) return;
+
+          closeEvents();
+          const source = new EventSource("/api/backend/events");
+          eventSource = source;
+
+          source.onopen = (): void => {
+            retryDelay = INITIAL_RETRY_DELAY_MS;
+          };
+
+          source.onmessage = (event: MessageEvent<string>): void => {
             try {
-              // Poll health until the independently started backend is reachable.
-              const response = await fetch("/api/backend/health", {
-                signal: controller.signal,
-              });
-              if (!response.ok) {
-                throw new Error(
-                  "Backend health check failed: HTTP " + response.status,
-                );
-              }
-
-              waiting = false;
-              handleProgress((await response.json()) as BackendStartupProgress);
-              if (settled || controller.signal.aborted) {
-                return;
-              }
-
-              const source = new EventSource("/api/backend/events");
-              events = source;
-              source.onmessage = (event: MessageEvent<string>): void => {
-                try {
-                  handleProgress(
-                    JSON.parse(event.data) as BackendStartupProgress,
-                  );
-                } catch (error) {
-                  if (error instanceof SyntaxError) {
-                    console.error(
-                      "Некорректное событие запуска backend:",
-                      error,
-                    );
-                  }
-                }
-              };
-              source.onerror = (): void => {
-                // A proxy error may permanently close EventSource. Resume health
-                // polling so the UI can reconnect if the backend starts later.
-                if (
-                  source.readyState === EventSource.CLOSED &&
-                  !settled &&
-                  !controller.signal.aborted
-                ) {
-                  source.close();
-                  if (events === source) {
-                    events = null;
-                  }
-                  void delay().then(connect);
-                }
-              };
-              return;
-            } catch {
-              if (controller.signal.aborted || settled) {
-                return;
-              }
-
-              if (!waiting) {
-                waiting = true;
-                onProgress({
-                  status: "idle",
-                  stage: "waiting",
-                  message: "Ожидание подключения к backend...",
-                  current: 0,
-                  total: 0,
-                });
+              publish(JSON.parse(event.data) as BackendStartupProgress);
+            } catch (error) {
+              if (error instanceof SyntaxError) {
+                console.error("Некорректное событие запуска backend:", error);
               }
             }
+          };
 
-            await delay();
+          source.onerror = (): void => {
+            if (eventSource !== source || lifecycle.signal.aborted || settled) return;
+            source.close();
+            eventSource = null;
+            scheduleReconnect();
+          };
+        };
+
+        const connect = async (): Promise<void> => {
+          if (lifecycle.signal.aborted || settled) return;
+
+          clearRetry();
+          const attempt = new AbortController();
+          attemptController = attempt;
+          let timedOut = false;
+          const timeout = setTimeout(() => {
+            timedOut = true;
+            attempt.abort();
+          }, HEALTH_TIMEOUT_MS);
+
+          try {
+            const response = await fetch("/api/backend/health", {
+              signal: attempt.signal,
+            });
+            if (!response.ok) {
+              throw new Error("Backend health check failed: HTTP " + response.status);
+            }
+
+            const progress = (await response.json()) as BackendStartupProgress;
+            if (lifecycle.signal.aborted || attempt.signal.aborted) return;
+
+            publish(progress);
+            if (!settled) openEvents();
+          } catch {
+            if (lifecycle.signal.aborted || settled) return;
+            if (attempt.signal.aborted && !timedOut) return;
+            scheduleReconnect();
+          } finally {
+            clearTimeout(timeout);
+            if (attemptController === attempt) attemptController = null;
           }
         };
 
@@ -195,14 +204,27 @@ export function useBackend(): BackendApi {
 
         return {
           ready,
+          reconnect(): void {
+            if (lifecycle.signal.aborted || settled) return;
+            clearRetry();
+            closeEvents();
+            attemptController?.abort();
+            retryDelay = INITIAL_RETRY_DELAY_MS;
+            publish({
+              status: "starting",
+              message: "Повторная попытка подключения к backend.",
+            });
+            void connect();
+          },
           close(): void {
-            controller.abort();
-            events?.close();
+            lifecycle.abort();
+            clearRetry();
+            attemptController?.abort();
+            closeEvents();
           },
         };
       },
 
-      // * Повторить инициализацию после ошибки сборки агента.
       async retryBackend(): Promise<void> {
         const response = await fetch("/api/backend/retry", {
           method: "POST",
@@ -216,7 +238,6 @@ export function useBackend(): BackendApi {
         }
       },
 
-      // * Отправить задачу агенту через FastAPI.
       async createOne(
         _uid: string,
         task: string,
@@ -237,7 +258,7 @@ export function useBackend(): BackendApi {
 
         const body = await response.text();
         if (!response.ok) {
-          throw new Error(body || `Ошибка backend: HTTP ${response.status}`);
+          throw new Error(body || "Ошибка backend: HTTP " + response.status);
         }
 
         return body;

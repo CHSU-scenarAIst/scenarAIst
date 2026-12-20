@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "react-router build app/ui",
-    "typecheck": "react-router typegen app/ui && tsc -p app/ui/tsconfig.json",
-    "dev": "react-router dev app/ui",
+    "build": "cd app/ui && react-router build",
+    "typecheck": "cd app/ui && react-router typegen && tsc -p tsconfig.json",
+    "dev": "cd app/ui && react-router dev",
     "back": "uv run scenaraist"
   },
   "dependencies": {

@@ -260,10 +260,20 @@ function AppContent(): React.JSX.Element {
         setScenarioName(null);
       }
 
-      const failed = results.find((result) => result.status === "rejected");
-      if (failed?.status === "rejected") throw failed.reason;
       if (completed.length > 0) {
         setCurrentResponse(completed[completed.length - 1].response);
+      }
+
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed?.status === "rejected") {
+        const message =
+          failed.reason instanceof Error
+            ? failed.reason.message
+            : "Неизвестная ошибка";
+        setCurrentResponse((current) =>
+          (completed.length > 0 ? current + "\n\n" : "") +
+          "Не удалось обработать одну из задач: " + message,
+        );
       }
     } catch (error) {
       const message =

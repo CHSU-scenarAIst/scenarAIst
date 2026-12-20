@@ -1,5 +1,6 @@
 // ! """Клиентский API пользовательского интерфейса для HTTP backend."""
 
+import Papa from "papaparse";
 import { useMemo } from "react";
 // import { z } from "zod";
 
@@ -70,47 +71,22 @@ export interface BackendApi {
   clipboardText: () => Promise<string>;
 }
 
-// * Разобрать одну строку CSV, включая кавычки и экранированные кавычки.
-function parseCsvRecord(value: string): string[] {
-  const fields: string[] = [];
-  let field = "";
-  let quoted = false;
-
-  for (let index = 0; index < value.length; index += 1) {
-    const character = value[index];
-
-    if (quoted) {
-      if (character === '"' && value[index + 1] === '"') {
-        field += '"';
-        index += 1;
-      } else if (character === '"') {
-        quoted = false;
-      } else {
-        field += character;
-      }
-    } else if (character === '"' && field.length === 0) {
-      quoted = true;
-    } else if (character === ",") {
-      fields.push(field.trim());
-      field = "";
-    } else if (character === "\n" || character === "\r") {
-      break;
-    } else {
-      field += character;
-    }
-  }
-
-  fields.push(field.trim());
-  return fields;
-}
-
 // * Хук связывает интерфейс с FastAPI и предоставляет операции буфера обмена.
 export function useBackend(): BackendApi {
   return useMemo(
     () => ({
       readAsCSV(text: string): CsvParseResult {
+        const result = Papa.parse<string[]>(text, {
+          delimiter: ",",
+          skipEmptyLines: false,
+        });
+
+        if (result.errors.length > 0) {
+          throw new Error(result.errors[0].message);
+        }
+
         const [task = "", rawMinSteps = "", instruct = ""] =
-          parseCsvRecord(text);
+          result.data[0] ?? [];
         const minSteps = /^-?\d+$/.test(rawMinSteps) ? rawMinSteps : "-1";
 
         return { task, minSteps, instruct };

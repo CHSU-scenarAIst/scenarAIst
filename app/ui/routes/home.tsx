@@ -1,7 +1,6 @@
-import type { Route } from "./+types/home";
 import { App } from "../components/App";
 
-export function meta(_args: Route.MetaArgs) {
+export function meta() {
   return [
     { title: "СценарИИст" },
     {

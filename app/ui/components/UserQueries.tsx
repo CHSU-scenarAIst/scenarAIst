@@ -1,38 +1,25 @@
 // ! СписокПараметров. Компонент управления списком пользовательских запросов.
+// TODO Компонент готов, упростить стили.
 
 import type React from "react";
 import { useEffect, useRef } from "react";
-
-// ! [AI Note] Не_добавлять_в / удалить_из документации
-export interface QueryItem {
-  uid: string;
-  text: string;
-}
-
-interface UserQueriesProps {
-  // * Список пользовательских задач.
-  queries: QueryItem[];
-  // * Обработчик добавления новой задачи.
-  onAddQuery: () => void;
-  // * Обработчик удаления задачи по ID.
-  onRemoveQuery: (uid: string) => void;
-  // * Обработчик изменения текста задачи.
-  onUpdateQuery: (uid: string, text: string) => void;
-  // * Сигнал запроса запуска обработки.
-  onRunRequested: () => void;
-  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
-  lastInputRef: React.RefObject<HTMLInputElement | null>;
-  isBusy: boolean;
-}
+import { type Language, tr } from "../i18n/i18n-helper";
 
 export function UserQueries({
+  // * Список пользовательских задач.
   queries,
-  isBusy,
-  lastInputRef,
+  // * Обработчик добавления новой задачи.
   onAddQuery,
+  // * Обработчик удаления задачи по ID.
   onRemoveQuery,
+  // * Обработчик изменения текста задачи.
   onUpdateQuery,
+  // * Сигнал запроса запуска обработки.
   onRunRequested,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`, `lastInputRef`, `isBusy`
+  language,
+  lastInputRef,
+  isBusy,
 }: Readonly<UserQueriesProps>): React.JSX.Element {
   // * Ссылка на контейнер списка для автоматической прокрутки.
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +28,6 @@ export function UserQueries({
   // * Текущее число задач.
   const queryCount = getQueryCount(queries);
 
-  // * Переместить список к последней задаче и установить на неё курсор (эквивалент _setCursor).
   useEffect(() => {
     if (!listRef.current) return;
 
@@ -120,7 +106,7 @@ export function UserQueries({
   );
 }
 
-// * Число задач в списке (эквивалент queryCount).
+// * Число задач в списке.
 export function getQueryCount(queries: QueryItem[]): number {
   return queries.length;
 }
@@ -148,7 +134,24 @@ export function getFirstQuery(queries: QueryItem[]): QueryItem | null {
 }
 
 // ! [AI Note] Секция не_добавлять_в / удалить_из документации
-function copyQuery(query: QueryItem | undefined): QueryItem {
+
+interface UserQueriesProps {
+  queries: QueryItem[];
+  onAddQuery: () => void;
+  onRemoveQuery: (uid: string) => void;
+  onUpdateQuery: (uid: string, text: string) => void;
+  onRunRequested: () => void;
+  language: Language;
+  lastInputRef: React.RefObject<HTMLInputElement | null>;
+  isBusy: boolean;
+}
+
+export interface QueryItem {
+  uid: string;
+  text: string;
+}
+
+function copyQuery(query: QueryItem): QueryItem {
   if (!query) {
     return { uid: "", text: "" };
   }

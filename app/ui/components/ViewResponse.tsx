@@ -2,11 +2,12 @@
 // TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/ru/old";
+import { type Language, tr } from "../i18n/i18n-helper";
 
 export function ViewResponse({
   // * Текст ответа.
   answer,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`, `textareaRef`, `onCopyRequested`
   language,
   textareaRef,
   onCopyRequested,
@@ -41,6 +42,13 @@ export function ViewResponse({
 
 // ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
+interface ViewResponseProps {
+  answer: string;
+  onCopyRequested: () => void;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  language: Language;
+}
+
 export function scrollResponseBy(
   element: HTMLTextAreaElement | null,
   delta: number,
@@ -52,11 +60,4 @@ export function scrollResponseBy(
     0,
     Math.min(maximumScroll, element.scrollTop + delta),
   );
-}
-
-interface ViewResponseProps {
-  answer: string;
-  onCopyRequested: () => void;
-  language: Language;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 }

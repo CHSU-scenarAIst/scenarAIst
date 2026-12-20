@@ -1,6 +1,30 @@
 # TODO
 
-- [ ] `app/ui/i18n/ru/old` : распределить перевод из старого файла в новые файлы.
+- [ ] Исправить ошибку без перехода на старую версию TS и патчинга библиотек. Возможно стоит перейти на другую библиотеку:
+
+```md
+[typesafe-i18n] generating files for TypeScript version: '7.1.x'
+[typesafe-i18n] options: {
+baseLocale: 'ru',
+adapter: 'react',
+esmImports: true,
+outputPath: './i18n/'
+}
+[typesafe-i18n] watcher started in: './i18n/'
+file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22859
+const program3 = ts.createProgram([languageFilePath], {
+^
+
+TypeError: ts.createProgram is not a function
+at transpileTypescriptFiles (file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22859:23)
+at parseLanguageFile (file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22889:28)
+at async getBaseTranslations (file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22920:24)
+at async parseAndGenerate (file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22954:24)
+at async startGenerator (file:///home/grish/Documents/scenarAIst/node_modules/typesafe-i18n/cli/typesafe-i18n.mjs:22994:3)
+
+Node.js v22.22.1
+```
+
 - [ ] переписать на TS и переместить во фронтенд.
 
 ```py
@@ -27,16 +51,6 @@
 
 
     # ! Обработка параметров ввода и сохранения Сценария должна быть только на фронте
-    def read_as_csv(text: str) -> list[str | int]:
-        """Прочитать задачу как строку CSV."""
-        parts = next(csv.reader([text]), [])
-        if not parts:
-            return ["", -1, ""]
-        task, *args = parts
-        min_steps = int(s) if args and (s := args[0].strip()).isdigit() else -1
-        instruct = i if len(args) > 1 and (i := args[1].strip()) else ""
-        return [task, min_steps, instruct]
-
     def read_lines_from_file(path: str) -> list[str]:
         """Прочитать задачи (1 задача = 1 строка) из файла."""
         file_path = Path(path)
@@ -91,4 +105,32 @@
             LOGGER.exception("Не удалось сохранить ответ в '%s'.", file_path)
             raise
 
+```
+
+- [ ] Фронтенд не должен знать об этапах сборки агента на бекенде. Какое сообщение о статусе он получит, то и выведет.
+- [ ] Сделать запросы к бекенду асинхронными.
+
+```md
+Unexpected `await` inside a loop. sonarqube(typescript:S9382)
+```
+
+- [ ] Правильно прокинуть пути к `+types/root` для анализатора.
+
+```md
+Error: Cannot find module '+types/root' or its corresponding type declarations. ts(2307)
+```
+
+- [ ] Нужно окно ожидания подключения к бекенду, пока бекенд недоступен. Таймаут запросов подключения постепенно растёт. В окне ожидания должно быть отражено время до повторного подключения + кнопка ручного подключения.
+
+```md
+22:02:55 [vite] http proxy error: /api/backend/health
+Error: connect ECONNREFUSED 127.0.0.1:8000
+at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1631:16)
+at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17) (x12)
+```
+
+- [ ] Все компоненты и страницы фронтенда не должны знать о своём текущем языке (только тег, чей текст они хотят получить):
+
+```md
+import { type Language, tr } from "../i18n/i18n-helper";
 ```

@@ -1,66 +1,37 @@
 // ! """ГорячиеКлавиши. Компонент отображения и обработки сочетаний горячих клавиш."""
+// TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/ru/old";
+import { type Language, tr } from "../i18n/i18n-helper";
 import { useEffect, useMemo } from "react";
 
-interface HotkeyBinding {
-  // * Полное сочетание клавиш для регистрации обработчика.
-  key: string;
-  // * Строковое представление клавиши.
-  view: string;
-  // * Метка для отображения.
-  label: string;
-  // * Обработчик действия.
-  handler: () => void;
-  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
-  // * Признак необходимости модификатора Ctrl или Command.
-  withModifier: boolean;
-}
-
-interface HotkeyBarProps {
-  language: Language;
+// * Отображает подсказки сочетаний горячих клавиш и регистрирует их обработчики.
+export function HotkeyBar({
   // * Обработчик события загрузки задач из файла.
-  onLoad: () => void;
+  onLoad,
   // * Обработчик события смены режима работы.
-  onMode: () => void;
+  onMode,
   // * Обработчик события сохранения ответа агента в файл.
-  onSave: () => void;
+  onSave,
   // * Обработчик события запуска обработки задач.
-  onSend: () => void;
+  onSend,
   // * Обработчик события добавления задачи.
-  onAdd: () => void;
+  onAdd,
   // * Обработчик события удаления задачи.
-  onDelete: () => void;
+  onDelete,
   // * Обработчик события выхода из приложения.
-  onExit: () => void;
+  onExit,
   // ! [AI Note] Секция не_добавлять_в / удалить_из документации
   // * Обработчик события вставки из буфера обмена.
-  onPaste: () => void;
-  // * Обработчик события копирования.
-  onCopy: () => void;
-  // * Обработчик события прокрутки вверх.
-  onScrollUp: () => void;
-  // * Обработчик события прокрутки вниз.
-  onScrollDown: () => void;
-}
-
-// * Отображать подсказки сочетаний и регистрировать их обработчики.
-export function HotkeyBar({
-  language,
-  onLoad,
-  onMode,
-  onSave,
-  onSend,
-  onAdd,
-  onDelete,
-  onExit,
   onPaste,
+  // * Обработчик события копирования.
   onCopy,
+  // * Обработчик события прокрутки вверх.
   onScrollUp,
+  // * Обработчик события прокрутки вниз.
   onScrollDown,
+  language,
 }: Readonly<HotkeyBarProps>): React.JSX.Element {
-  // * Список горячих клавиш и соответствующих действий.
   const bindings = useMemo<HotkeyBinding[]>(
     () => [
       {
@@ -194,4 +165,29 @@ export function HotkeyBar({
       ))}
     </footer>
   );
+}
+
+// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+interface HotkeyBarProps {
+  onLoad: () => void;
+  onMode: () => void;
+  onSave: () => void;
+  onSend: () => void;
+  onAdd: () => void;
+  onDelete: () => void;
+  onExit: () => void;
+  onPaste: () => void;
+  onCopy: () => void;
+  onScrollUp: () => void;
+  onScrollDown: () => void;
+  language: Language;
+}
+
+interface HotkeyBinding {
+  key: string;
+  view: string;
+  label: string;
+  handler: () => void;
+  withModifier: boolean;
 }

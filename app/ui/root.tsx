@@ -9,11 +9,8 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import { loadLocaleAsync } from "./i18n/i18n-util.async.js";
-import { i18nObject } from "./i18n/i18n-util.js";
-import type { Route } from "./+types/root";
+import type { Route } from "+types/root";
 import "./app.css";
-import { loadAllLocales } from "./i18n/i18n-util.sync.js";
 
 export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -34,7 +31,6 @@ export function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
 }
 
 export default function App() {
-  loadAllLocales();
   return <Outlet />;
 }
 
@@ -62,10 +58,3 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     </main>
   );
 }
-
-let LL;
-
-const switchLocale = async (locale: any) => {
-  await loadLocaleAsync(locale);
-  LL = i18nObject(locale);
-};

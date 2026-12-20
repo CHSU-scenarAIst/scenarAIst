@@ -1,10 +1,12 @@
 {
-  "include": [
-    "**/*",
-    "**/.server/**/*",
-    "**/.client/**/*",
-    ".react-router/types/**/*",
-    "vite.config.ts"
+  "include": ["**/*", "**/.server/**/*", "**/.client/**/*", "vite.config.ts"],
+  "exclude": [
+    ".react-router/types",
+    "i18n/i18n-util.ts",
+    "i18n/i18n-util.async.ts",
+    "i18n/i18n-util.sync.ts",
+    "i18n/i18n-react.tsx",
+    "i18n/formatters.ts"
   ],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
@@ -17,7 +19,6 @@
     "paths": {
       "~/*": ["./*"]
     },
-    "esModuleInterop": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "resolveJsonModule": true,

@@ -8,15 +8,7 @@ import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
 import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
-
-// * Режимы генерации (создать один / создать массово).
-const MODES: Record<number, string> = {
-  0: "Mode.CreateOne",
-  1: "Mode.CreateSome",
-};
-
-// * Число доступных режимов работы.
-const MODES_LENGTH = Object.keys(MODES).length;
+import { type Language, tr } from "../i18n/i18n-helper";
 
 export function App(): React.JSX.Element {
   // * HTTP-клиент для взаимодействия с FastAPI backend.
@@ -59,6 +51,7 @@ export function App(): React.JSX.Element {
     };
   }, [backend]);
   // * Текущий язык интерфейса.
+  const [language, setLanguage] = useState<Language>("ru");
 
   useEffect(() => {
     document.title = tr("Main.Title", language);
@@ -393,7 +386,7 @@ export function App(): React.JSX.Element {
               current: 0,
               total: 0,
             });
-            void backend.retryBackend().catch((error: unknown) => {
+            void backend.retryBackend().catch((error) => {
               setBackendProgress({
                 status: "failed",
                 stage: "failed",
@@ -444,3 +437,12 @@ export function App(): React.JSX.Element {
     </div>
   );
 }
+
+// * Режимы генерации (создать один / создать массово).
+const MODES: Record<number, string> = {
+  0: "Mode.CreateOne",
+  1: "Mode.CreateSome",
+};
+
+// * Число доступных режимов работы.
+const MODES_LENGTH = Object.keys(MODES).length;

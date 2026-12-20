@@ -1,21 +1,17 @@
 // ! """Окно отображения этапов запуска FastAPI backend."""
+// TODO Компонент готов, упростить стили.
 
 import type React from "react";
 import type { BackendStartupProgress } from "../hooks/useBackend";
-import { type Language, tr } from "../i18n/ru/old";
-
-interface BackendStartupModalProps {
-  progress: BackendStartupProgress;
-  language: Language;
-  onRetry: () => void;
-}
-
-const STAGES = ["configuration", "collections", "agent"] as const;
+import { type Language, tr } from "../i18n/i18n-helper";
 
 export function BackendStartupModal({
+  // * Прогресс загрузки обработчика сигналов пользовательского интерфейса.
   progress,
-  language,
+  // * TODO...
   onRetry,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации
+  language,
 }: Readonly<BackendStartupModalProps>): React.JSX.Element {
   const activeStage = STAGES.indexOf(progress.stage as (typeof STAGES)[number]);
   const isReady = progress.status === "ready";
@@ -84,11 +80,14 @@ export function BackendStartupModal({
                 "border-[#166534] bg-[#dcfce7] text-[#166534]";
               const activeStyle = "border-[#555] bg-[#f2f2f2] text-[#111]";
               const nonActiveStyle = "border-[#ccc] text-[#888]";
-              const style = complete
-                ? completeStyle
-                : active
-                  ? activeStyle
-                  : nonActiveStyle;
+
+              let style: string = nonActiveStyle;
+              if (complete) {
+                style = completeStyle;
+              } else if (active) {
+                style = activeStyle;
+              }
+
               return (
                 <li key={stage} className="flex items-center gap-2 text-sm">
                   <span
@@ -160,3 +159,13 @@ export function BackendStartupModal({
     </div>
   );
 }
+
+// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+interface BackendStartupModalProps {
+  progress: BackendStartupProgress;
+  onRetry: () => void;
+  language: Language;
+}
+
+const STAGES = ["configuration", "collections", "agent"] as const;

@@ -1,21 +1,16 @@
 // ! """СтрокаСтатуса. Компонент отображения строки состояния работы приложения."""
+// TODO Компонент готов, упростить стили.
 
 import type React from "react";
-import { type Language, tr } from "../i18n/ru/old";
-
-interface StatusBarProps {
-  // * Текущий режим работы программы.
-  currentMode: string;
-  // * Текущее число запросов.
-  queryCount: number;
-  // ! [AI Note] Секция не_добавлять_в / удалить_из документации
-  language: Language;
-}
+import { type Language, tr } from "../i18n/i18n-helper";
 
 // * Отображает состояние приложения.
 export function StatusBar({
+  // * Текущий режим работы программы.
   currentMode,
+  // * Текущее число запросов.
   queryCount,
+  // ! [AI Note] Не_добавлять_в / удалить_из документации `language`
   language,
 }: Readonly<StatusBarProps>): React.JSX.Element {
   const modeText = `${tr("Hotkeys.Mode", language)}: ${tr(currentMode, language)}`;
@@ -27,4 +22,12 @@ export function StatusBar({
       <span className="truncate">{text}</span>
     </output>
   );
+}
+
+// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+interface StatusBarProps {
+  currentMode: string;
+  queryCount: number;
+  language: Language;
 }

@@ -1,6 +1,4 @@
-import type { Translation } from "../i18n-types.js";
-
-const en: Translation = {
+const en = {
   "Main.Title": "scenarAIst",
   "Response.Title": "Model Responses",
   "Query.Count": "Queries",
@@ -19,7 +17,7 @@ const en: Translation = {
   "Hotkeys.Scroll.Down": "Scroll Down",
   "Hotkeys.New": "Add task",
   "Hotkeys.Delete": "Delete last task",
-  "Hotkeys.Load": "Load tasks from file",
+  "Hotkeys.Load": "Load tasks or a scenario",
   "Hotkeys.Exit": "Exit",
   "Mode.CreateOne": "Question & Answer",
   "Mode.CreateSome": "Bulk creation",
@@ -38,8 +36,14 @@ const en: Translation = {
   "Backend.Startup.InProgress": "In progress",
   "Backend.Startup.CollectionsProgress": "Collection processing",
   "Backend.Startup.Retry": "Retry",
+  "Backend.Startup.Waiting": "Waiting for backend connection...",
+  "Backend.Startup.Reconnect": "Connect now",
+  "Backend.Startup.RetryIn": "Retrying in {{seconds}} s",
+  "Backend.Startup.Retrying": "Restarting backend initialization...",
+  "Scenario.Save.Failed": "Scenario could not be saved",
+  "Scenario.Read.Failed": "Scenario could not be read",
   "Dialog.Yes": "Yes",
   "Dialog.No": "No",
-} satisfies Translation;
+} as const;
 
 export default en;

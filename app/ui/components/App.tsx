@@ -7,7 +7,7 @@ import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
-import { type BackendStartupProgress, useBackend } from "../hooks/useBackend";
+import { type BackendStartupConnection, type BackendStartupProgress, useBackend } from "../hooks/useBackend";
 import { I18nProvider, useI18n, type Language, type TranslationKey } from "../i18n/i18n-helper";
 import { readLinesFromFile, readScenario, saveScenarioFile } from "../services/scenarioFiles";
 
@@ -39,6 +39,8 @@ function AppContent(): React.JSX.Element {
       message: t("Backend.Startup.Waiting"),
     }));
 
+  const backendConnectionRef = useRef<BackendStartupConnection | null>(null);
+
   useEffect(() => {
     let active = true;
     const connection = backend.startBackend((progress) => {
@@ -46,6 +48,7 @@ function AppContent(): React.JSX.Element {
         setBackendProgress(progress);
       }
     });
+    backendConnectionRef.current = connection;
 
     void connection.ready.then(() => {
       if (active) {
@@ -56,6 +59,9 @@ function AppContent(): React.JSX.Element {
     return () => {
       active = false;
       connection.close();
+      if (backendConnectionRef.current === connection) {
+        backendConnectionRef.current = null;
+      }
     };
   }, [backend]);
   useEffect(() => {
@@ -409,7 +415,7 @@ function AppContent(): React.JSX.Element {
       {!backendReady && (
         <BackendStartupModal
           progress={backendProgress}
-          onReconnect={backend.reconnect}
+          onReconnect={() => backendConnectionRef.current?.reconnect()}
           onRetry={() => {
             setBackendProgress({
               status: "starting",

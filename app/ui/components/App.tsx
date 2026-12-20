@@ -222,11 +222,9 @@ export function App(): React.JSX.Element {
   const processSingleQuery = useCallback(
     async (query: QueryItem): Promise<void> => {
       const parsed = backend.readAsCSV(query.text.trim());
-      const backRequest = backend.readAsBackRequest(parsed.task);
-      const task = backRequest || parsed.task;
       const response = await backend.createOne(
         query.uid,
-        task,
+        parsed.task,
         parsed.minSteps,
         parsed.instruct,
       );

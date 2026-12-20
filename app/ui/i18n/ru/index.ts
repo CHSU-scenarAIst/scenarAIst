@@ -1,10 +1,45 @@
-// https://github.com/codingcommons/typesafe-i18n/tree/main/packages/generator
-
 import type { BaseTranslation } from "../i18n-types.js";
 
-const ru = {
+const ru: BaseTranslation = {
   "Main.Title": "СценарИИст",
-  // TODO: your translations go here
+  "Response.Title": "Ответы LLM",
+  "Query.Count": "Запросов",
+  "Query.Title": "Запросы пользователя",
+  "Clear.Btn": "Очистить",
+  "Clear.Tip": "Очистить ответы LLM и запросы пользователя",
+  "Save.Response": "Сохранить ответ LLM в JSON",
+  "Load.Tasks": "Загрузить задачи из файла (1 задача = 1 строка)",
+  "Exit.Question": "Вы уверены, что хотите выйти?",
+  "Hotkeys.Send": "Отправить",
+  "Hotkeys.Insert": "Вставить",
+  "Hotkeys.Mode": "Режим",
+  "Hotkeys.Copy": "Копировать",
+  "Hotkeys.Save": "Сохранить как JSON...",
+  "Hotkeys.Scroll.Up": "Вверх",
+  "Hotkeys.Scroll.Down": "Вниз",
+  "Hotkeys.New": "Новая задача",
+  "Hotkeys.Delete": "Удалить последнюю задачу",
+  "Hotkeys.Load": "Загрузить задачи из файла",
+  "Hotkeys.Exit": "Выход",
+  "Mode.CreateOne": "Вопрос–ответ",
+  "Mode.CreateSome": "Массовое создание",
+  "Query.Add.Text": "+",
+  "Query.Add.Tip": "Добавить запрос",
+  "Query.Delete.Tip": "Удалить запрос",
+  "Query.Send.Text": "▲ Отправить",
+  "Query.Send.Tip": "Отправить запрос / запустить конвейер",
+  "Query.Copy.Text": "⧉",
+  "Query.Copy.Tip": "Копировать ответ LLM",
+  "Backend.Startup.Title": "Подключение к backend",
+  "Backend.Startup.FailedTitle": "Не удалось запустить backend",
+  "Backend.Startup.Stage.configuration": "Чтение файла конфигурации",
+  "Backend.Startup.Stage.collections": "Обработка коллекций документов",
+  "Backend.Startup.Stage.agent": "Сборка агента",
+  "Backend.Startup.InProgress": "Выполняется",
+  "Backend.Startup.CollectionsProgress": "Обработка коллекций",
+  "Backend.Startup.Retry": "Повторить",
+  "Dialog.Yes": "Да",
+  "Dialog.No": "Нет",
 } satisfies BaseTranslation;
 
 export default ru;

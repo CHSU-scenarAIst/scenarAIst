@@ -1,6 +1,27 @@
 // ! """Клиентский API пользовательского интерфейса для HTTP backend."""
 
 import { useMemo } from "react";
+// import { z } from "zod";
+
+// const Player = z.object({
+//   username: z.string(),
+//   xp: z.number(),
+// });
+// type Player = z.infer<typeof Player>;
+// try {
+//   // await Player.parseAsync({ username: "billie", xp: 100 });
+//   const result = Player.safeParse({ username: 42, xp: "100" });
+//   const player: Player = { username: "billie", xp: 100 };
+//   if (!result.success) {
+//     result.error;
+//   } else {
+//     result.data;
+//   }
+// } catch (error) {
+//   if (error instanceof z.ZodError) {
+//     error.issues;
+//   }
+// }
 
 export interface CsvParseResult {
   task: string;
@@ -31,8 +52,6 @@ export interface BackendStartupConnection {
 export interface BackendApi {
   // * Разобрать пользовательскую строку CSV.
   readAsCSV: (text: string) => CsvParseResult;
-  // * Прочитать существующий сценарий по имени или пути.
-  readAsBackRequest: (task: string) => Promise<string | null>;
   // * Дождаться backend и получать этапы его самостоятельного запуска.
   startBackend: (
     onProgress: (progress: BackendStartupProgress) => void,
@@ -97,28 +116,6 @@ export function useBackend(): BackendApi {
         return { task, minSteps, instruct };
       },
 
-      // * Попытаться прочитать существующий JSON-сценарий через FastAPI.
-      async readAsBackRequest(path: string): Promise<string | null> {
-        const response = await fetch("/api/scenarios/read", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ path }),
-        });
-
-        if (response.status === 404) {
-          return null;
-        }
-
-        const body = await response.text();
-        if (!response.ok) {
-          throw new Error(body || `Ошибка backend: HTTP ${response.status}`);
-        }
-
-        return body;
-      },
-
       // * Дождаться запуска backend и подписаться на его SSE-события.
       startBackend(
         onProgress: (progress: BackendStartupProgress) => void,
@@ -150,7 +147,7 @@ export function useBackend(): BackendApi {
           while (!controller.signal.aborted && !settled) {
             try {
               // Poll health until the independently started backend is reachable.
-              const response = await fetch("/api/health", {
+              const response = await fetch("/api/backend/health", {
                 signal: controller.signal,
               });
               if (!response.ok) {

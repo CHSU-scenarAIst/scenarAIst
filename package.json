@@ -3,12 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "react-router build",
-    "typecheck": "react-router typegen && tsc",
-    "all": "node scripts/run-all.mjs",
+    "build": "react-router build app/ui",
+    "typecheck": "react-router typegen app/ui && tsc -p app/ui/tsconfig.json",
+    "dev": "react-router dev app/ui",
     "back": "uv run scenaraist",
-    "front": "react-router dev",
-    "typesafe-i18n": "typesafe-i18n"
+    "i18n": "cd app/ui && typesafe-i18n"
   },
   "dependencies": {
     "react": "^19.3.1",

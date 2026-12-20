@@ -1,8 +1,45 @@
 import type { Translation } from "../i18n-types.js";
 
-const en = {
+const en: Translation = {
   "Main.Title": "scenarAIst",
-  // TODO: your translations go here
+  "Response.Title": "Model Responses",
+  "Query.Count": "Queries",
+  "Query.Title": "User Queries",
+  "Clear.Btn": "Clear",
+  "Clear.Tip": "Clear LLM responses and user queries",
+  "Save.Response": "Save LLM response as JSON",
+  "Load.Tasks": "Load tasks from file (1 task = 1 line)",
+  "Exit.Question": "Are you sure you want to exit?",
+  "Hotkeys.Send": "Send",
+  "Hotkeys.Insert": "Insert",
+  "Hotkeys.Mode": "Mode",
+  "Hotkeys.Copy": "Copy",
+  "Hotkeys.Save": "Save as JSON...",
+  "Hotkeys.Scroll.Up": "Scroll Up",
+  "Hotkeys.Scroll.Down": "Scroll Down",
+  "Hotkeys.New": "Add task",
+  "Hotkeys.Delete": "Delete last task",
+  "Hotkeys.Load": "Load tasks from file",
+  "Hotkeys.Exit": "Exit",
+  "Mode.CreateOne": "Question & Answer",
+  "Mode.CreateSome": "Bulk creation",
+  "Query.Add.Text": "+",
+  "Query.Add.Tip": "Add query",
+  "Query.Delete.Tip": "Delete query",
+  "Query.Send.Text": "▲ Send",
+  "Query.Send.Tip": "Send query / run pipeline",
+  "Query.Copy.Text": "⧉",
+  "Query.Copy.Tip": "Copy LLM response",
+  "Backend.Startup.Title": "Connecting to backend",
+  "Backend.Startup.FailedTitle": "Backend startup failed",
+  "Backend.Startup.Stage.configuration": "Read configuration",
+  "Backend.Startup.Stage.collections": "Process document collections",
+  "Backend.Startup.Stage.agent": "Build agent",
+  "Backend.Startup.InProgress": "In progress",
+  "Backend.Startup.CollectionsProgress": "Collection processing",
+  "Backend.Startup.Retry": "Retry",
+  "Dialog.Yes": "Yes",
+  "Dialog.No": "No",
 } satisfies Translation;
 
 export default en;

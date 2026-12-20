@@ -6,6 +6,7 @@ export type BaseTranslation = BaseTranslationType
 export type BaseLocale = 'ru'
 
 export type Locales =
+	| 'en'
 	| 'ru'
 
 export type Translation = RootTranslation

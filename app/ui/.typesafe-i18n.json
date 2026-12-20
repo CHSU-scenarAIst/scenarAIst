@@ -3,5 +3,5 @@
   "baseLocale": "ru",
   "adapter": "react",
   "esmImports": true,
-  "outputPath": "./app/ui/i18n/"
+  "outputPath": "./i18n/"
 }

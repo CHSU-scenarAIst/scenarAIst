@@ -57,7 +57,7 @@ class AgentRunner:
     def unsubscribe(self, subscriber: asyncio.Queue[str]) -> None:
         self._subscribers.discard(subscriber)
 
-    def start(self, application: FastAPI) -> dict[str, object]:
+    def start(self, app: FastAPI) -> dict[str, object]:
         """Запустить инициализацию (без блокировки)."""
         if self._current["status"] in {"starting", "ready"}:
             return self._current
@@ -71,10 +71,10 @@ class AgentRunner:
                 "total": 0,
             }
         )
-        self._task = asyncio.create_task(self._initialize(application))
+        self._task = asyncio.create_task(self._init(app))
         return self._current
 
-    async def _initialize(self, app: FastAPI) -> None:
+    async def _init(self, app: FastAPI) -> None:
         """Загрузить конфиг, собрать модель и агента."""
         try:
             self.publish(

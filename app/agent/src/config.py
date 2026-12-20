@@ -2,7 +2,7 @@
 "Конфигурация. Конфигурация работы всей программы."
 """
 
-# TODO проверить логику
+# TODO проверить логику поиска корневых элементов конфигураций
 
 from enum import StrEnum
 from pathlib import Path
@@ -12,32 +12,36 @@ from pydantic import BaseModel, Field, SecretStr, field_validator
 
 
 class AppConfig(BaseModel):
-    backend: BackendConfig = Field(description="TODO")
+    # ! [AI Note] Не_добавлять_в / удалить_из документации `backend`
+    backend: BackendConfig
     completion: CompletionConfig = Field(description="Конфигурация модели ИИ чата.")
     embeddings: EmbeddingConfig | None = Field(description="Конфигурация модели ИИ эмбеддингов.")
     actions: dict[str, str] = Field(description="Список стандартизированных Действий персонала.")
 
     @classmethod
     def from_file(cls, path: str = "config.yaml") -> AppConfig:
-        """Загрузить конфиг из YAML-файла."""
+        """Загрузить конфигурацию программы из файла."""
         cfg_path = Path(path)
-        if not cfg_path.exists():
-            raise FileNotFoundError(f"'{cfg_path}' не найдена. Скопируйте пример из `config-examples`.")
-
+        if not cfg_path.exists() or not cfg_path.is_file():
+            raise FileNotFoundError(f"'{cfg_path}' не найден. Скопируйте пример из `config-examples`.")
         try:
             with cfg_path.open(encoding="utf-8") as f:
                 raw = yaml.safe_load(f)
         except yaml.YAMLError as e:
             raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
 
-        if not isinstance(raw, dict):
-            raise ValueError(f"Корень конфигурации '{cfg_path}' должен быть YAML-словарём.")
+        # ? потенциальная замена на запрос в БД
+        actions_path = Path("./actions.yaml") if "actions_path" not in raw else Path(raw["completion"])
+        if not actions_path.exists() or not actions_path.is_file():
+            raise ValueError(f"`actions_path` не найден: '{actions_path}'.")
+        try:
+            with actions_path.open(encoding="utf-8") as f:
+                actions = yaml.safe_load(f)
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"'{actions_path}' не найден.") from e
 
         if "completion" not in raw:
             raise ValueError("Ошибка конфигурации: 'completion' not found.")
-
-        actions_path = Path("./actions.yaml") if "actions_path" not in raw else Path(raw["completion"])
-
         try:
             completion = CompletionConfig.model_validate(raw["completion"])
         except Exception as e:
@@ -55,32 +59,16 @@ class AppConfig(BaseModel):
             try:
                 embeddings = EmbeddingConfig.model_validate(raw["embeddings"])
             except Exception as e:
-                raise ValueError(f"Ошибка конфигурации 'embeddings':\n{e}") from e
-
-        try:
-            with actions_path.open(encoding="utf-8") as f:
-                # ? потенциальная замена на запрос в БД
-                actions = yaml.safe_load(f)
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"'{actions_path}' не найден.") from e
-
-        if not isinstance(actions, dict):
-            raise ValueError(f"'{actions_path}' должен содержать словарь строк.")
+                raise ValueError(f"Ошибка конфигурации 'embeddings': {e}") from e
+        else:
+            embeddings = None
 
         return cls(
             completion=completion,
             backend=backend,
-            embeddings=embeddings or None,
+            embeddings=embeddings,
             actions=actions,
         )
-
-    # ! [AI Note] Не_добавлять_в / удалить_из документации
-    @field_validator("actions_path")
-    @classmethod
-    def validate_actions_path(cls, actions_path: Path) -> Path:
-        if not actions_path.exists() or not actions_path.is_file():
-            raise ValueError(f"`collection.actions_path` не найден: '{actions_path}'.")
-        return actions_path
 
 
 # ! [AI Note] Не_добавлять_в / удалить_из документации

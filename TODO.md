@@ -4,6 +4,29 @@
 - [ ] переписать на TS и переместить во фронтенд.
 
 ```py
+    # ! Чтение Сценария должно быть только на фронте
+    @SCENARIOS.post("/read", response_class=PlainTextResponse)
+    async def read_scenario(
+        request: ReadScenarioRequest,
+    ) -> str:
+        """Прочитать ранее сохранённый JSON-сценарий."""
+
+        path = Path(request.path)
+        if not path.exists():
+            raise FileNotFoundError(f"Файл не найден: {request.path}")
+        if not path.is_file():
+            raise ValueError(f"Путь не является файлом: {request.path}")
+
+        return path.read_text(encoding="utf-8")
+
+
+    class ReadScenarioRequest(BaseModel):
+        """Путь к ранее сохранённому Сценарию."""
+
+        path: str = Field(min_length=1, description="Путь к файлу относительно каталога приложения.")
+
+
+    # ! Обработка параметров ввода и сохранения Сценария должна быть только на фронте
     def read_as_csv(text: str) -> list[str | int]:
         """Прочитать задачу как строку CSV."""
         parts = next(csv.reader([text]), [])

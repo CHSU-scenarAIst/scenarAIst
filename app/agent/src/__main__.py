@@ -1,5 +1,6 @@
-"""Command-line entry point for the ScenarAIst FastAPI backend."""
-# Фабрика ASGI-приложения ScenarAIst.
+"""Фабрика ASGI-приложения ScenarAIst.
+Command-line entry point for the ScenarAIst FastAPI backend.
+"""
 
 import logging
 from contextlib import asynccontextmanager
@@ -41,12 +42,11 @@ def main() -> int:
 
     app = create_app(cfg)
 
-    backend_cfg = cfg.backend
     uvicorn.run(
         app,
-        host=backend_cfg.host,
-        port=backend_cfg.port,
-        log_level=backend_cfg.log_level,
+        host=cfg.backend.host,
+        port=cfg.backend.port,
+        log_level=cfg.backend.log_level,
     )
     return 0
 
@@ -56,9 +56,9 @@ def create_app(cfg: AppConfig) -> FastAPI:
     runner = AgentRunner()
 
     @asynccontextmanager
-    async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         LOGGER.info("FastAPI server started; initializing agent in the background.")
-        runner.start(application)
+        runner.start(app)
         try:
             yield
         finally:
@@ -81,9 +81,7 @@ def create_app(cfg: AppConfig) -> FastAPI:
         allow_headers=["*"],
     )
 
-    # /api/backend/* — здоровье, SSE, повторный запуск
     app.include_router(BACKEND, prefix="/api")
-    # /api/scenarios/* — генерация и чтение сценариев
     app.include_router(SCENARIOS, prefix="/api")
 
     return app

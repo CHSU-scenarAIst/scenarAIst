@@ -75,7 +75,7 @@ class VectorStoreBuilder:
 
             start += len(files) + 1
             self._notify_progress(start, total, f"Коллекция готова: {cfg.path.name}")
-            vector_store = self._storage.get_vector_store(collection_name)
+            vector_store = self._storage._get_vector_store(collection_name)
             self.retrievers.append(vector_store.as_retriever(search_kwargs={"k": cfg.top_k}))
 
         if total_steps == 0:

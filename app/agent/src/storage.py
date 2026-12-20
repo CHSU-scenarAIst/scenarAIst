@@ -106,9 +106,9 @@ class QdrantStorage:
             if isinstance(vectors, dict) or vectors is None:
                 raise ValueError(f"Коллекция {name!r} использует неподдерживаемую конфигурацию векторов.")
 
-        return self.get_vector_store(name)
+        return self._get_vector_store(name)
 
-    def get_vector_store(self, name: str) -> QdrantVectorStore:
+    def _get_vector_store(self, name: str) -> QdrantVectorStore:
         if name not in self._stores:
             if not self._client.collection_exists(name):
                 raise KeyError(f"Коллекция {name!r} не существует.")
@@ -121,10 +121,10 @@ class QdrantStorage:
         return self._stores[name]
 
     def add_documents(self, name: str, documents: list[Document]) -> list[str]:
-        return self.get_vector_store(name).add_documents(documents)
+        return self._get_vector_store(name).add_documents(documents)
 
-    def delete_documents(self, name: str, ids: Sequence[str | int]) -> bool | None:
-        return self.get_vector_store(name).delete(ids=list(ids))
+    # def delete_documents(self, name: str, ids: Sequence[str | int]) -> bool | None:
+    #     return self.get_vector_store(name).delete(ids=list(ids))
 
     def search(
         self,
@@ -136,7 +136,7 @@ class QdrantStorage:
     ) -> list[Document]:
         if limit < 1:
             raise ValueError("Лимит поиска должен быть положительным.")
-        return self.get_vector_store(name).similarity_search(query, k=limit, filter=filter)
+        return self._get_vector_store(name).similarity_search(query, k=limit, filter=filter)
 
     def get_by_ids(self, name: str, ids: Sequence[str | int]) -> list[Document]:
         points = self._client.retrieve(
@@ -165,14 +165,14 @@ class QdrantStorage:
             self._client.delete_collection(name)
         self._stores.pop(name, None)
 
-    def health(self) -> dict[str, Any]:
-        collections = []
-        for item in self._client.get_collections().collections:
-            collections.append(
-                {
-                    "name": item.name,
-                    "points_count": self._client.count(collection_name=item.name, exact=True).count,
-                    "status": str(self._client.get_collection(item.name).status),
-                }
-            )
-        return {"status": "ok", "path": str(self._path), "collections": collections}
+    # def health(self) -> dict[str, Any]:
+    #     collections = []
+    #     for item in self._client.get_collections().collections:
+    #         collections.append(
+    #             {
+    #                 "name": item.name,
+    #                 "points_count": self._client.count(collection_name=item.name, exact=True).count,
+    #                 "status": str(self._client.get_collection(item.name).status),
+    #             }
+    #         )
+    #     return {"status": "ok", "path": str(self._path), "collections": collections}

@@ -93,24 +93,6 @@ def test_qdrant_get_by_ids_returns_saved_documents(
     )
 
 
-def test_qdrant_delete_documents_removes_selected_id(
-    populated_storage: tuple[QdrantStorage, list[str]],
-) -> None:
-    # Arrange
-    storage, ids = populated_storage
-
-    # Act
-    storage.delete_documents("documents", [ids[0]])
-    remaining = storage.get_by_ids("documents", ids)
-
-    # Assert
-    check(len(remaining) == 1, "После удаления должен остаться один документ.")
-    check(
-        remaining[0].page_content == "beta",
-        "Удаление по ID оставило неверный документ.",
-    )
-
-
 def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
     # Arrange
     path = tmp_path / "qdrant"

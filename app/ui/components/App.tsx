@@ -7,9 +7,22 @@ import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
 import { StatusBar } from "./StatusBar";
 import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
-import { type BackendStartupConnection, type BackendStartupProgress, useBackend } from "../hooks/useBackend";
-import { I18nProvider, useI18n, type Language, type TranslationKey } from "../i18n/i18n-helper";
-import { readLinesFromFile, readScenario, saveScenarioFile } from "../services/scenarioFiles";
+import {
+  type BackendStartupConnection,
+  type BackendStartupProgress,
+  useBackend,
+} from "../hooks/useBackend";
+import {
+  I18nProvider,
+  useI18n,
+  type Language,
+  type TranslationKey,
+} from "../i18n/i18n-helper";
+import {
+  readLinesFromFile,
+  readScenario,
+  saveScenarioFile,
+} from "../services/scenarioFiles";
 
 export function App(): React.JSX.Element {
   return (
@@ -276,9 +289,11 @@ function AppContent(): React.JSX.Element {
           failed.reason instanceof Error
             ? failed.reason.message
             : "Неизвестная ошибка";
-        setCurrentResponse((current) =>
-          (completed.length > 0 ? current + "\n\n" : "") +
-          "Не удалось обработать одну из задач: " + message,
+        setCurrentResponse(
+          (current) =>
+            (completed.length > 0 ? current + "\n\n" : "") +
+            "Не удалось обработать одну из задач: " +
+            message,
         );
       }
     } catch (error) {
@@ -334,10 +349,7 @@ function AppContent(): React.JSX.Element {
   // * Цвет фона окна задаётся в CSS; заголовок документа — по текущему языку.
   return (
     <div className="flex h-screen min-w-225 min-h-125 flex-col overflow-hidden bg-[#e8e8e8] font-sans text-[13px] text-[#111]">
-      <StatusBar
-        currentMode={MODES[currentMode]}
-        queryCount={queries.length}
-      />
+      <StatusBar currentMode={MODES[currentMode]} queryCount={queries.length} />
 
       <div className="flex justify-end px-1.5 py-1">
         <select

@@ -100,7 +100,8 @@ export function useBackend(): BackendApi {
         };
 
         const scheduleReconnect = (): void => {
-          if (lifecycle.signal.aborted || settled || retryTimer !== null) return;
+          if (lifecycle.signal.aborted || settled || retryTimer !== null)
+            return;
 
           closeEvents();
           const delay = retryDelay;
@@ -158,7 +159,8 @@ export function useBackend(): BackendApi {
           };
 
           source.onerror = (): void => {
-            if (eventSource !== source || lifecycle.signal.aborted || settled) return;
+            if (eventSource !== source || lifecycle.signal.aborted || settled)
+              return;
             source.close();
             eventSource = null;
             scheduleReconnect();
@@ -182,7 +184,9 @@ export function useBackend(): BackendApi {
               signal: attempt.signal,
             });
             if (!response.ok) {
-              throw new Error("Backend health check failed: HTTP " + response.status);
+              throw new Error(
+                "Backend health check failed: HTTP " + response.status,
+              );
             }
 
             const progress = (await response.json()) as BackendStartupProgress;

@@ -17,7 +17,9 @@ interface BrowserDirectoryHandle {
 }
 
 interface DirectoryPickerWindow extends Window {
-  showDirectoryPicker?: (options: Readonly<{ mode: "readwrite" }>) => Promise<BrowserDirectoryHandle>;
+  showDirectoryPicker?: (
+    options: Readonly<{ mode: "readwrite" }>,
+  ) => Promise<BrowserDirectoryHandle>;
 }
 
 export async function readLinesFromFile(file: File): Promise<string[]> {
@@ -46,9 +48,9 @@ export async function saveScenarioFile(
     .replace(/\.json$/i, "")
     .replace(/[<>:"|?*]/g, "_")
     .replaceAll("/", "_")
-    .replaceAll(String.fromCharCode(92), "_")
+    .replaceAll(String.fromCodePoint(92), "_")
     .split("")
-    .map((character) => character.charCodeAt(0) < 32 ? "_" : character)
+    .map((character) => (character.charCodeAt(0) < 32 ? "_" : character))
     .join("")
     .trim();
   const fileName = (baseName || "scenario") + ".json";

@@ -28,5 +28,4 @@ export function StatusBar({
 interface StatusBarProps {
   currentMode: TranslationKey;
   queryCount: number;
-
 }

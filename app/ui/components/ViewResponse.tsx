@@ -46,7 +46,6 @@ interface ViewResponseProps {
   answer: string;
   onCopyRequested: () => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-
 }
 
 export function scrollResponseBy(

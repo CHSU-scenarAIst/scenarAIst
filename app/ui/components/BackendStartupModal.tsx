@@ -38,7 +38,11 @@ export function BackendStartupModal({
             id="backend-startup-title"
             className="text-base font-semibold text-[#111]"
           >
-            {t(isFailed ? "Backend.Startup.FailedTitle" : "Backend.Startup.Title")}
+            {t(
+              isFailed
+                ? "Backend.Startup.FailedTitle"
+                : "Backend.Startup.Title",
+            )}
           </h2>
         </div>
 
@@ -72,7 +76,11 @@ export function BackendStartupModal({
               className="h-8 cursor-pointer rounded-sm border border-[#999] bg-[#f4f4f4] px-4 text-sm text-[#111] hover:bg-[#e8e8e8]"
               onClick={isWaiting ? onReconnect : onRetry}
             >
-              {t(isWaiting ? "Backend.Startup.Reconnect" : "Backend.Startup.Retry")}
+              {t(
+                isWaiting
+                  ? "Backend.Startup.Reconnect"
+                  : "Backend.Startup.Retry",
+              )}
             </button>
           </div>
         )}

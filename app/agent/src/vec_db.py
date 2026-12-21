@@ -62,14 +62,7 @@ class VectorStoreBuilder:
             folder_name = f"{folder_hash}:{cfg.chunk_size}:{cfg.chunk_overlap}:{self._embedding_id}"
             config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
             collection_key = str(cfg.path.expanduser().resolve())
-            collection_name = self._storage.get_collection_name(collection_key)
-            if not collection_name:
-                collection_name = (
-                    "collection_"
-                    + hashlib.sha256(collection_key.encode("utf-8")).hexdigest()[:12]
-                    + "_"
-                    + config_hash[:16]
-                )
+            collection_name = self._storage.get_collection_name(collection_key, config_hash)
             exists = self._storage.collection_exists(collection_name)
             is_empty_exists = self._storage.is_empty_exists(collection_name) if exists else False
             needs_reindex = (

@@ -21,6 +21,7 @@ dependencies = [
     "qdrant-client>=1.15.1",
     "fastapi>=0.133.0",
     "uvicorn>=0.58.0",
+    "unstructured[md]>=0.27.40",
 ]
 
 [dependency-groups]

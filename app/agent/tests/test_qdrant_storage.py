@@ -31,7 +31,7 @@ class DeterministicEmbeddings(Embeddings):
 
 def create_populated_storage(path: Path) -> tuple[QdrantStorage, list[str]]:
     """Create a collection with two documents for storage tests."""
-    storage = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
+    storage = QdrantStorage(path, DeterministicEmbeddings(), dim=3)
     storage.create_collection("documents")
     ids = storage.add_documents(
         "documents",
@@ -96,13 +96,13 @@ def test_qdrant_get_by_ids_returns_saved_documents(
 def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
     # Arrange
     path = tmp_path / "qdrant"
-    storage = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
+    storage = QdrantStorage(path, DeterministicEmbeddings(), dim=3)
     storage.create_collection("documents")
     ids = storage.add_documents("documents", [Document(page_content="persist me")])
     storage.close()
 
     # Act
-    reopened = QdrantStorage(path, DeterministicEmbeddings(), vector_size=3)
+    reopened = QdrantStorage(path, DeterministicEmbeddings(), dim=3)
     try:
         collection_exists = reopened.collection_exists("documents")
         loaded = reopened.get_by_ids("documents", ids)

@@ -42,8 +42,12 @@ class AgentModelBuilder:
             if dimension != embed_cfg.dim:
                 raise ValueError(f"Размерность '{embed_cfg.dim}', ожидалось {dimension}.")
 
-            embedding_id = "|".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
-            storage = QdrantStorage(path=embed_cfg.db_path, embeddings=embed, vector_size=embed_cfg.dim)
+            embedding_id = "_".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
+            storage = QdrantStorage(
+                db_path=embed_cfg.db_path,
+                embeddings=embed,
+                dim=embed_cfg.dim,
+            )
             db = VectorStoreBuilder(
                 embedding_id=embedding_id,
                 collections=embed_cfg.collections,

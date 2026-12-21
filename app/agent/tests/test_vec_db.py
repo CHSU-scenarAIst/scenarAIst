@@ -43,7 +43,7 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
     config_hash = hashlib.sha256(f"{folder_hash}:512:64:{embedding_id}".encode()).hexdigest()
     collection_key = str(collection_path.resolve())
 
-    stale_storage = QdrantStorage(storage_path, embeddings, vector_size=3)
+    stale_storage = QdrantStorage(storage_path, embeddings, dim=3)
     stale_storage.create_collection("stale_empty_collection")
     collections = stale_storage._manifest["collections"]
     if isinstance(collections, dict):

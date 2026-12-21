@@ -5,6 +5,7 @@
 
 # TODO нужно проверить логику
 
+import hashlib
 import json
 from typing import TYPE_CHECKING, Any
 
@@ -21,11 +22,11 @@ if TYPE_CHECKING:
 
 # ? Выделять интерфейс?
 class QdrantStorage:
-    def __init__(self, path: Path, embeddings: Embeddings, vector_size: int) -> None:
-        self._path = path.expanduser().resolve()
+    def __init__(self, db_path: Path, embeddings: Embeddings, dim: int) -> None:
+        self._path = db_path.expanduser().resolve()
         self._path.mkdir(parents=True, exist_ok=True)
         self._embeddings = embeddings
-        self._vector_size = vector_size
+        self._vector_size = dim
         self._client = QdrantClient(path=str(self._path))
         self._stores: dict[str, QdrantVectorStore] = {}
         self._closed = False
@@ -75,11 +76,18 @@ class QdrantStorage:
             return ""
         return str(collections.get("current_hash", ""))
 
-    def get_collection_name(self, collection_key: str) -> str:
+    def get_collection_name(self, collection_key: str, config_hash: str) -> str:
         collections = self._manifest["collections"]
+        new = (
+            "collection_"
+            + hashlib.sha256(collection_key.encode("utf-8")).hexdigest()[:12]
+            + "_"
+            + config_hash[:16]
+        )
+
         if not isinstance(collections, dict):
-            return ""
-        return str(collections.get(collection_key, ""))
+            return new
+        return str(collections.get(collection_key, new))
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
         exists = self._client.collection_exists(name)

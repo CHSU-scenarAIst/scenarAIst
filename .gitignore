@@ -7,6 +7,8 @@ wheels/
 *.egg-info/
 .eggs/
 .cache/
+.*_cache/
+.dmypy.json
 
 # Virtual environments
 .venv/
@@ -18,7 +20,6 @@ wheels/
 *.swo
 
 # Testing and coverage
-.pytest_cache/
 coverage/
 htmlcov/
 .coverage
@@ -26,13 +27,6 @@ htmlcov/
 .pyre/
 .pytype/
 *.log
-
-# Type checking
-.mypy_cache/
-.dmypy.json
-
-# Linting
-.ruff_cache/
 
 # OS files
 .DS_Store

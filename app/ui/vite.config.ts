@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  clearScreen: false,
+  envPrefix: ["VITE_", "TAURI_ENV_"],
   server: {
     host: "127.0.0.1",
     port: 5173,

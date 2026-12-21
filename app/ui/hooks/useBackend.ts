@@ -3,6 +3,12 @@
 import Papa from "papaparse";
 import { useMemo } from "react";
 
+const API_BASE_URL = import.meta.env.TAURI_ENV_PLATFORM
+  ? "http://127.0.0.1:8000"
+  : "";
+
+const backendUrl = (path: string): string => `${API_BASE_URL}${path}`;
+
 export interface CsvParseResult {
   task: string;
   minSteps: string;
@@ -141,7 +147,7 @@ export function useBackend(): BackendApi {
           if (lifecycle.signal.aborted || settled) return;
 
           closeEvents();
-          const source = new EventSource("/api/events");
+          const source = new EventSource(backendUrl("/api/backend/events"));
           eventSource = source;
 
           source.onopen = (): void => {
@@ -180,7 +186,7 @@ export function useBackend(): BackendApi {
           }, HEALTH_TIMEOUT_MS);
 
           try {
-            const response = await fetch("/api/health", {
+            const response = await fetch(backendUrl("/api/backend/health"), {
               signal: attempt.signal,
             });
             if (!response.ok) {
@@ -230,7 +236,7 @@ export function useBackend(): BackendApi {
       },
 
       async retryBackend(): Promise<void> {
-        const response = await fetch("/api/backend/retry", {
+        const response = await fetch(backendUrl("/api/backend/retry"), {
           method: "POST",
         });
         if (!response.ok) {
@@ -248,7 +254,7 @@ export function useBackend(): BackendApi {
         minSteps: string,
         instruct: string,
       ): Promise<string> {
-        const response = await fetch("/api/scenarios/generate", {
+        const response = await fetch(backendUrl("/api/scenarios/generate"), {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

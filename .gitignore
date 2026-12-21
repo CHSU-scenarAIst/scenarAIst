@@ -36,6 +36,10 @@ Thumbs.db
 node_modules
 .react-router
 
+# Tauri
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
 # СценарИИст
 config.yaml
 responses

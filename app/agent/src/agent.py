@@ -11,38 +11,29 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.agent.src.schema import AgentState
-from app.agent.src.tools import AgentTools
+from app.agent.src.tools import AgentToolsBuilder
 
 if TYPE_CHECKING:
-    from langchain.chat_models import BaseChatModel
     from langchain_core.documents import Document
-    from langchain_core.retrievers import BaseRetriever
+
+    from app.agent.src.model import ScenarAIstModelFactory
 
 
 LOGGER = logging.getLogger(__name__)
 
 
 class ScenarAIstAgent:
-    """АгентСценарист. Модель ИИ-Сценариста."""
+    """АгентСценарист. Модель ИИ Сценариста с инструментами создания Сценария."""
 
-    def __init__(
-        self,
-        actions: dict[str, str],
-        system_prompt: str,
-        chat: BaseChatModel,
-        max_chat_invokes: int,
-        retrievers: list[BaseRetriever],
-    ) -> None:
-        # * TODO
-        self._retrievers = retrievers
+    def __init__(self, model: ScenarAIstModelFactory, actions: dict[str, str]) -> None:
+        # * Модля ИИ Сценариста.
+        self._model = model
         # * Инструменты модели ИИ.
-        self._tools = AgentTools(actions=actions).tools
+        self._tools = AgentToolsBuilder(actions=actions).tools
         # * Агент-Сценарист.
-        self._agent_llm = chat.bind_tools(self._tools)
+        self._llm = model.chat.bind_tools(self._tools)
         # * Главные инструкции агента
-        self._system_prompt = SYSTEM_PROMPT + "<user>" + system_prompt + "</user>"
-        # * TODO
-        self._max_chat_invokes = max_chat_invokes
+        self._system_prompt = SYSTEM_PROMPT + "<user>" + model.system_prompt + "</user>"
 
     def build(self) -> None:
         """Сборка ИИ-агента."""
@@ -83,7 +74,7 @@ class ScenarAIstAgent:
             state = AgentState.from_task(task)
 
         state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
-        state.invokes_max = self._max_chat_invokes
+        state.invokes_max = self._model.max_chat_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
             data = self.agent.invoke(input=state)
@@ -102,14 +93,14 @@ class ScenarAIstAgent:
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
 
-        if not self._retrievers:
+        if not self._model.vector_store.retrievers:
             return {
                 "response": response,
             }
 
         scores: dict[tuple[str, str, str, str], float] = {}
         documents: dict[tuple[str, str, str, str], Document] = {}
-        for retriever in self._retrievers:
+        for retriever in self._model.vector_store.retrievers:
             seen: set[tuple[str, str, str, str]] = set()
             for rank, document in enumerate(retriever.invoke(response.query), start=1):
                 metadata = document.metadata
@@ -146,7 +137,7 @@ class ScenarAIstAgent:
         prompt = [*state.messages]
         if response.sources:
             prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
-        elif self._retrievers:
+        elif self._model.vector_store.retrievers:
             prompt.append(
                 HumanMessage(
                     "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"
@@ -169,7 +160,7 @@ class ScenarAIstAgent:
             msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_msg = HumanMessage(msg)
             prompt.append(sys_msg)
-        result = self._agent_llm.invoke(prompt)
+        result = self._llm.invoke(prompt)
         last_message = str(result.content)
         response.answer = last_message
         LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())

@@ -16,13 +16,12 @@ from app.agent.src.vec_db import ProgressCallback, VectorStoreBuilder
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
     from langchain.embeddings import Embeddings
-    from langchain_core.retrievers import BaseRetriever
 
 
-class AgentModelBuilder:
+class ScenarAIstModelFactory:
     """Сборщик модели ИИ и обработчиков эмбеддингов."""
 
-    retrievers: list[BaseRetriever]
+    vector_store: VectorStoreBuilder
     chat: BaseChatModel
 
     def __init__(
@@ -33,7 +32,9 @@ class AgentModelBuilder:
     ) -> None:
         """Собрать модель ИИ."""
         self.chat = CHAT_FACTORIES[chat_cfg.provider.strip().lower()](chat_cfg)
-        self.retrievers = []
+        self.system_prompt = chat_cfg.system_prompt
+        self.max_chat_invokes = chat_cfg.max_chat_invokes
+        self.vector_store = VectorStoreBuilder()
         if embed_cfg is not None and embed_cfg.collections:
             provider = embed_cfg.provider.value.strip().lower()
 
@@ -48,13 +49,12 @@ class AgentModelBuilder:
                 embeddings=embed,
                 dim=embed_cfg.dim,
             )
-            db = VectorStoreBuilder(
+            self.vector_store.build(
                 embedding_id=embedding_id,
                 collections=embed_cfg.collections,
                 storage=storage,
                 on_progress=on_progress,
             )
-            self.retrievers = db.retrievers
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации

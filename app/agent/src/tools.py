@@ -18,7 +18,7 @@ from app.agent.src.schema import AgentState, Step
 LOGGER = logging.getLogger(__name__)
 
 
-class AgentTools:
+class AgentToolsBuilder:
     """Сборщик инструментов для модели ИИ."""
 
     def __init__(self, actions: dict[str, str]) -> None:
@@ -36,6 +36,9 @@ class AgentTools:
             insert_step_tool,
             update_step_tool,
         ]
+
+
+# ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
 
 class DeleteStepToolSchema(BaseModel):

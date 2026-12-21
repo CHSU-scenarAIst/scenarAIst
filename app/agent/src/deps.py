@@ -14,15 +14,13 @@ def _get_runner(request: Request) -> AgentRunner:
 
 
 def _get_agent(request: Request) -> ScenarAIstAgent:
-    """Получить собранный агент из app.state."""
     agent = request.app.state.agent
     if agent is None:
-        raise HTTPException(status_code=503, detail="Агент не инициализирован")
+        raise HTTPException(status_code=503, detail="Агент не инициализирован.")
     return agent  # type: ignore[no-any-return]
 
 
 def _get_config(request: Request) -> AppConfig:
-    """Получить конфигурацию приложения."""
     return request.app.state.config  # type: ignore[no-any-return]
 
 

@@ -33,7 +33,10 @@ class VectorStoreBuilder:
 
     retrievers: list[BaseRetriever]
 
-    def __init__(
+    def __init__(self) -> None:
+        self.retrievers = []
+
+    def build(
         self,
         embedding_id: str,
         storage: QdrantStorage,
@@ -43,7 +46,6 @@ class VectorStoreBuilder:
         """Создать или обновить коллекции и поисковые обработчики."""
         self._embedding_id = embedding_id
         self._on_progress = on_progress
-        self.retrievers = []
         self._storage = storage
         prepared = [(cfg, self._list_files(cfg.path)) for cfg in collections]
         total_files = sum(len(files) for _, files in prepared)

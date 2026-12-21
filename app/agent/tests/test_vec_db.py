@@ -54,7 +54,8 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
         }
     stale_storage.save_manifest()
     stale_storage.close()
-    builder = VectorStoreBuilder(
+    builder = VectorStoreBuilder()
+    builder.build(
         embedding_id=embedding_id,
         collections=[CollectionConfig(path=collection_path)],
         storage=stale_storage,

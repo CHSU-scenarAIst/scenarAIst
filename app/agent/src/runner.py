@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from starlette.concurrency import run_in_threadpool
 
 from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.model import AgentModelBuilder
+from app.agent.src.model import ScenarAIstModelFactory
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -57,7 +57,7 @@ class AgentRunner:
         self._subscribers.discard(subscriber)
 
     def start(self, app: FastAPI) -> dict[str, object]:
-        """Запустить инициализацию (без блокировки event loop)."""
+        """Запустить инициализацию."""
         if self._current["status"] in {"starting", "ready"}:
             return self._current
 
@@ -82,9 +82,10 @@ class AgentRunner:
 
             cfg: AppConfig = app.state.config
             model = await run_in_threadpool(
-                AgentModelBuilder,
+                ScenarAIstModelFactory,
                 chat_cfg=cfg.completion,
                 embed_cfg=cfg.embeddings,
+                # TODO реализовать on_progress
                 on_progress=None,
             )
 
@@ -95,13 +96,7 @@ class AgentRunner:
                 }
             )
 
-            agent = ScenarAIstAgent(
-                retrievers=model.retrievers,
-                actions=cfg.actions,
-                system_prompt=cfg.completion.system_prompt,
-                chat=model.chat,
-                max_chat_invokes=cfg.completion.max_chat_invokes,
-            )
+            agent = ScenarAIstAgent(model=model, actions=cfg.actions)
             await run_in_threadpool(agent.build)
 
             self._agent = agent

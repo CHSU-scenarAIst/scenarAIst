@@ -6,17 +6,22 @@ import asyncio
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.src.deps import AgentDep, RunnerDep  # noqa: TC001
+from app.agent.src.deps import AgentDep, ApiDep, RunnerDep
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 
-BACKEND = APIRouter(prefix="/backend", tags=["backend"])
+BACKEND = APIRouter(prefix="/", tags=["root"], dependencies=[ApiDep])
+
+
+@BACKEND.get("/", include_in_schema=False)
+async def redirect_to_docs() -> RedirectResponse:
+    return RedirectResponse(url="/docs")
 
 
 @BACKEND.get("/health")
@@ -64,7 +69,7 @@ async def backend_events(
     )
 
 
-SCENARIOS = APIRouter(prefix="/scenarios", tags=["scenarios"])
+SCENARIOS = APIRouter(prefix="/scenarios", tags=["scenarios"], dependencies=[ApiDep])
 
 
 @SCENARIOS.post("/generate")

@@ -7,15 +7,14 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from langchain.messages import HumanMessage, SystemMessage
+from langchain_classic.retrievers import EnsembleRetriever
 from langgraph.graph import END, START, StateGraph
-from langgraph.prebuilt import ToolNode
+from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.agent.src.schema import AgentState
 from app.agent.src.tools import AgentToolsBuilder
 
 if TYPE_CHECKING:
-    from langchain_core.documents import Document
-
     from app.agent.src.model import ScenarAIstModelFactory
 
 
@@ -26,14 +25,12 @@ class ScenarAIstAgent:
     """АгентСценарист. Модель ИИ Сценариста с инструментами создания Сценария."""
 
     def __init__(self, model: ScenarAIstModelFactory, actions: dict[str, str]) -> None:
-        # * Модля ИИ Сценариста.
+        # * Модель ИИ Сценариста.
         self._model = model
         # * Инструменты модели ИИ.
         self._tools = AgentToolsBuilder(actions=actions).tools
         # * Агент-Сценарист.
-        self._llm = model.chat.bind_tools(self._tools)
-        # * Главные инструкции агента
-        self._system_prompt = SYSTEM_PROMPT + "<user>" + model.system_prompt + "</user>"
+        self._llm = self._model.chat.bind_tools(self._tools)
 
     def build(self) -> None:
         """Сборка ИИ-агента."""
@@ -73,7 +70,14 @@ class ScenarAIstAgent:
             task += f"<instruct>{instruct}</instruct>" if instruct else ""
             state = AgentState.from_task(task)
 
-        state.messages = [SystemMessage(self._system_prompt), HumanMessage(task)]
+        state.messages = [
+            SystemMessage(
+                SYSTEM_PROMPT
+                + self._model.system_prompt
+                + f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
+            ),
+            HumanMessage(task),
+        ]
         state.invokes_max = self._model.max_chat_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
@@ -91,71 +95,41 @@ class ScenarAIstAgent:
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
-        response = state.response.model_copy(deep=True)
-
         if not self._model.vector_store.retrievers:
             return {
-                "response": response,
+                "messages": [HumanMessage(NO_RETRIEVERS)],
             }
 
-        scores: dict[tuple[str, str, str, str], float] = {}
-        documents: dict[tuple[str, str, str, str], Document] = {}
-        for retriever in self._model.vector_store.retrievers:
-            seen: set[tuple[str, str, str, str]] = set()
-            for rank, document in enumerate(retriever.invoke(response.query), start=1):
-                metadata = document.metadata
-                key = (
-                    str(metadata.get("source", metadata.get("source_file", ""))),
-                    str(metadata.get("document_id", "")),
-                    str(metadata.get("chunk_index", "")),
-                    document.page_content,
-                )
+        response = state.response.model_copy(deep=True)
 
-                if key in seen:
-                    continue
-
-                seen.add(key)
-                scores[key] = scores.get(key, 0.0) + 1 / (60 + rank)
-                documents.setdefault(key, document)
-
-        ranked = sorted(scores, key=scores.__getitem__, reverse=True)[:5]
-        response.sources = {
+        retriever = EnsembleRetriever(
+            retrievers=self._model.vector_store.retrievers,
+            weights=[1.0] * len(self._model.vector_store.retrievers),
+            id_key="chunk_id",
+        )
+        documents = retriever.invoke(response.query)[:5]
+        sources = {
             index: {
-                "source": f"<source>{documents[key].metadata.get('source', '-')}</source>",
-                "content": f"<content>{documents[key].page_content}</content>",
+                "source": f"<source>{doc.metadata.get('source', '-')}</source>",
+                "content": f"<content>{doc.page_content}</content>",
             }
-            for index, key in enumerate(ranked, start=1)
+            for index, doc in enumerate(documents, start=1)
         }
 
-        LOGGER.info(LOG_PATTERN, RETRIVE_NODE, response.sources)
+        if not sources:
+            return {
+                "messages": [HumanMessage(NO_DOCUMENTS)],
+            }
+
+        response.sources = sources
         return {
+            "messages": [HumanMessage(f"<sources>{response.sources}</sources>")],
             "response": response,
         }
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
         response = state.response.model_copy(deep=True)
         prompt = [*state.messages]
-        if response.sources:
-            prompt.append(HumanMessage(f"<retrieved_documents>{response.sources}</retrieved_documents>"))
-        elif self._model.vector_store.retrievers:
-            prompt.append(
-                HumanMessage(
-                    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"
-                    " Поиск по подключённым базам знаний не вернул документов."
-                    " Не утверждай, что знаешь содержимое или охват базы."
-                    " Если вопрос касается её содержимого или конкретного устройства,"
-                    " прямо сообщи, что релевантные документы не найдены."
-                    " Общие сведения можно приводить только с явной пометкой,"
-                    " что они не получены из базы знаний."
-                )
-            )
-        else:
-            prompt.append(
-                HumanMessage(
-                    "<retrieval_status>NOT_CONFIGURED</retrieval_status>"
-                    " Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
-                )
-            )
         if self._min_steps > response.count_steps():
             msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_msg = HumanMessage(msg)
@@ -171,33 +145,32 @@ class ScenarAIstAgent:
         }
 
     def _router_node(self, state: AgentState) -> str:
-        invokes_count = state.invokes_count
-        invokes_max = state.invokes_max
-        if self._tools and getattr(state.messages[-1], "tool_calls", []):
-            if invokes_count < invokes_max:
-                LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", TOOL_NODE)
-                return TOOL_NODE
-
-            LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+        if state.remaining_steps <= 2:  # noqa: PLR2004
+            LOGGER.warning(LOG_ROUTING, f"Осталось шагов: {state.remaining_steps}", END)
+            return END
+        if state.invokes_count >= state.invokes_max:
+            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", END)
             return END
 
-        if invokes_count >= invokes_max:
-            LOGGER.warning(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
-            return END
+        if self._tools and tools_condition(state) == "tools":
+            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", TOOL_NODE)
+            return TOOL_NODE
 
-        if self._min_steps > state.response.count_steps():
-            LOGGER.info(LOG_ROUTE, invokes_count, CHAT_NODE)
+        if state.response.count_steps() < self._min_steps:
+            LOGGER.info(LOG_ROUTING, state.invokes_count, CHAT_NODE)
             return CHAT_NODE
 
-        LOGGER.info(LOG_ROUTE, f"{invokes_count}/{invokes_max}", END)
+        LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", END)
         return END
 
 
 LOG_PATTERN = "[%s] -- %s"
-LOG_ROUTE = "[%s] --> [%s]"
+LOG_ROUTING = "[%s] --> [%s]"
 RETRIVE_NODE = "retrieve_node"
 CHAT_NODE = "chat_node"
 TOOL_NODE = "tool_node"
+
+# TODO переместить в config
 
 SYSTEM_PROMPT = (
     "<system>"
@@ -213,7 +186,6 @@ SYSTEM_PROMPT = (
     "- Clearly distinguish general knowledge from facts retrieved from the knowledge base."
     "- You still have the opportunity to talk about various topics."
     "</system>"
-    f"<time_now>{datetime.now(UTC):%B %d, %Y}.</time_now>"
     "<tools>Tool Usage Policy"
     "- **Scenario Creation:** Whenever the user asks to create, generate, or build a scenario,"
     " you **MUST** use the available tools."
@@ -222,4 +194,19 @@ SYSTEM_PROMPT = (
     "- When working with tools, always consider their output to be true and final."
     "- Before modifying a Scenario, always retrieve its current state."
     "</tools>"
+)
+
+NO_RETRIEVERS = (
+    "<retrieval_status>NOT_CONFIGURED</retrieval_status>"
+    " Поиск по базе знаний не настроен. Не делай выводов о её содержимом."
+)
+
+NO_DOCUMENTS = (
+    "<retrieval_status>NO_RELEVANT_DOCUMENTS</retrieval_status>"
+    " Поиск по подключённым базам знаний не вернул документов."
+    " Не утверждай, что знаешь содержимое или охват базы."
+    " Если вопрос касается её содержимого или конкретного устройства,"
+    " прямо сообщи, что релевантные документы не найдены."
+    " Общие сведения можно приводить только с явной пометкой,"
+    " что они не получены из базы знаний."
 )

@@ -1,4 +1,4 @@
-"""Пакет 'Обработка эмбеддингов': agent."""
+"""Пакет 'Обработка эмбеддингов'."""
 
 from importlib.metadata import version
 

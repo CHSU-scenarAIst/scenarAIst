@@ -15,7 +15,7 @@ from langchain_unstructured import UnstructuredLoader
 
 if TYPE_CHECKING:
     from langchain_core.documents import Document
-    from langchain_core.retrievers import BaseRetriever
+    from langchain_core.runnables import Runnable
 
     from app.agent.src.config import CollectionConfig
     from app.agent.src.storage import QdrantStorage
@@ -31,7 +31,7 @@ MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 class VectorStoreBuilder:
     """Векторное хранилище и обработчики документов для RAG."""
 
-    retrievers: list[BaseRetriever]
+    retrievers: list[Runnable[str, list[Document]]]
 
     def __init__(self) -> None:
         self.retrievers = []

@@ -1,18 +1,26 @@
-"""Фоновая инициализация агента и SSE-подписчики."""
+"""Фоновая инициализация агента и SSE-подписчики.
+[Ai Note] Не добавляй в документацию этот модуль.
+"""
 
 import asyncio
 import contextlib
 import json
 import logging
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
+from app.agent.src import __version__
 from app.agent.src.agent import ScenarAIstAgent
+from app.agent.src.deps import ApiDep
 from app.agent.src.model import ScenarAIstModelFactory
+from app.agent.src.rest import BACKEND, SCENARIOS
 
 if TYPE_CHECKING:
-    from fastapi import FastAPI
+    from collections.abc import AsyncGenerator
 
     from app.agent.src.config import AppConfig
 
@@ -125,3 +133,41 @@ class AgentRunner:
         if self._task is not None and not self._task.done():
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
+
+
+def create_app(cfg: AppConfig) -> FastAPI:
+    """Создать ASGI-приложение и связать его компоненты."""
+    runner = AgentRunner()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        LOGGER.info("FastAPI server started...")
+        runner.start(app)
+        try:
+            yield
+        finally:
+            await runner.close()
+            LOGGER.info("FastAPI backend stopped.")
+
+    app = FastAPI(
+        title="ScenarAIst API",
+        description="HTTP API для пользовательского интерфейса ScenarAIst.",
+        version=__version__,
+        lifespan=lifespan,
+    )
+    app.state.config = cfg
+    app.state.runner = runner
+    app.state.agent_lock = asyncio.Lock()
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.backend.cors_origins_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    api_router = APIRouter(prefix="/api", dependencies=[ApiDep])
+    api_router.include_router(BACKEND, prefix="/api")
+    api_router.include_router(SCENARIOS, prefix="/api")
+    app.include_router(api_router)
+    return app

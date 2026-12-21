@@ -4,11 +4,14 @@
 
 import operator
 import uuid
-from typing import Annotated, Self
+from typing import TYPE_CHECKING, Annotated, Self
 
 from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remain a runtime import.
 from langgraph.graph import add_messages
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
+
+if TYPE_CHECKING:
+    from langgraph.managed import RemainingSteps
 
 
 class Step[ActionT: str](BaseModel):
@@ -35,10 +38,10 @@ class Scenario(BaseModel):
 class AgentResponse(BaseModel):
     """ОтветАгента. Структура выходного ответа."""
 
-    query: str = Field(description="Исходный запрос агенту.")
-    answer: str = Field(default="", description="Сообщение от агента.")
+    query: str = Field(description="Исходный запрос модели ИИ.")
+    answer: str = Field(default="", description="Сообщение от модели ИИ.")
     sources: dict[int, dict[str, str]] = Field(default_factory=dict, description="Источники данных.")
-    scenario: Scenario = Field(default_factory=Scenario, description="Итоговый Сценарий от агента.")
+    scenario: Scenario = Field(default_factory=Scenario, description="Итоговый Сценарий от модели ИИ.")
 
     @property
     def steps(self) -> list[Step[str]]:
@@ -62,7 +65,11 @@ class AgentResponse(BaseModel):
     def serialize(self) -> str:
         """Вернуть Сценарий с порядковыми номерами Шагов."""
         steps = [
-            SerializedStep(**s.model_dump(), order=i) for i, s in enumerate(self.scenario.steps, start=1)
+            SerializedStep(**s.model_dump(), order=i)
+            for i, s in enumerate(
+                self.scenario.steps,
+                start=1,
+            )
         ]
         return SerializedResponse(
             query=self.query,
@@ -90,15 +97,17 @@ class AgentResponse(BaseModel):
 
 
 class AgentState(BaseModel):
-    """СостояниеАгента. База данных состояния ИИ-Сценариста."""
+    """СостояниеАгента. База данных состояния модели ИИ."""
 
     messages: Annotated[list[AnyMessage], add_messages] = Field(
         default_factory=list,
-        description="История общения с агентом.",
+        description="История общения с моделью ИИ.",
     )
-    response: AgentResponse = Field(description="Ответа агента.")
-    invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов агента.")
-    invokes_max: int = Field(default=1, description="Максимальное число вызовов агента.")
+    response: AgentResponse = Field(description="Ответа модели ИИ.")
+    invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов модели ИИ.")
+    invokes_max: int = Field(default=1, description="Максимальное число вызовов модели ИИ.")
+    # ! [AI Note] Не_добавлять_в / удалить_из документации `remaining_steps`
+    remaining_steps: RemainingSteps = Field(default=25, description="TODO.")
 
     @classmethod
     def from_back_request(cls, task: str, instruct: str) -> Self:

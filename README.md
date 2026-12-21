@@ -64,7 +64,7 @@ npm run back
 npm run front
 ```
 
-React dev server проксирует запросы `/api` в FastAPI на `127.0.0.1:8000`. FastAPI сразу поднимает HTTP-сервер и самостоятельно запускает инициализацию модели и агента в фоне. Интерфейс читает текущее состояние через `GET /api/health`, а обновления получает через `GET /api/events`. Повторная инициализация после ошибки доступна через `POST /api/backend/retry`. Документация HTTP API доступна по адресу `http://127.0.0.1:8000/docs`.
+React dev server проксирует запросы `/api` в FastAPI на `127.0.0.1:8000`. FastAPI сразу поднимает HTTP-сервер и самостоятельно запускает инициализацию модели и агента в фоне. Интерфейс читает текущее состояние через `GET /api/health`, а обновления получает через `GET /api/backend/events`. Повторная инициализация после ошибки доступна через `POST /api/backend/retry`. Документация HTTP API доступна по адресу `http://127.0.0.1:8000/docs`.
 
 Проверка типов и production-сборка:
 
@@ -75,7 +75,31 @@ npm run build
 
 Статические файлы создаются в `build/client/`. Сборка интерфейса не включает Python-ядро.
 
-Интерфейс отправляет запросы генерации в FastAPI после того, как backend сообщит о готовности. Backend загружает конфигурацию `config.yaml`, обрабатывает коллекции и собирает агента при собственном запуске; генерация доступна через `POST /api/scenarios/generate`. Проверка состояния доступна через `GET /api/health`.
+## Desktop-приложение (Tauri 2)
+
+Tauri упаковывает только React-интерфейс в нативное desktop-приложение. Python backend, модели и данные в этот дистрибутив не входят и должны запускаться отдельно. Окно интерфейса открывается независимо от backend; существующий экран подключения продолжает ожидать его доступности.
+
+Для разработки и сборки требуются Rust stable и системные зависимости Tauri для целевой ОС. Инструкции: [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+Установка Tauri CLI:
+
+```sh
+cargo install tauri-cli --version "^2.0.0" --locked
+```
+
+Запуск desktop-приложения с Vite dev server:
+
+```sh
+npm run desktop:dev
+```
+
+Сборка установщика для текущей ОС:
+
+```sh
+npm run desktop:build
+```
+
+Tauri запускает Vite самостоятельно, но не запускает FastAPI. В режиме Tauri frontend обращается к backend по адресу `http://127.0.0.1:8000`; при обычной работе в браузере сохраняется относительный путь `/api` и Vite proxy. Сборка создаёт Linux DEB, Windows NSIS и macOS DMG. Подпись установщиков не настроена.
 
 ## Docker
 
@@ -96,7 +120,7 @@ docker run --rm -p 8080:80 scenaraist-ui
 
 ## CI и релизы
 
-GitHub Actions проверяет Python-ядро (Ruff, Mypy, pytest и pre-commit), типы React и production-сборку интерфейса. При отправке тега вида `v*` GitHub Release получает архив `scenaraist-ui-<tag>.zip` со статической клиентской сборкой.
+GitHub Actions проверяет Python-ядро (Ruff, Mypy, pytest и pre-commit), типы React, production-сборку интерфейса и компиляцию Tauri-приложения. При отправке тега вида `v*` GitHub Release получает установщики desktop-приложения для Linux (DEB), Windows (NSIS) и macOS (DMG).
 
 npm install typesafe-i18n
 npx typesafe-i18n

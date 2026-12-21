@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ScenarAIst",
+  "identifier": "org.chsu.scenaraist",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../../build/client"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "СценарИИст",
+        "width": 1500,
+        "height": 700,
+        "minWidth": 900,
+        "minHeight": 500
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "icon": [],
+    "category": "Productivity",
+    "shortDescription": "Интерфейс ScenarAIst для создания сценариев с помощью ИИ",
+    "longDescription": "Desktop-интерфейс ScenarAIst. Backend запускается и обслуживается отдельно."
+  }
+}

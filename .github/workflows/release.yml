@@ -6,7 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   checks:
@@ -15,13 +15,25 @@ jobs:
     permissions:
       contents: read
 
-  build-interface:
-    name: Build static interface
+  build-desktop:
+    name: Build desktop application
     needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-latest
+            args: ""
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -37,23 +49,50 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            patchelf \
+            wget \
+            xdg-utils
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
       - name: Install interface dependencies
         run: npm ci
 
-      - name: Build static interface
-        run: npm run build
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0.0" --locked
 
-      - name: Archive interface
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          zip -r "dist/scenaraist-ui-${GITHUB_REF_NAME}.zip" build/client
-          sha256sum "dist/scenaraist-ui-${GITHUB_REF_NAME}.zip"
-
-      - name: Publish interface archive
-        uses: softprops/action-gh-release@v3.0.5
+      - name: Build and publish desktop installers
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          files: dist/*.zip
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+          projectPath: .
+          tauriScript: cargo tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: ScenarAIst ${{ github.ref_name }}
+          releaseBody: Desktop application installers for Linux, Windows and macOS.
+          releaseDraft: false
+          prerelease: false
+          generateReleaseNotes: true
+          args: ${{ matrix.args }}

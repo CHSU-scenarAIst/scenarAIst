@@ -1,6 +1,13 @@
 const en = {
   "Main.Title": "scenarAIst",
   "Response.Title": "Model Responses",
+  "Response.Task": "Original query",
+  "Response.Answer": "Answer",
+  "Response.Scenario": "Scenario",
+  "Response.Sources": "Sources",
+  "Response.Actor": "Actor",
+  "Response.Target": "Target",
+  "Response.Empty": "No response.",
   "Query.Count": "Queries",
   "Query.Title": "User Queries",
   "Clear.Btn": "Clear",

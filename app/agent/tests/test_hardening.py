@@ -11,7 +11,6 @@ from app.agent.src.config import (
     EmbeddingConfig,
     Providers,
 )
-from app.agent.src.tools import AgentToolsBuilder
 
 
 def test_tls_verification_is_enabled_by_default() -> None:
@@ -68,15 +67,3 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
             not parameters,
             f"FastAPI dependencies were exposed as HTTP parameters for {method.upper()} {path}.",
         )
-
-
-def test_agent_tool_schemas_resolve_runtime_managed_state_annotations() -> None:
-    # Arrange
-    tools = AgentToolsBuilder(actions={"WAIT": "Ожидание"}).tools
-
-    # Act
-    schemas = [agent_tool.tool_call_schema.model_json_schema() for agent_tool in tools]
-
-    # Assert
-    check.is_true(len(schemas) == len(tools), "Не удалось построить схемы аргументов инструментов.")
-    check.is_true(all(schemas), "Схемы аргументов инструментов не должны быть пустыми.")

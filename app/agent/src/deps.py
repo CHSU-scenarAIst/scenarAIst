@@ -17,7 +17,7 @@ def require_api_key(
     request: Request,
     x_api_key: Annotated[str | None, Security(api_key_header)] = None,
 ) -> None:
-    expected: str = request.app.state.settings.admin_api_key.get_secret_value()
+    expected: str = request.app.state.admin_api_key.get_secret_value()
     if not expected:
         return
 

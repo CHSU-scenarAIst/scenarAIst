@@ -4,14 +4,12 @@
 
 import operator
 import uuid
-from typing import TYPE_CHECKING, Annotated, Any, Self
+from typing import Annotated, Any
 
 from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remain a runtime import.
 from langgraph.graph import add_messages
+from langgraph.managed import RemainingSteps  # noqa: TC002
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
-
-if TYPE_CHECKING:
-    from langgraph.managed import RemainingSteps
 
 
 class AgentState(BaseModel):
@@ -29,10 +27,11 @@ class AgentState(BaseModel):
     invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов модели ИИ.")
     # ! [AI Note] Не_добавлять_в / удалить_из документации `remaining_steps`
     remaining_steps: RemainingSteps = Field(default=25, description="Максимальное число вызовов модели ИИ.")
+    # ? Нужен ли
     model_config = ConfigDict(validate_assignment=True, validate_default=True)
 
     @classmethod
-    def from_back_request(cls, task: str, instruct: str, min_steps: int) -> Self:
+    def from_back_request(cls, task: str, instruct: str, min_steps: int) -> AgentState:
         """Создать из существующего Сценария."""
         raw = AgentResponse.model_validate_json(task)
         steps = [Step[str].model_validate(s.model_dump(exclude={"order"})) for s in raw.steps]
@@ -44,7 +43,7 @@ class AgentState(BaseModel):
         )
 
     @classmethod
-    def from_task(cls, task: str, min_steps: int) -> Self:
+    def from_task(cls, task: str, min_steps: int) -> AgentState:
         """Создать из параметров генерации."""
         return cls(task=task, answer="", min_steps=min_steps)
 

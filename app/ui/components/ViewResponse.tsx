@@ -1,8 +1,9 @@
 // ! """ОтветАгента. Компонент отображения ответов агента-Сценариста."""
 
 import type React from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useI18n } from "../i18n/i18n-helper";
-import { MarkdownText } from "./MarkdownText";
 
 interface ScenarioStep {
   id: string;
@@ -53,7 +54,7 @@ export function ViewResponse({
 
       <div
         ref={responseRef}
-        className="min-h-0 w-full flex-1 overflow-y-auto border border-t-0 border-[#ccc] bg-white p-3 outline-none"
+        className="min-h-0 w-full flex-1 overflow-y-auto border border-t-0 border-[#ccc] bg-white p-3 outline-none [&_a]:text-blue-700 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[#bdbdbd] [&_blockquote]:pl-3 [&_blockquote]:text-[#444] [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-bold [&_h3]:text-sm [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-semibold [&_h6]:text-sm [&_h6]:font-semibold [&_hr]:border-[#d5d5d5] [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-[#f3f3f3] [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-[12px] [&_code]:rounded-sm [&_code]:bg-[#f1f1f1] [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] [&_pre_code]:bg-transparent [&_pre_code]:px-0 [&_pre_code]:py-0 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[#ccc] [&_th]:bg-[#f2f2f2] [&_th]:px-2 [&_th]:py-1 [&_td]:border [&_td]:border-[#ccc] [&_td]:px-2 [&_td]:py-1 [&_td]:align-top"
         role="region"
         tabIndex={0}
         aria-label={t("Response.Title")}
@@ -66,7 +67,7 @@ export function ViewResponse({
                   {t("Response.Task")}
                 </summary>
                 <div className="pt-2">
-                  <MarkdownText text={response.task} />
+                  <Markdown remarkPlugins={[remarkGfm]}>{response.task}</Markdown>
                 </div>
               </details>
             ) : null}
@@ -74,7 +75,7 @@ export function ViewResponse({
             {response.answer.trim() ? (
               <section className="space-y-2">
                 <h2 className="text-sm font-bold">{t("Response.Answer")}</h2>
-                <MarkdownText text={response.answer} />
+                <Markdown remarkPlugins={[remarkGfm]}>{response.answer}</Markdown>
               </section>
             ) : null}
 
@@ -104,7 +105,7 @@ export function ViewResponse({
                       </dl>
                       {step.action ? (
                         <div className="mt-1">
-                          <MarkdownText text={step.action} />
+                          <Markdown remarkPlugins={[remarkGfm]}>{step.action}</Markdown>
                         </div>
                       ) : null}
                     </li>
@@ -127,7 +128,7 @@ export function ViewResponse({
                       </summary>
                       {source.content ? (
                         <div className="pt-2">
-                          <MarkdownText text={source.content} />
+                          <Markdown remarkPlugins={[remarkGfm]}>{source.content}</Markdown>
                         </div>
                       ) : null}
                     </details>
@@ -143,7 +144,7 @@ export function ViewResponse({
             ) : null}
           </div>
         ) : answer.trim() ? (
-          <MarkdownText text={answer} />
+          <Markdown remarkPlugins={[remarkGfm]}>{answer}</Markdown>
         ) : (
           <p className="text-[#666]">{t("Response.Empty")}</p>
         )}

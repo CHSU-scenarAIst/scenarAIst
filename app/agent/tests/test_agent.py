@@ -5,7 +5,7 @@ from typing import Any
 
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import RunnableLambda
 from pytest_check import check
@@ -43,11 +43,10 @@ def test_graph_returns_answer_and_retrieved_sources() -> None:
         SimpleNamespace(vector_store=SimpleNamespace(retrievers=[retriever])),
     )
     setattr(agent, "_tools", [])
-    setattr(
-        agent,
-        "_llm",
-        RunnableLambda(lambda _: AIMessage(content="Ответ модели.")),
-    )
+    def generate_answer(_messages: list[AnyMessage]) -> AIMessage:
+        return AIMessage(content="Ответ модели.")
+
+    setattr(agent, "_llm", RunnableLambda(generate_answer))
     agent.build()
 
     state = AgentState.from_task(task="Вопрос по документу", min_steps=0)

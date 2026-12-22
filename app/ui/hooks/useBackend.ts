@@ -271,7 +271,14 @@ export function useBackend(): BackendApi {
           throw new Error(body || "Ошибка backend: HTTP " + response.status);
         }
 
-        return body;
+        try {
+          const payload: unknown = JSON.parse(body);
+          if (typeof payload === "string") return payload;
+
+          return JSON.stringify(payload, null, 2) ?? body;
+        } catch {
+          return body;
+        }
       },
 
       async copyToClipboard(text: string): Promise<void> {

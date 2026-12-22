@@ -103,11 +103,15 @@ class VectorStoreBuilder:
             chunk_index = 0
             for document in source_documents:
                 for chunk in text_splitter.split_documents([document]):
+                    chunk_id = hashlib.sha256(
+                        f"{path.resolve().as_posix()}:{relative_path}:{chunk_index}".encode("utf-8")
+                    ).hexdigest()
                     chunk.metadata = {
                         **chunk.metadata,
                         "document_id": document_id,
                         "source_file": relative_path,
                         "chunk_index": chunk_index,
+                        "chunk_id": chunk_id,
                     }
                     yield chunk
                     chunk_index += 1

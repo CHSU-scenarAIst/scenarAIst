@@ -4,8 +4,7 @@ version = "1.0.0"
 description = "Desktop frontend for ScenarAIst"
 authors = ["CHSU-scenarAIst"]
 license = "Apache-2.0"
-edition = "2021"
-rust-version = "1.77.2"
+
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

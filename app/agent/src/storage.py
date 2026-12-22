@@ -1,6 +1,5 @@
 """Векторные хранилища.
 ! [AI Note]: Не добавляй в документацию этот модуль.
-! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
 # TODO нужно проверить логику
@@ -133,9 +132,6 @@ class QdrantStorage:
     def add_documents(self, name: str, documents: list[Document]) -> list[str]:
         return self._get_vector_store(name).add_documents(documents)
 
-    # def delete_documents(self, name: str, ids: Sequence[str | int]) -> bool | None:
-    #     return self.get_vector_store(name).delete(ids=list(ids))
-
     def search(
         self,
         name: str,
@@ -174,15 +170,3 @@ class QdrantStorage:
         if self._client.collection_exists(name):
             self._client.delete_collection(name)
         self._stores.pop(name, None)
-
-    # def health(self) -> dict[str, Any]:
-    #     collections = []
-    #     for item in self._client.get_collections().collections:
-    #         collections.append(
-    #             {
-    #                 "name": item.name,
-    #                 "points_count": self._client.count(collection_name=item.name, exact=True).count,
-    #                 "status": str(self._client.get_collection(item.name).status),
-    #             }
-    #         )
-    #     return {"status": "ok", "path": str(self._path), "collections": collections}

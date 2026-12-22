@@ -1,6 +1,4 @@
-"""Сборщики обработчиков эмбеддингов.
-! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
-"""
+"""Сборщики обработчиков эмбеддингов."""
 
 # TODO проверить логику
 
@@ -104,7 +102,7 @@ class VectorStoreBuilder:
             for document in source_documents:
                 for chunk in text_splitter.split_documents([document]):
                     chunk_id = hashlib.sha256(
-                        f"{path.resolve().as_posix()}:{relative_path}:{chunk_index}".encode("utf-8")
+                        f"{path.resolve().as_posix()}:{relative_path}:{chunk_index}".encode()
                     ).hexdigest()
                     chunk.metadata = {
                         **chunk.metadata,

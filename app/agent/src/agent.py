@@ -1,5 +1,4 @@
-"""Сборка LLM-агента с инструментами и структурированным выводом.
-"""
+"""Сборка модели ИИ Сценариста с инструментами и определённым форматом вывода."""
 
 import logging
 from datetime import UTC, datetime
@@ -98,7 +97,6 @@ class ScenarAIstAgent:
         if not self._model.vector_store.retrievers:
             return {
                 "messages": [HumanMessage(NO_RETRIEVERS)],
-                "sources": {},
             }
 
         retriever = EnsembleRetriever(
@@ -109,8 +107,8 @@ class ScenarAIstAgent:
         documents = retriever.invoke(state.task)[:5]
         sources = {
             index: {
-                "source": f"<source>{doc.metadata.get('source_file', doc.metadata.get('source', '-'))}</source>",
-                "content": f"<content>{doc.page_content}</content>",
+                "source": f"{doc.metadata.get('source_file', doc.metadata.get('source', '-'))}",
+                "content": f"{doc.page_content}",
             }
             for index, doc in enumerate(documents, start=1)
         }
@@ -118,7 +116,6 @@ class ScenarAIstAgent:
         if not sources:
             return {
                 "messages": [HumanMessage(NO_DOCUMENTS)],
-                "sources": {},
             }
 
         return {

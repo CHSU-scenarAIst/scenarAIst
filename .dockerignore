@@ -12,4 +12,4 @@ config.yaml
 qdrant
 responses
 *.log
-specs/diagrammy
+diagrammy

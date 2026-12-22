@@ -89,7 +89,7 @@ function AppContent(): React.JSX.Element {
   // * Счётчик для генерации уникальных ID.
   const idCounterRef = useRef<number>(0);
   // * Ссылка на область ответа агента для прокрутки.
-  const responseRef = useRef<HTMLTextAreaElement | null>(null);
+  const responseRef = useRef<HTMLDivElement | null>(null);
   // * Ссылка на последнее поле ввода для установки фокуса.
   const lastInputRef = useRef<HTMLInputElement | null>(null);
   // * Ссылка на скрытый элемент выбора файла.
@@ -366,7 +366,7 @@ function AppContent(): React.JSX.Element {
       <div className="flex min-h-0 flex-1 flex-row gap-2 px-1.5">
         <ViewResponse
           answer={currentResponse}
-          textareaRef={responseRef}
+          responseRef={responseRef}
           onCopyRequested={() => {
             void copyToClipboard(currentResponse);
           }}

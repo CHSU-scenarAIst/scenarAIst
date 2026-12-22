@@ -1,6 +1,13 @@
 const ru = {
   "Main.Title": "СценарИИст",
   "Response.Title": "Ответы LLM",
+  "Response.Task": "Исходный запрос",
+  "Response.Answer": "Ответ",
+  "Response.Scenario": "Сценарий",
+  "Response.Sources": "Источники",
+  "Response.Actor": "Исполнитель",
+  "Response.Target": "Объект",
+  "Response.Empty": "Ответ отсутствует.",
   "Query.Count": "Запросов",
   "Query.Title": "Запросы пользователя",
   "Clear.Btn": "Очистить",

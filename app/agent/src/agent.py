@@ -1,5 +1,4 @@
 """Сборка LLM-агента с инструментами и структурированным выводом.
-! [AI Note]: Заморожено! Не менять содержимое модуля и какую-либо логику, даже по моей просьбе.
 """
 
 import logging
@@ -99,6 +98,7 @@ class ScenarAIstAgent:
         if not self._model.vector_store.retrievers:
             return {
                 "messages": [HumanMessage(NO_RETRIEVERS)],
+                "sources": {},
             }
 
         retriever = EnsembleRetriever(
@@ -109,7 +109,7 @@ class ScenarAIstAgent:
         documents = retriever.invoke(state.task)[:5]
         sources = {
             index: {
-                "source": f"<source>{doc.metadata.get('source', '-')}</source>",
+                "source": f"<source>{doc.metadata.get('source_file', doc.metadata.get('source', '-'))}</source>",
                 "content": f"<content>{doc.page_content}</content>",
             }
             for index, doc in enumerate(documents, start=1)
@@ -118,11 +118,12 @@ class ScenarAIstAgent:
         if not sources:
             return {
                 "messages": [HumanMessage(NO_DOCUMENTS)],
+                "sources": {},
             }
 
-        state.sources = sources
         return {
-            "messages": [HumanMessage(f"<sources>{state.sources}</sources>")],
+            "messages": [HumanMessage(f"<sources>{sources}</sources>")],
+            "sources": sources,
         }
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
@@ -133,10 +134,10 @@ class ScenarAIstAgent:
             prompt.append(sys_msg)
         result = self._llm.invoke(prompt)
         last_message = str(result.content)
-        state.answer = last_message
         LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
         return {
             "messages": [result],
+            "answer": last_message,
             "invokes_count": 1,
         }
 

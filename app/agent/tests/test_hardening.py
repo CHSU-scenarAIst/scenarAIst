@@ -1,6 +1,11 @@
 """Regression tests for security and reliability guarantees."""
 
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
+from fastapi import HTTPException, Request
+from pydantic import SecretStr
 from pytest_check import check
 
 from app.agent.src.__main__ import create_app
@@ -11,6 +16,7 @@ from app.agent.src.config import (
     EmbeddingConfig,
     Providers,
 )
+from app.agent.src.deps import require_api_key
 
 
 def test_tls_verification_is_enabled_by_default() -> None:
@@ -67,3 +73,38 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
             not parameters,
             f"FastAPI dependencies were exposed as HTTP parameters for {method.upper()} {path}.",
         )
+
+
+
+def test_api_key_dependency_allows_request_when_admin_key_is_not_configured() -> None:
+    # Arrange
+    dependency = require_api_key.dependency
+    if dependency is None:
+        pytest.fail("API key dependency is not configured.")
+
+    request = cast(
+        Request,
+        SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
+    )
+
+    # Act
+    dependency(request, None)
+
+    # Assert
+    # An unconfigured optional key must not cause an application error.
+
+
+def test_api_key_dependency_rejects_invalid_key_when_configured() -> None:
+    # Arrange
+    dependency = require_api_key.dependency
+    if dependency is None:
+        pytest.fail("API key dependency is not configured.")
+
+    state = SimpleNamespace(admin_api_key=SecretStr("expected-secret"))
+    request = cast(Request, SimpleNamespace(app=SimpleNamespace(state=state)))
+
+    # Act / Assert
+    with pytest.raises(HTTPException) as error:
+        dependency(request, "incorrect-secret")
+
+    check.equal(error.value.status_code, 401)

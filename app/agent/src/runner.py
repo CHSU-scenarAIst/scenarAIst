@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from starlette.concurrency import run_in_threadpool
 
 from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.model import ScenarAIstModel
+from app.agent.src.model import ScenarAIstModelFactory
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -86,7 +86,7 @@ class AgentRunner:
 
             cfg: AppConfig = app.state.config
             model = await run_in_threadpool(
-                ScenarAIstModel,
+                ScenarAIstModelFactory,
                 chat_cfg=cfg.completion,
                 embed_cfg=cfg.embeddings,
                 # TODO реализовать on_progress

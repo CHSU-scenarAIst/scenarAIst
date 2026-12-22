@@ -366,7 +366,7 @@ function AppContent(): React.JSX.Element {
       <div className="flex min-h-0 flex-1 flex-row gap-2 px-1.5">
         <ViewResponse
           answer={currentResponse}
-          textareaRef={responseRef}
+          responseRef={responseRef}
           onCopyRequested={() => {
             void copyToClipboard(currentResponse);
           }}

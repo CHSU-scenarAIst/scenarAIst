@@ -4,11 +4,11 @@ import hashlib
 from typing import TYPE_CHECKING
 
 from langchain_core.embeddings import Embeddings
+from pytest_check import check
 
 from app.agent.src.config import CollectionConfig
 from app.agent.src.storage import QdrantStorage
 from app.agent.src.vec_db import VectorStoreBuilder
-from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -74,8 +74,8 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
         count = active_storage._client.count(collection_name=active_name, exact=True).count
 
         # Assert
-        check(count > 0, "Существующая пустая коллекция не была переиндексирована.")
-        check(
+        check.is_true(count > 0, "Существующая пустая коллекция не была переиндексирована.")
+        check.is_true(
             active_name != "stale_empty_collection",
             "Индекс должен быть пересоздан для обнаруженной пустой коллекции.",
         )

@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 from app.agent.src.embeddings import DEFAULT_MODEL, LocalTransformerEmbeddings  # type: ignore[import-untyped]
+from pytest_check import check
 
 from app.agent.src.config import CollectionConfig, EmbeddingConfig, Providers
-from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,30 +55,30 @@ def test_sentence_transformer_uses_cpu_and_retrieval_prompts(monkeypatch: pytest
     model = FakeSentenceTransformer.instance
 
     # Assert
-    check(model is not None, "Fake SentenceTransformer не был инициализирован.")
+    check.is_true(model is not None, "Fake SentenceTransformer не был инициализирован.")
     if model is None:
         return
-    check(model.model_name == DEFAULT_MODEL, "Выбрана неожиданная модель эмбеддингов.")
-    check(model.device == "cpu", "Локальная модель должна работать на CPU.")
-    check(
+    check.is_true(model.model_name == DEFAULT_MODEL, "Выбрана неожиданная модель эмбеддингов.")
+    check.is_true(model.device == "cpu", "Локальная модель должна работать на CPU.")
+    check.is_true(
         model.truncate_dim == TEST_VECTOR_DIMENSION,
         "Не применена настроенная размерность векторов.",
     )
-    check(
+    check.is_true(
         document_vectors == [[3.0] * TEST_VECTOR_DIMENSION],
         "Получен неожиданный эмбеддинг документа.",
     )
-    check(
+    check.is_true(
         query_vector == [1.0] * TEST_VECTOR_DIMENSION,
         "Получен неожиданный эмбеддинг запроса.",
     )
-    check(model.calls[0]["prompt_name"] == "search_document", "Не применён prompt для документов.")
-    check(model.calls[1]["prompt_name"] == "search_query", "Не применён prompt для запросов.")
-    check(
+    check.is_true(model.calls[0]["prompt_name"] == "search_document", "Не применён prompt для документов.")
+    check.is_true(model.calls[1]["prompt_name"] == "search_query", "Не применён prompt для запросов.")
+    check.is_true(
         all(call["normalize_embeddings"] is True for call in model.calls),
         "Векторы должны нормализоваться.",
     )
-    check(
+    check.is_true(
         all(call["show_progress_bar"] is False for call in model.calls),
         "Отображение прогресса должно быть отключено.",
     )
@@ -106,12 +106,12 @@ def test_local_provider_defaults_to_user2_small_dimension() -> None:
     remote = EmbeddingConfig(provider=remote_provider)
 
     # Assert
-    check(
+    check.is_true(
         local.dim == LOCAL_DEFAULT_DIMENSION,
         "USER2-small должна использовать собственную размерность по умолчанию.",
     )
-    check(local.model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
-    check(
+    check.is_true(local.model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
+    check.is_true(
         remote.dim == REMOTE_DEFAULT_DIMENSION,
         "Размерность OpenAI embeddings по умолчанию изменилась.",
     )
@@ -125,12 +125,12 @@ def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path)
     config = EmbeddingConfig.model_validate(raw_config)
 
     # Assert
-    check(
+    check.is_true(
         config.provider == Providers.LOCAL,
         "Коллекции без провайдера должны выбирать локальный backend Sentence Transformers.",
     )
-    check(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")
-    check(
+    check.is_true(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")
+    check.is_true(
         config.model == DEFAULT_MODEL,
         "Локальная модель USER2-small должна выбираться по умолчанию.",
     )

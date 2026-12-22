@@ -74,8 +74,7 @@ def get_scenario(
 ) -> Command[Any]:
     """Получить текущее актуальное состояние Сценария с порядковыми номерами шагов."""
 
-    response = rtm.state.response.model_copy(deep=True)
-    steps = response.serialize()
+    steps = rtm.state.serialize()
     mes = f"Current Scenario steps: {steps}."
     LOGGER.debug(LOG_PATTERN, "get_scenario", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
@@ -92,8 +91,7 @@ def delete_step(
 ) -> Command[Any]:
     """Удалить Шаги из Сценария по их ids."""
 
-    response = rtm.state.response.model_copy(deep=True)
-    missing = [ds for ds in steps if response.find(ds.id) is None]
+    missing = [ds for ds in steps if rtm.state.find(ds.id) is None]
     if missing:
         mes = f"Not found: {[i.id for i in missing]} steps.id. Canceled."
         LOGGER.warning(LOG_PATTERN, "delete_step", mes)
@@ -105,15 +103,13 @@ def delete_step(
         )
 
     ids_to_delete = {ds.id for ds in steps}
-    response.steps = [s for s in response.steps if s.id not in ids_to_delete]
-    response._rebuild_indexes()
+    rtm.state.steps = [s for s in rtm.state.steps if s.id not in ids_to_delete]
 
     mes = f"Deleted: {len(steps)}."
     LOGGER.info(LOG_PATTERN, "delete_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
     return Command(
         update={
-            "response": response,
             "messages": [tool_mes],
         }
     )
@@ -125,17 +121,16 @@ def insert_step(
 ) -> Command[Any]:
     "Добавить Шаги в Сценарий после указанных id Шагов."
 
-    scenario = rtm.state.response.model_copy(deep=True)
     inserts: list[tuple[str | None, int, Step[str]]] = []
 
     for s in steps:
         step_obj = Step[str](**s.step.model_dump())
 
         if not s.step_after_id:
-            inserts.append((None, len(scenario.steps), step_obj))
+            inserts.append((None, len(rtm.state.steps), step_obj))
             continue
 
-        if (idx := scenario.find(s.step_after_id)) is not None:
+        if (idx := rtm.state.find(s.step_after_id)) is not None:
             inserts.append((s.step_after_id, idx, step_obj))
             continue
 
@@ -150,20 +145,19 @@ def insert_step(
 
     indexed: list[tuple[int, int, Step[str]]] = []
     for order, (after_id, idx, step) in enumerate(inserts):
-        target_idx = scenario.count_steps() if after_id is None else idx + 1
+        target_idx = rtm.state.count_steps() if after_id is None else idx + 1
         indexed.append((target_idx, order, step))
 
-    add_steps = scenario.steps.copy()
+    add_steps = rtm.state.steps.copy()
     for tidx, _, step in sorted(indexed, key=lambda x: (x[0], x[1]), reverse=True):
         add_steps.insert(tidx, step)
-    scenario.steps = add_steps
+    rtm.state.steps = add_steps
 
     mes = f"Inserted: {len(inserts)}"
     LOGGER.info(LOG_PATTERN, "insert_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
     return Command(
         update={
-            "response": scenario,
             "messages": [tool_mes],
         }
     )
@@ -175,10 +169,9 @@ def update_step(
 ) -> Command[Any]:
     "Изменить существующие Шаги Сценария."
 
-    response = rtm.state.response.model_copy(deep=True)
     parsed: list[tuple[int, Step[str]]] = []
     for s in steps:
-        index = response.find(s.id)
+        index = rtm.state.find(s.id)
         if index is None:
             mes = f"Updated: {0}, '{s.id}' not found. Canceled."
             LOGGER.warning(LOG_PATTERN, "update_step", mes)
@@ -193,14 +186,13 @@ def update_step(
         parsed.append((index, step_obj))
 
     for index, step in parsed:
-        response.steps[index] = step
+        rtm.state.steps[index] = step
 
     mes = f"Updated: {len(parsed)}."
     LOGGER.info(LOG_PATTERN, "update_step", mes)
     tool_mes = ToolMessage(content=mes, tool_call_id=rtm.tool_call_id)
     return Command(
         update={
-            "response": response,
             "messages": [tool_mes],
         }
     )

@@ -2,8 +2,6 @@
 "Конфигурация. Конфигурация работы всей программы."
 """
 
-# TODO проверить логику поиска корневых элементов конфигураций
-
 from enum import StrEnum
 from pathlib import Path
 
@@ -19,6 +17,7 @@ class AppConfig(BaseModel):
     actions: dict[str, str] = Field(description="Список стандартизированных Действий персонала.")
 
     @classmethod
+    # TODO упростить, проверить логику поиска корневых элементов конфигураций
     def from_file(cls, path: str = "config.yaml") -> AppConfig:
         """Загрузить конфигурацию программы из файла."""
         cfg_path = Path(path)
@@ -136,7 +135,7 @@ class CollectionConfig(BaseModel):
     # ! [AI Note] Не_добавлять_в / удалить_из документации
     @field_validator("path")
     @classmethod
-    def validate_collection_path(cls, path: Path) -> Path:
+    def _validate_collection_path(cls, path: Path) -> Path:
         if not path.is_dir():
             raise ValueError(f"`'{path}' не является каталогом.")
         if not path.exists():

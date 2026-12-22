@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 import pytest
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
+from pytest_check import check
 from qdrant_client import models
 
 from app.agent.src.storage import QdrantStorage
-from app.agent.tests.assertions import check
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -70,8 +70,8 @@ def test_qdrant_search_filters_by_metadata(
     results = storage.search("documents", "alpha", limit=5, filter=search_filter)
 
     # Assert
-    check(len(results) == 1, "Фильтр Qdrant должен вернуть один документ.")
-    check(
+    check.is_true(len(results) == 1, "Фильтр Qdrant должен вернуть один документ.")
+    check.is_true(
         results[0].page_content == "alpha",
         "Фильтр Qdrant вернул документ, не соответствующий условию.",
     )
@@ -87,7 +87,7 @@ def test_qdrant_get_by_ids_returns_saved_documents(
     loaded = storage.get_by_ids("documents", ids)
 
     # Assert
-    check(
+    check.is_true(
         {document.page_content for document in loaded} == {"alpha", "beta"},
         "Qdrant не вернул документы по идентификаторам.",
     )
@@ -108,9 +108,9 @@ def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
         loaded = reopened.get_by_ids("documents", ids)
 
         # Assert
-        check(collection_exists, "Коллекция не сохранилась после перезапуска клиента.")
-        check(len(loaded) == 1, "После перезапуска ожидался один документ.")
-        check(
+        check.is_true(collection_exists, "Коллекция не сохранилась после перезапуска клиента.")
+        check.is_true(len(loaded) == 1, "После перезапуска ожидался один документ.")
+        check.is_true(
             loaded[0].page_content == "persist me",
             "Данные не сохранились после перезапуска клиента.",
         )

@@ -98,34 +98,31 @@ class VectorStoreBuilder:
         )
 
         for f in files:
-            try:
-                relative_path = f.relative_to(path).as_posix()
-                document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
-                # source_documents: Iterable[Document]
-                # if file_path.suffix.lower() in TEXT_EXTS:
-                #     content = file_path.read_text(encoding="utf-8-sig")
-                #     source_documents = (
-                #         [Document(page_content=content, metadata={"source": str(file_path)})]
-                #         if content.strip()
-                #         else []
-                #     )
-                # else:
-                loader = UnstructuredLoader(file_path=str(f))
-                source_documents = loader.lazy_load()
+            relative_path = f.relative_to(path).as_posix()
+            document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
+            # source_documents: Iterable[Document]
+            # if file_path.suffix.lower() in TEXT_EXTS:
+            #     content = file_path.read_text(encoding="utf-8-sig")
+            #     source_documents = (
+            #         [Document(page_content=content, metadata={"source": str(file_path)})]
+            #         if content.strip()
+            #         else []
+            #     )
+            # else:
+            loader = UnstructuredLoader(file_path=str(f))
+            source_documents = loader.lazy_load()
 
-                chunk_index = 0
-                for document in source_documents:
-                    for chunk in text_splitter.split_documents([document]):
-                        chunk.metadata = {
-                            **chunk.metadata,
-                            "document_id": document_id,
-                            "source_file": relative_path,
-                            "chunk_index": chunk_index,
-                        }
-                        yield chunk
-                        chunk_index += 1
-            except Exception as e:
-                LOGGER.exception("Не удалось обработать документ '%s'.", f, exc_info=e)
+            chunk_index = 0
+            for document in source_documents:
+                for chunk in text_splitter.split_documents([document]):
+                    chunk.metadata = {
+                        **chunk.metadata,
+                        "document_id": document_id,
+                        "source_file": relative_path,
+                        "chunk_index": chunk_index,
+                    }
+                    yield chunk
+                    chunk_index += 1
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
@@ -185,9 +182,8 @@ class VectorStoreBuilder:
                 "embedding_id": self._embedding_id,
             }
             self._storage.save_manifest()
-        except Exception as e:
+        finally:
             self._storage.delete_collection(name)
-            raise e
 
         if old_name != name:
             self._storage.delete_collection(old_name)
@@ -196,16 +192,15 @@ class VectorStoreBuilder:
         return name
 
     @classmethod
+    # TODO упростить
     def _calculate_hash(cls, folder_path: Path, files: list[Path] | None = None) -> str:
         if files is None:
             files = []
         hasher = hashlib.sha256()
         for file_path in files:
-            try:
-                hasher.update(file_path.relative_to(folder_path).as_posix().encode("utf-8"))
-                with file_path.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(65536), b""):
-                        hasher.update(chunk)
-            except OSError:
-                LOGGER.exception("Не удалось вычислить хеш документа '%s'.", file_path)
+            hasher.update(file_path.relative_to(folder_path).as_posix().encode("utf-8"))
+            with file_path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(65536), b""):
+                    hasher.update(chunk)
+
         return hasher.hexdigest()

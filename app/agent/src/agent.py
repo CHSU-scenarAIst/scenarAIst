@@ -56,19 +56,20 @@ class ScenarAIstAgent:
     def invoke(self, task: str, min_steps: int, instruct: str) -> str:
         """API для отправки запросов ИИ-агенту."""
 
+        if not (task := task.strip()):
+            raise ValueError("Задача не может быть пустой.")
+
         msg = "[invoke] -- Task: '%.90s...', min_step: '%s', instruct: '%s'"
         LOGGER.info(msg, task, min_steps, instruct)
-        # * Минимальное число Шагов в Сценарии.
-        self._min_steps = max(0, min_steps)
         try:
-            state = AgentState.from_back_request(task, instruct)
-            if (count := state.response.count_steps()) <= 0:
-                return state.response.serialize()
+            state = AgentState.from_back_request(task=task, instruct=instruct, min_steps=min_steps)
+            if (count := state.count_steps()) <= 0:
+                return state.serialize()
             LOGGER.info("Recived Scenario from 'back_request': %d Steps.", count)
         except Exception:
             LOGGER.info("Task is not 'back_request'.")
             task += f"<instruct>{instruct}</instruct>" if instruct else ""
-            state = AgentState.from_task(task)
+            state = AgentState.from_task(task=task, min_steps=min_steps)
 
         state.messages = [
             SystemMessage(
@@ -78,19 +79,19 @@ class ScenarAIstAgent:
             ),
             HumanMessage(task),
         ]
-        state.invokes_max = self._model.max_chat_invokes
+        state.remaining_steps = self._model.max_chat_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
             data = self.agent.invoke(input=state)
         except Exception as e:
-            LOGGER.exception("Не удалось выполнить запрос к агенту.", exc_info=e)
-            state.response.answer = "Не удалось получить ответ от модели ИИ."
-            return state.response.serialize()
+            msg = "Не удалось получить ответ от модели ИИ."
+            LOGGER.exception(msg, exc_info=e)
+            state.answer = msg + str(e)
+            return state.serialize()
 
-        response = AgentState.model_validate(data)
-        scenario = response.response.model_copy(deep=True).serialize()
-        LOGGER.info(LOG_PATTERN, "invoke", scenario)
-        return scenario
+        result = AgentState.model_validate(data).model_copy(deep=True).serialize()
+        LOGGER.info(LOG_PATTERN, "invoke", result)
+        return result
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
@@ -100,14 +101,12 @@ class ScenarAIstAgent:
                 "messages": [HumanMessage(NO_RETRIEVERS)],
             }
 
-        response = state.response.model_copy(deep=True)
-
         retriever = EnsembleRetriever(
             retrievers=self._model.vector_store.retrievers,
             weights=[1.0] * len(self._model.vector_store.retrievers),
             id_key="chunk_id",
         )
-        documents = retriever.invoke(response.query)[:5]
+        documents = retriever.invoke(state.task)[:5]
         sources = {
             index: {
                 "source": f"<source>{doc.metadata.get('source', '-')}</source>",
@@ -121,26 +120,23 @@ class ScenarAIstAgent:
                 "messages": [HumanMessage(NO_DOCUMENTS)],
             }
 
-        response.sources = sources
+        state.sources = sources
         return {
-            "messages": [HumanMessage(f"<sources>{response.sources}</sources>")],
-            "response": response,
+            "messages": [HumanMessage(f"<sources>{state.sources}</sources>")],
         }
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
-        response = state.response.model_copy(deep=True)
         prompt = [*state.messages]
-        if self._min_steps > response.count_steps():
+        if state.min_steps > state.count_steps():
             msg = "<system>Scenario is not complete! Use tool 'insert_step' to add some Steps.</system>"
             sys_msg = HumanMessage(msg)
             prompt.append(sys_msg)
         result = self._llm.invoke(prompt)
         last_message = str(result.content)
-        response.answer = last_message
+        state.answer = last_message
         LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
         return {
             "messages": [result],
-            "response": response,
             "invokes_count": 1,
         }
 
@@ -148,19 +144,16 @@ class ScenarAIstAgent:
         if state.remaining_steps <= 2:  # noqa: PLR2004
             LOGGER.warning(LOG_ROUTING, f"Осталось шагов: {state.remaining_steps}", END)
             return END
-        if state.invokes_count >= state.invokes_max:
-            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", END)
-            return END
 
         if self._tools and tools_condition(state) == "tools":
-            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", TOOL_NODE)
+            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.remaining_steps}", TOOL_NODE)
             return TOOL_NODE
 
-        if state.response.count_steps() < self._min_steps:
+        if state.count_steps() < state.min_steps:
             LOGGER.info(LOG_ROUTING, state.invokes_count, CHAT_NODE)
             return CHAT_NODE
 
-        LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.invokes_max}", END)
+        LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.remaining_steps}", END)
         return END
 
 

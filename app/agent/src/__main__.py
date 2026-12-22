@@ -2,14 +2,26 @@
 Command-line entry point for the ScenarAIst FastAPI backend.
 """
 
+import asyncio
 import logging
+from contextlib import asynccontextmanager
+from importlib.metadata import version
+from typing import TYPE_CHECKING
 
 import uvicorn
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent.src.config import AppConfig
-from app.agent.src.runner import create_app
+from app.agent.src.deps import require_api_key
+from app.agent.src.rest import BACKEND, SCENARIOS
+from app.agent.src.runner import AgentRunner
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
 
 LOGGER = logging.getLogger(__name__)
+__version__ = version("scenaraist")
 
 
 def main() -> int:
@@ -39,6 +51,45 @@ def main() -> int:
         # workers=1,
     )
     return 0
+
+
+def create_app(cfg: AppConfig) -> FastAPI:
+    """Создать ASGI-приложение и связать его компоненты."""
+    runner = AgentRunner()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        LOGGER.info("FastAPI server started...")
+        runner.start(app)
+        try:
+            yield
+        finally:
+            await runner.close()
+            LOGGER.info("FastAPI backend stopped.")
+
+    app = FastAPI(
+        title="ScenarAIst API",
+        description="HTTP API для пользовательского интерфейса ScenarAIst.",
+        version=__version__,
+        lifespan=lifespan,
+    )
+    app.state.config = cfg
+    app.state.runner = runner
+    # TODO зачем? Если планируется многопоточность?
+    app.state.agent_lock = asyncio.Lock()
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.backend.cors_origins_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    api_router = APIRouter(prefix="/api", dependencies=[require_api_key])
+    api_router.include_router(BACKEND, prefix="/api")
+    api_router.include_router(SCENARIOS, prefix="/api")
+    app.include_router(api_router)
+    return app
 
 
 if __name__ == "__main__":

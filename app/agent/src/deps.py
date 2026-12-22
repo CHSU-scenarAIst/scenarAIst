@@ -1,18 +1,18 @@
 """Зависимости FastAPI для доступа к агенту и конфигурции."""
 
 import secrets
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 
 from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.config import AppConfig
 from app.agent.src.runner import AgentRunner
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
+@Depends
 def require_api_key(
     request: Request,
     x_api_key: Annotated[str | None, Security(api_key_header)] = None,
@@ -39,11 +39,10 @@ def _get_agent(request: Request) -> ScenarAIstAgent:
     return agent  # type: ignore[no-any-return]
 
 
-def _get_config(request: Request) -> AppConfig:
-    return request.app.state.config  # type: ignore[no-any-return]
+# def _get_config(request: Request) -> AppConfig:
+#     return request.app.state.config  # type: ignore[no-any-return]
 
 
 RunnerDep = Annotated[AgentRunner, Depends(_get_runner)]
 AgentDep = Annotated[ScenarAIstAgent, Depends(_get_agent)]
-ConfigDep = Annotated[AppConfig, Depends(_get_config)]
-ApiDep = Annotated[Any, Depends(require_api_key)]
+# ConfigDep = Annotated[AppConfig, Depends(_get_config)]

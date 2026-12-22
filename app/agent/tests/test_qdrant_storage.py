@@ -104,7 +104,7 @@ def test_qdrant_local_persists_after_restart(tmp_path: Path) -> None:
     # Act
     reopened = QdrantStorage(path, DeterministicEmbeddings(), dim=3)
     try:
-        collection_exists = reopened.collection_exists("documents")
+        collection_exists = reopened.exists_and_not_empty("documents")
         loaded = reopened.get_by_ids("documents", ids)
 
         # Assert

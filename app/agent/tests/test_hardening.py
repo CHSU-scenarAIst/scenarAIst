@@ -57,7 +57,7 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
     # Assert
     operations = (
         ("/api/health", "get"),
-        ("/api/backend/retry", "post"),
+        ("/api/retry", "post"),
         ("/api/events", "get"),
         ("/api/scenarios/generate", "post"),
     )

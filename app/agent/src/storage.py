@@ -58,11 +58,11 @@ class QdrantStorage:
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(self._manifest_path)
 
-    def collection_exists(self, name: str) -> bool:
-        return self._client.collection_exists(name)
-
-    def is_empty_exists(self, name: str) -> bool:
-        return self._client.count(collection_name=name, exact=True).count == 0
+    def exists_and_not_empty(self, name: str) -> bool:
+        return (
+            self._client.collection_exists(name)
+            and self._client.count(collection_name=name, exact=True).count >= 0
+        )
 
     def get_collections(self) -> dict[str, Any]:
         collections = self._manifest["collections"]

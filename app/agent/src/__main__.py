@@ -85,9 +85,9 @@ def create_app(cfg: AppConfig) -> FastAPI:
         allow_headers=["*"],
     )
 
-    api_router = APIRouter(prefix="/api", dependencies=[require_api_key])
-    api_router.include_router(BACKEND, prefix="/api")
-    api_router.include_router(SCENARIOS, prefix="/api")
+    api_router = APIRouter(dependencies=[require_api_key])
+    api_router.include_router(BACKEND, prefix="/api", tags=["backend"])
+    api_router.include_router(SCENARIOS, prefix="/api/scenarios", tags=["scenarios"])
     app.include_router(api_router)
     return app
 

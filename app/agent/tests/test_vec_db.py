@@ -4,8 +4,8 @@ import hashlib
 from typing import TYPE_CHECKING
 
 import pytest
-from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
+from pytest_check import check
 
 from app.agent.src.config import CollectionConfig
 from app.agent.src.storage import QdrantStorage
@@ -13,6 +13,8 @@ from app.agent.src.vec_db import VectorStoreBuilder
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from langchain_core.documents import Document
 
 
 class DeterministicEmbeddings(Embeddings):
@@ -87,10 +89,10 @@ def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path
         count = storage._client.count(collection_name=active_name, exact=True).count
 
         # Assert
-        assert count > 0, "Существующая пустая коллекция не была переиндексирована."
-        assert active_name != "stale_empty_collection"
-        assert storage.collection_exists(active_name)
-        assert not storage.collection_exists("stale_empty_collection")
+        check.is_true(count > 0, "Существующая пустая коллекция не была переиндексирована.")
+        check.is_true(active_name != "stale_empty_collection")
+        check.is_true(storage.exists_and_not_empty(active_name))
+        check.is_true(not storage.exists_and_not_empty("stale_empty_collection"))
     finally:
         storage.close()
 
@@ -130,10 +132,11 @@ def test_unchanged_collection_is_reused_on_second_build(
 
         # Assert
         current_entry = _manifest_entry(storage, collection_key)
-        assert current_entry["collection_name"] == original_name
-        assert storage.collection_exists(original_name)
-        assert storage._client.count(collection_name=original_name, exact=True).count > 0
-        assert len(second_builder.retrievers) == 1
+        current_entry = _manifest_entry(storage, collection_key)
+        check.is_true(current_entry["collection_name"] == original_name)
+        check.is_true(storage.exists_and_not_empty(original_name))
+        check.is_true(storage._client.count(collection_name=original_name, exact=True).count > 0)
+        check.is_true(len(second_builder.retrievers) == 1)
     finally:
         storage.close()
 
@@ -176,9 +179,9 @@ def test_failed_reindex_keeps_previous_collection_and_manifest(
             )
 
         current_entry = _manifest_entry(storage, collection_key)
-        assert current_entry["collection_name"] == original_name
-        assert storage.collection_exists(original_name)
-        assert storage._client.count(collection_name=original_name, exact=True).count > 0
+        check.is_true(current_entry["collection_name"] == original_name)
+        check.is_true(storage.exists_and_not_empty(original_name))
+        check.is_true(storage._client.count(collection_name=original_name, exact=True).count > 0)
 
         expected_new_name = (
             "collection_"
@@ -186,6 +189,6 @@ def test_failed_reindex_keeps_previous_collection_and_manifest(
             + "_"
             + _build_config_hash(collection_path, embedding_id)[:16]
         )
-        assert not storage.collection_exists(expected_new_name)
+        check.is_true(not storage.exists_and_not_empty(expected_new_name))
     finally:
         storage.close()

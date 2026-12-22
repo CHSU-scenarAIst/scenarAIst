@@ -147,7 +147,7 @@ export function useBackend(): BackendApi {
           if (lifecycle.signal.aborted || settled) return;
 
           closeEvents();
-          const source = new EventSource(backendUrl("/api/backend/events"));
+          const source = new EventSource(backendUrl("/api/events"));
           eventSource = source;
 
           source.onopen = (): void => {
@@ -186,7 +186,7 @@ export function useBackend(): BackendApi {
           }, HEALTH_TIMEOUT_MS);
 
           try {
-            const response = await fetch(backendUrl("/api/backend/health"), {
+            const response = await fetch(backendUrl("/api/health"), {
               signal: attempt.signal,
             });
             if (!response.ok) {
@@ -236,7 +236,7 @@ export function useBackend(): BackendApi {
       },
 
       async retryBackend(): Promise<void> {
-        const response = await fetch(backendUrl("/api/backend/retry"), {
+        const response = await fetch(backendUrl("/api/retry"), {
           method: "POST",
         });
         if (!response.ok) {

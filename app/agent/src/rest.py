@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from app.agent.src.deps import AgentDep, RunnerDep
 
 
-BACKEND = APIRouter(prefix="", tags=["root"])
+BACKEND = APIRouter()
 
 
 @BACKEND.get("", include_in_schema=False)
@@ -69,7 +69,7 @@ async def backend_events(
     )
 
 
-SCENARIOS = APIRouter(prefix="/scenarios", tags=["scenarios"])
+SCENARIOS = APIRouter()
 
 
 @SCENARIOS.post("/generate")

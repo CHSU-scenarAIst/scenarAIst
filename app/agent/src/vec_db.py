@@ -65,12 +65,10 @@ class VectorStoreBuilder:
             config_hash = hashlib.sha256(folder_name.encode()).hexdigest()
             collection_key = str(cfg.path.expanduser().resolve())
             collection_name = self._storage.get_collection_name(collection_key, config_hash)
-            exists = self._storage.collection_exists(collection_name)
-            is_empty_exists = self._storage.is_empty_exists(collection_name) if exists else False
+
             needs_reindex = (
-                self._storage.get_current_hash(collection_key) != config_hash
-                or not exists
-                or is_empty_exists
+                not self._storage.exists_and_not_empty(collection_name)
+                or self._storage.get_current_hash(collection_key) != config_hash
             )
             if needs_reindex:
                 collection_name = self._reindex(cfg, config_hash, collection_name, files)
@@ -99,15 +97,6 @@ class VectorStoreBuilder:
         for f in files:
             relative_path = f.relative_to(path).as_posix()
             document_id = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
-            # source_documents: Iterable[Document]
-            # if file_path.suffix.lower() in TEXT_EXTS:
-            #     content = file_path.read_text(encoding="utf-8-sig")
-            #     source_documents = (
-            #         [Document(page_content=content, metadata={"source": str(file_path)})]
-            #         if content.strip()
-            #         else []
-            #     )
-            # else:
             loader = UnstructuredLoader(file_path=str(f))
             source_documents = loader.lazy_load()
 

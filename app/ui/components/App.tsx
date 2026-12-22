@@ -89,7 +89,7 @@ function AppContent(): React.JSX.Element {
   // * Счётчик для генерации уникальных ID.
   const idCounterRef = useRef<number>(0);
   // * Ссылка на область ответа агента для прокрутки.
-  const responseRef = useRef<HTMLTextAreaElement | null>(null);
+  const responseRef = useRef<HTMLDivElement | null>(null);
   // * Ссылка на последнее поле ввода для установки фокуса.
   const lastInputRef = useRef<HTMLInputElement | null>(null);
   // * Ссылка на скрытый элемент выбора файла.

@@ -82,7 +82,7 @@ def test_api_key_dependency_allows_request_when_admin_key_is_not_configured() ->
         pytest.fail("API key dependency is not configured.")
 
     request = cast(
-        Request,
+        "Request",
         SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
     )
 
@@ -100,7 +100,7 @@ def test_api_key_dependency_rejects_invalid_key_when_configured() -> None:
         pytest.fail("API key dependency is not configured.")
 
     state = SimpleNamespace(admin_api_key=SecretStr("expected-secret"))
-    request = cast(Request, SimpleNamespace(app=SimpleNamespace(state=state)))
+    request = cast("Request", SimpleNamespace(app=SimpleNamespace(state=state)))
 
     # Act / Assert
     with pytest.raises(HTTPException) as error:

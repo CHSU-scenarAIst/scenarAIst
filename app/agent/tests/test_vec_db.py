@@ -55,6 +55,36 @@ def _manifest_entry(storage: QdrantStorage, key: str) -> dict[str, object]:
     return entry
 
 
+def test_iter_docs_assigns_stable_unique_chunk_ids(tmp_path: Path) -> None:
+    # Arrange
+    collection_path = tmp_path / "documents"
+    collection_path.mkdir()
+    document_path = collection_path / "device.md"
+    document_path.write_text(
+        "# Device\n\n" + " ".join(f"segment-{index}" for index in range(100)),
+        encoding="utf-8",
+    )
+    builder = VectorStoreBuilder()
+    files = [document_path]
+
+    # Act
+    documents = list(builder._iter_docs(collection_path, size=64, overlap=32, files=files))
+    chunk_ids = [document.metadata["chunk_id"] for document in documents]
+    repeated_chunk_ids = [
+        document.metadata["chunk_id"]
+        for document in builder._iter_docs(collection_path, size=64, overlap=32, files=files)
+    ]
+
+    # Assert
+    check.is_true(len(documents) > 1, "Тестовый документ должен разбиваться на несколько чанков.")
+    check.is_true(
+        all(isinstance(chunk_id, str) and chunk_id for chunk_id in chunk_ids),
+        "Каждый чанк должен иметь непустой строковый chunk_id.",
+    )
+    check.is_true(len(set(chunk_ids)) == len(chunk_ids), "Идентификаторы чанков должны быть уникальными.")
+    check.equal(repeated_chunk_ids, chunk_ids, "Идентификаторы чанков должны быть детерминированными.")
+
+
 def test_existing_empty_collection_is_reindexed_when_source_files_exist(tmp_path: Path) -> None:
     # Arrange
     collection_path = _create_collection_path(tmp_path)

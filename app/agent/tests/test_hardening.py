@@ -70,7 +70,6 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
         )
 
 
-
 def test_agent_tool_schemas_resolve_runtime_managed_state_annotations() -> None:
     # Arrange
     tools = AgentToolsBuilder(actions={"WAIT": "Ожидание"}).tools

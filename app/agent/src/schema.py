@@ -4,12 +4,14 @@
 
 import operator
 import uuid
-from typing import Annotated, Any, Self
+from typing import TYPE_CHECKING, Annotated, Any, Self
 
 from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remain a runtime import.
 from langgraph.graph import add_messages
-from langgraph.managed import RemainingSteps  # noqa: TC002 # Pydantic and LangGraph resolve this at runtime.
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+
+if TYPE_CHECKING:
+    from langgraph.managed import RemainingSteps
 
 
 class AgentState(BaseModel):

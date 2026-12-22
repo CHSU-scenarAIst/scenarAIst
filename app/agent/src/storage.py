@@ -70,24 +70,26 @@ class QdrantStorage:
             raise ValueError("Некорректная структура манифеста: collections.")
         return collections
 
-    def get_current_hash(self) -> str:
-        collections = self._manifest["collections"]
-        if not isinstance(collections, dict):
+    def get_current_hash(self, collection_key: str) -> str:
+        entry = self.get_collections().get(collection_key)
+        if not isinstance(entry, dict):
             return ""
-        return str(collections.get("current_hash", ""))
+        return str(entry.get("current_hash", ""))
 
     def get_collection_name(self, collection_key: str, config_hash: str) -> str:
-        collections = self._manifest["collections"]
-        new = (
+        collections = self.get_collections()
+        entry = collections.get(collection_key)
+        if isinstance(entry, dict):
+            name = entry.get("collection_name")
+            if isinstance(name, str) and name:
+                return name
+
+        return (
             "collection_"
             + hashlib.sha256(collection_key.encode("utf-8")).hexdigest()[:12]
             + "_"
             + config_hash[:16]
         )
-
-        if not isinstance(collections, dict):
-            return new
-        return str(collections.get(collection_key, new))
 
     def create_collection(self, name: str, *, recreate: bool = False) -> QdrantVectorStore:
         exists = self._client.collection_exists(name)

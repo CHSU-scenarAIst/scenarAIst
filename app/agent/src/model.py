@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from langchain.embeddings import Embeddings
 
 
-class ScenarAIstModelFactory:
-    """Сборщик модели ИИ и обработчиков эмбеддингов."""
+class ScenarAIstModel:
+    """Модель ИИ Сценариста с обработчиками эмбеддингов."""
 
     vector_store: VectorStoreBuilder
     chat: BaseChatModel

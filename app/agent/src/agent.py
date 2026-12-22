@@ -15,7 +15,7 @@ from app.agent.src.schema import AgentState
 from app.agent.src.tools import AgentToolsBuilder
 
 if TYPE_CHECKING:
-    from app.agent.src.model import ScenarAIstModelFactory
+    from app.agent.src.model import ScenarAIstModel
 
 
 LOGGER = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ LOGGER = logging.getLogger(__name__)
 class ScenarAIstAgent:
     """АгентСценарист. Модель ИИ Сценариста с инструментами создания Сценария."""
 
-    def __init__(self, model: ScenarAIstModelFactory, actions: dict[str, str]) -> None:
+    def __init__(self, model: ScenarAIstModel, actions: dict[str, str]) -> None:
         # * Модель ИИ Сценариста.
         self._model = model
         # * Инструменты модели ИИ.

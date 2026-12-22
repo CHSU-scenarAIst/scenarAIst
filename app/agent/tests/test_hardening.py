@@ -75,7 +75,6 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
         )
 
 
-
 def test_api_key_dependency_allows_request_when_admin_key_is_not_configured() -> None:
     # Arrange
     dependency = require_api_key.dependency

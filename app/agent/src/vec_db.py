@@ -68,8 +68,7 @@ class VectorStoreBuilder:
             exists = self._storage.collection_exists(collection_name)
             is_empty_exists = self._storage.is_empty_exists(collection_name) if exists else False
             needs_reindex = (
-                not collection_name
-                or self._storage.get_current_hash() != config_hash
+                self._storage.get_current_hash(collection_key) != config_hash
                 or not exists
                 or is_empty_exists
             )
@@ -168,7 +167,7 @@ class VectorStoreBuilder:
         self._storage.create_collection(name, recreate=True)
         try:
             if not docs:
-                LOGGER.warning("TODO")
+                LOGGER.warning("В документах каталога '%s' не найден текст для индексации.", key)
 
             self._storage.add_documents(name, docs)
             collections = self._storage.get_collections()
@@ -182,8 +181,9 @@ class VectorStoreBuilder:
                 "embedding_id": self._embedding_id,
             }
             self._storage.save_manifest()
-        finally:
+        except Exception:
             self._storage.delete_collection(name)
+            raise
 
         if old_name != name:
             self._storage.delete_collection(old_name)

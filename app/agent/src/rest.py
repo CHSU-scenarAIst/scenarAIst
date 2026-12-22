@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.src.deps import AgentDep, RunnerDep
+from app.agent.src.deps import AgentDep, RunnerDep  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

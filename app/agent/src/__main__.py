@@ -35,7 +35,7 @@ def main() -> int:
 
     try:
         cfg = AppConfig.from_file()
-        LOGGER.info("Конфигурация загружена.\n%s", cfg.model_dump_json())
+        LOGGER.info("Конфигурация загружена.\n%s", cfg.model_dump_json()[:100])
     except Exception:
         LOGGER.exception("Критическая ошибка загрузки конфигурации.")
         return -1

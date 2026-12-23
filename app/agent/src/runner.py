@@ -2,11 +2,14 @@
 ! [Ai Note] Не добавляй в документацию этот модуль.
 """
 
+from importlib.metadata import version
+
+__version__ = version("scenaraist")
+
 import asyncio
 import contextlib
 import json
 import logging
-from importlib.metadata import version
 from typing import TYPE_CHECKING
 
 from starlette.concurrency import run_in_threadpool
@@ -21,7 +24,6 @@ if TYPE_CHECKING:
 
 
 LOGGER = logging.getLogger(__name__)
-__version__ = version("scenaraist")
 
 
 class AgentRunner:
@@ -36,10 +38,6 @@ class AgentRunner:
         self._subscribers: set[asyncio.Queue[str]] = set()
         self._task: asyncio.Task[None] | None = None
 
-    @property
-    def agent(self) -> ScenarAIstAgent | None:
-        return self._agent
-
     def publish(self, event: dict[str, object]) -> None:
         """Обновить текущее состояние и разослать всем подписчикам."""
         self._current = event
@@ -51,13 +49,14 @@ class AgentRunner:
             subscriber.put_nowait(payload)
 
     def subscribe(self) -> asyncio.Queue[str]:
-        """Создать подписчика и сразу отправить последнее состояние."""
+        """Создать подписчика."""
         subscriber: asyncio.Queue[str] = asyncio.Queue(maxsize=8)
         self._subscribers.add(subscriber)
         subscriber.put_nowait(json.dumps(self._current, ensure_ascii=False))
         return subscriber
 
     def unsubscribe(self, subscriber: asyncio.Queue[str]) -> None:
+        """Удалить подписчика."""
         self._subscribers.discard(subscriber)
 
     def start(self, app: FastAPI) -> dict[str, object]:

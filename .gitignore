@@ -43,5 +43,5 @@ node_modules
 # СценарИИст
 config.yaml
 responses/
-./qdrant*
+qdrant.index.json
 qdrant/

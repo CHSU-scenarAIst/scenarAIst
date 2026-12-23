@@ -1,4 +1,4 @@
-"""Структура Сценария и схемы ответа агента-Сценариста."""
+"""Структура Сценария и схемы ответа ИИ-Сценариста."""
 
 import operator
 import uuid
@@ -23,7 +23,7 @@ class AgentState(BaseModel):
     sources: dict[int, dict[str, str]] = Field(default_factory=dict, description="Источники данных.")
     min_steps: int = Field(description="Минимальное число шагов в Сценарии.")
     invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов модели ИИ.")
-    # ! [AI Note] Не_добавлять_в / удалить_из документации `remaining_steps`
+    # ! [AI Note] Не_добавлять_в / удалить_из документации `remaining_steps`, `model_config`
     remaining_steps: RemainingSteps = Field(default=25, description="Максимальное число вызовов модели ИИ.")
     # ? Нужен ли
     model_config = ConfigDict(validate_assignment=True, validate_default=True)
@@ -34,7 +34,7 @@ class AgentState(BaseModel):
         raw = AgentResponse.model_validate_json(task)
         steps = [Step[str].model_validate(s.model_dump(exclude={"order"})) for s in raw.steps]
         return cls(
-            task=task,
+            task=instruct,
             answer="Передан пустой Сценарий." if not steps else "",
             steps=steps,
             min_steps=min_steps,
@@ -79,24 +79,21 @@ class AgentState(BaseModel):
     _steps_indexes: dict[str, int] = PrivateAttr(default_factory=dict)
 
     def model_post_init(self, _context: Any) -> None:
-        self._rebuild_steps_indexes()
+        self.__rebuild_steps_indexes()
 
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)
         if name == "steps":
-            self._rebuild_steps_indexes()
+            self.__rebuild_steps_indexes()
 
-    def _rebuild_steps_indexes(self) -> None:
+    def __rebuild_steps_indexes(self) -> None:
         self._steps_indexes = {step.id: i for i, step in enumerate(self.steps) if step.id}
 
 
 class Step[ActionT: str](BaseModel):
     """ШагСценария. Атомарная единица Сценария."""
 
-    id: str = Field(
-        default_factory=lambda: uuid.uuid4().hex,
-        description="Уникальный идентификатор шага.",
-    )
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex, description="Уникальный идентификатор Шага.")
     actor: str = Field(description="Название/UID персонала.")
     target: str = Field(description="Название/UID составной части целевого объекта.")
     # ! [AI Note] В документации тип `ActionT` заменяется на `str`.

@@ -1,4 +1,4 @@
-"""Инструменты для редактирования Сценария."""
+"""Инструменты модели ИИ для редактирования Сценария."""
 
 import logging
 from enum import StrEnum
@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolRuntime  # noqa: TC002 # Runtime import for L
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from app.agent.src.schema import AgentState, Step
+from app.agent.src.state import AgentState, Step
 
 LOGGER = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ class AgentToolsBuilder:
     """Сборщик инструментов для модели ИИ."""
 
     def __init__(self, actions: dict[str, str]) -> None:
-        """Собрать инструменты агента."""
+        """Собрать инструменты."""
 
         ActionT = StrEnum("Action", actions)  # type: ignore[misc]  # noqa: N806
         DynamicStep = Step[ActionT]  # noqa: N806
@@ -27,6 +27,7 @@ class AgentToolsBuilder:
         insert_step_tool = tool(name_or_callable=insert_step, args_schema=InsertStepsToolSchema[DynamicStep])
         update_step_tool = tool(name_or_callable=update_step, args_schema=UpdateStepsToolSchema[DynamicStep])
 
+        # * Инструменты модели ИИ.
         self.tools = [
             tool(get_scenario),
             tool(delete_step),

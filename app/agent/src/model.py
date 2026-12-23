@@ -1,7 +1,8 @@
-"""Сборщики LLM разных провайдеров."""
+"""Сборщики моделей ИИ разных провайдеров."""
 
 import logging
 from collections.abc import Callable
+from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING, Protocol
 
 from langchain_gigachat import GigaChat
@@ -9,7 +10,6 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.agent.src.config import CompletionConfig, EmbeddingConfig, Providers
-from app.agent.src.storage.base import IVectorStorage
 from app.agent.src.storage.qdrant import QdrantStorage
 
 if TYPE_CHECKING:
@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[int, int, str], None]
+ALLOWED_EXTS = frozenset({".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"})
+MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 
 
 class ScenarAIstModel:
@@ -51,40 +53,56 @@ class ScenarAIstModel:
 
             embedding_id = "_".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
 
-            prepared = [(cfg, IVectorStorage._list_files(cfg.path)) for cfg in embed_cfg.collections]
+            prepared = [(cfg, self.__list_files(cfg.path)) for cfg in embed_cfg.collections]
             total_files = sum(len(files) for _, files in prepared)
             total = max(total_files + len(prepared), 1)
-            self._notify_progress(0, total, f"Найдено документов: {total_files}")
+            self.__notify_progress(0, total, f"Найдено документов: {total_files}")
 
+            storage = QdrantStorage(
+                db_path=embed_cfg.db_path,
+                embeddings=embed,
+                dim=embed_cfg.dim,
+                embedding_id=embedding_id,
+            )
             processed = 0
             for cfg, files in prepared:
                 if not files:
                     LOGGER.warning("В каталоге '%s' нет поддерживаемых документов для индексации.", cfg.path)
                     continue
 
-                storage = QdrantStorage(
-                    cfg=cfg,
-                    db_path=embed_cfg.db_path,
-                    embeddings=embed,
-                    dim=embed_cfg.dim,
-                    embedding_id=embedding_id,
-                )
-                collection_name = storage.set_collection(files=files) or "None"
+                collection_name = storage.set_collection(cfg=cfg, files=files) or "None"
                 processed += 1
-                self._notify_progress(processed, len(prepared), collection_name)
-                self.retrievers.extend(storage.as_retriever())
+                self.__notify_progress(processed, len(prepared), collection_name)
 
+            self.retrievers.extend(storage.as_retriever())
             if len(self.retrievers) <= 0:
-                self._notify_progress(0, 0, "Коллекции для индексации не настроены.")
+                self.__notify_progress(0, 0, "Коллекции для индексации не настроены.")
             else:
-                self._notify_progress(total, total, "Индексация завершена.")
+                self.__notify_progress(total, total, "Индексация завершена.")
 
-    def _notify_progress(self, current: int, total: int, message: str) -> None:
+    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    def __notify_progress(self, current: int, total: int, message: str) -> None:
         if self._on_progress is not None:
             self._on_progress(current, total, message)
 
+    @staticmethod
+    def __list_files(path: Path) -> list[Path]:
+        """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
+        out: list[Path] = []
+        for file_path in path.rglob("*"):
+            if not file_path.is_file():
+                continue
+            if file_path.suffix.lower() not in ALLOWED_EXTS:
+                LOGGER.warning("Файл '%s' пропущен: не то расширение.", file_path)
+                continue
+            if (file_size := file_path.stat().st_size) > MAX_DOCUMENT_SIZE:
+                msg = "Файл '%s' пропущен: размер %d байт превышает лимит %d байт."
+                LOGGER.warning(msg, file_path, file_size, MAX_DOCUMENT_SIZE)
+                continue
+            out.append(file_path)
 
-# ! [AI Note] Секция не_добавлять_в / удалить_из документации
+        return sorted(out)
 
 
 class ICreateChat(Protocol):

@@ -9,7 +9,7 @@ from langchain_classic.retrievers import EnsembleRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from app.agent.src.schema import AgentState
+from app.agent.src.state import AgentState
 from app.agent.src.tools import AgentToolsBuilder
 
 if TYPE_CHECKING:
@@ -119,9 +119,16 @@ class ScenarAIstAgent:
             }
 
         return {
-            "messages": [HumanMessage(f"<sources>{sources}</sources>")],
+            "messages": [HumanMessage(f"<sources>\n{self._format_sources(sources)}\n</sources>")],
             "sources": sources,
         }
+
+    @staticmethod
+    def _format_sources(sources: dict[int, dict[str, str]]) -> str:
+        return "\n".join(
+            f'<source id="{index}" file="{item["source"]}">\n{item["content"]}\n</source>'
+            for index, item in sources.items()
+        )
 
     def _chat_node(self, state: AgentState) -> dict[str, Any]:
         prompt = [*state.messages]
@@ -131,7 +138,7 @@ class ScenarAIstAgent:
             prompt.append(sys_msg)
         result = self._llm.invoke(prompt)
         last_message = str(result.content)
-        LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip())
+        LOGGER.info(LOG_PATTERN, CHAT_NODE, last_message.strip()[:100])
         return {
             "messages": [result],
             "answer": last_message,

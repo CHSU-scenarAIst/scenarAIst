@@ -8,8 +8,9 @@ from pydantic import ValidationError
 from pytest_check import check
 
 from app.agent.src.config import CollectionConfig, Providers
-from app.agent.src.schema import AgentState, Step
-from app.agent.src.storage.base import ALLOWED_EXTS, IVectorStorage
+from app.agent.src.model import ALLOWED_EXTS
+from app.agent.src.state import AgentState, Step
+from app.agent.src.storage.base import IVectorStorage
 from app.agent.src.tools import (
     DeleteStepToolSchema,
     InsertStepToolSchema,
@@ -130,11 +131,11 @@ def test_folder_hash_detects_content_change(tmp_path: Path) -> None:
     # Arrange
     document = tmp_path / "doc.txt"
     document.write_text("исходный текст", encoding="utf-8")
-    hash_before = IVectorStorage._calculate_hash(tmp_path)
+    hash_before = IVectorStorage.__calculate_hash(tmp_path)
 
     # Act
     document.write_text("новый текст!!", encoding="utf-8")
-    hash_after = IVectorStorage._calculate_hash(tmp_path)
+    hash_after = IVectorStorage.__calculate_hash(tmp_path)
 
     # Assert
     check.is_true(hash_after != hash_before, "Хеш папки не изменился после изменения файла.")

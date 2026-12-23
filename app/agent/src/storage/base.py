@@ -1,5 +1,3 @@
-# TODO Выделить интерфейс IVectorStorage
-
 import hashlib
 import json
 import logging
@@ -7,35 +5,37 @@ from abc import ABC, abstractmethod
 from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING, Any
 
+from langchain_core.documents import Document
 from langchain_core.vectorstores import VectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Iterable
 
-    from langchain_core.documents import Document
     from langchain_core.retrievers import BaseRetriever
 
     from app.agent.src.config import CollectionConfig
 
 LOGGER = logging.getLogger(__name__)
 
-ALLOWED_EXTS = frozenset({".txt", ".docx", ".pdf", ".md", ".csv", ".xls", ".xlsx"})
-MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
+INDEX_FORMAT_VERSION = "2"
 
 
 class IVectorStorage[T: VectorStore](ABC):
-    def __init__(self, db_path: Path, cfg: CollectionConfig, embedding_id: str) -> None:
-        self.cfg = cfg
-        self.embedding_id = embedding_id
-        self.base_path = db_path.expanduser().resolve()
-        self.base_path.mkdir(parents=True, exist_ok=True)
-        self._manifest_path = self.base_path.with_name(f"{self.base_path.name}.index.json")
-        self._manifest = self.__read_manifest()
+    """Интерфейс векторных хранилищ."""
+
+    __cfg: CollectionConfig
+
+    def __init__(self, db_path: Path, embedding_id: str) -> None:
+        self.__embedding_id = embedding_id
+        self._base_path = db_path.expanduser().resolve()
+        self._base_path.mkdir(parents=True, exist_ok=True)
+        self.__manifest_path = self._base_path.with_name(f"{self._base_path.name}.index.json")
+        self.__manifest = self.__read_manifest()
         # self._closed = False
-        # кеш
-        self._stores: dict[str, T] = {}
+        self.__stores: dict[str, T] = {}
+        self.__top_k: dict[str, int] = {}
 
     @abstractmethod
     def _collection_exists(self, collection_hash: str) -> bool: ...
@@ -46,44 +46,34 @@ class IVectorStorage[T: VectorStore](ABC):
     @abstractmethod
     def _create_collection(self, collection_hash: str) -> bool: ...
 
-    def set_collection(self, files: list[Path]) -> str | None:
-        collection_key = str(self.cfg.path.expanduser().resolve())
+    def set_collection(self, cfg: CollectionConfig, files: list[Path]) -> str | None:
+        """Заполнить коллекцию векторного хранилища."""
+        self.__cfg = cfg
+        key = str(self.__cfg.path.expanduser().resolve())
         cfg_hash = self.__config_hash(files=files)
-        entry = self.__get_collections().get(collection_key)
+        entry = self.__get_collections().get(key)
+        old_name: str | None = None
         if isinstance(entry, dict):
             name = entry.get("collection_name")
-            if isinstance(name, str) and name and str(entry.get("current_hash", "")) != cfg_hash:
-                return self._reindex(config_hash=cfg_hash, new_name=name, files=files)
+            if isinstance(name, str) and name:
+                old_name = name
+                if str(entry.get("current_hash", "")) == cfg_hash and self._collection_exists(name):
+                    _ = self.__create(name)
+                    LOGGER.info("Индекс '%s' актуален: переиндексация не требуется.", key)
+                    return name
 
-        collection_hash = self.__new_collection_hash(collection_key, cfg_hash)
-        _ = self._reindex(config_hash=cfg_hash, new_name=collection_hash, files=files)
-        return collection_hash
+        collection_hash = self.__new_collection_hash(key, cfg_hash)
+        result = self.__reindex(config_hash=cfg_hash, new_name=collection_hash, files=files)
+        if old_name is not None and old_name != collection_hash and collection_hash in self.__stores:
+            self.__delete_collection(old_name)
+        return result
 
     def as_retriever(self) -> list[BaseRetriever]:
-        return [value.as_retriever(search_kwargs={"k": self.cfg.top_k}) for value in self._stores.values()]
-
-    def __create(self, collection_hash: str, recreate: bool = False) -> T:
-        exists = self._collection_exists(collection_hash)
-        if not exists:
-            exists = self._create_collection(collection_hash)
-        elif recreate:
-            self._delete_collection(collection_hash)
-
-        if collection_hash not in self._stores:
-            if not exists:
-                raise KeyError(f"Коллекция {collection_hash!r} не существует.")
-            self._stores[collection_hash] = self._create_store(collection_hash)
-
-        return self._stores[collection_hash]
-
-    def __config_hash(
-        self,
-        files: list[Path],
-    ) -> str:
-        """Вычислить хеш конфигурации коллекции."""
-        folder_hash = self._calculate_hash(self.cfg.path, files)
-        folder_name = f"{folder_hash}:{self.cfg.chunk_size}:{self.cfg.chunk_overlap}:{self.embedding_id}"
-        return self.__hash(folder_name)
+        """Вернуть векторное хранилище как массив источников эмбеддингов."""
+        return [
+            store.as_retriever(search_kwargs={"k": self.__top_k[name]})
+            for name, store in self.__stores.items()
+        ]
 
     # TODO не используется
     # def close(self) -> None:
@@ -91,11 +81,32 @@ class IVectorStorage[T: VectorStore](ABC):
     #     self._closed = True
     #     self._stores.clear()
 
+    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+
+    def __create(self, collection_hash: str, recreate: bool = False) -> T:
+        exists = self._collection_exists(collection_hash)
+        if exists and recreate:
+            self._delete_collection(collection_hash)
+            exists = False
+        if not exists:
+            exists = self._create_collection(collection_hash)
+
+        if recreate:
+            self.__stores.pop(collection_hash, None)
+
+        if collection_hash not in self.__stores:
+            if not exists:
+                raise KeyError(f"Коллекция {collection_hash!r} не существует.")
+            self.__stores[collection_hash] = self._create_store(collection_hash)
+
+        self.__top_k[collection_hash] = self.__cfg.top_k
+        return self.__stores[collection_hash]
+
     def __read_manifest(self) -> dict[str, dict[str, Any] | int]:
-        if not self._manifest_path.exists():
+        if not self.__manifest_path.exists():
             return {"version": 1, "collections": {}}
 
-        value = json.loads(self._manifest_path.read_text(encoding="utf-8"))
+        value = json.loads(self.__manifest_path.read_text(encoding="utf-8"))
         if (
             not isinstance(value, dict)
             or value.get("version") != 1
@@ -105,14 +116,14 @@ class IVectorStorage[T: VectorStore](ABC):
         return value
 
     def __save_manifest(self) -> None:
-        self._manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self._manifest_path.with_suffix(self._manifest_path.suffix + ".tmp")
-        content = json.dumps(self._manifest, ensure_ascii=False, indent=2) + "\n"
+        self.__manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.__manifest_path.with_suffix(self.__manifest_path.suffix + ".tmp")
+        content = json.dumps(self.__manifest, ensure_ascii=False, indent=2) + "\n"
         temporary.write_text(content, encoding="utf-8")
-        temporary.replace(self._manifest_path)
+        temporary.replace(self.__manifest_path)
 
     def __get_collections(self) -> dict[str, Any]:
-        collections = self._manifest["collections"]
+        collections = self.__manifest["collections"]
         if not isinstance(collections, dict):
             raise ValueError("Некорректная структура манифеста: collections.")
         return collections
@@ -120,48 +131,30 @@ class IVectorStorage[T: VectorStore](ABC):
     def __delete_collection(self, collection_hash: str) -> None:
         if self._collection_exists(collection_hash):
             self._delete_collection(collection_hash)
-        self._stores.pop(collection_hash, None)
+        self.__stores.pop(collection_hash, None)
+        self.__top_k.pop(collection_hash, None)
 
-    def __new_collection_hash(self, collection_key: str, config_hash: str) -> str:
-        return "collection_" + self.__hash(collection_key)[:12] + "_" + config_hash[:16]
+    def __new_collection_hash(self, key: str, config_hash: str) -> str:
+        return "collection_" + self.__hash(key)[:12] + "_" + config_hash[:16]
 
     def __hash(self, key: str) -> str:
         return hashlib.sha256(key.encode()).hexdigest()
 
-    def __iter_docs(self, files: list[Path]) -> Generator[Document]:
-        """Загрузить и разбить документы на фрагменты."""
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=self.cfg.chunk_size,
-            chunk_overlap=self.cfg.chunk_overlap,
+    def __config_hash(self, files: list[Path]) -> str:
+        """Вычислить хеш конфигурации коллекции."""
+        folder_hash = self.__calculate_hash(self.__cfg.path, files)
+        folder_name = (
+            f"{INDEX_FORMAT_VERSION}:{folder_hash}:{self.__cfg.chunk_size}:"
+            f"{self.__cfg.chunk_overlap}:{self.__embedding_id}"
         )
-
-        for file_path in files:
-            relative_path = file_path.relative_to(self.cfg.path).as_posix()
-            document_id = self.__hash(relative_path)
-            loader = UnstructuredLoader(file_path=str(file_path))
-            source_documents = loader.lazy_load()
-
-            chunk_index = 0
-            for document in source_documents:
-                for chunk in text_splitter.split_documents([document]):
-                    key = f"{self.cfg.path.resolve().as_posix()}:{relative_path}:{chunk_index}"
-                    chunk_id = self.__hash(key)
-                    chunk.metadata = {
-                        **chunk.metadata,
-                        "document_id": document_id,
-                        "source_file": relative_path,
-                        "chunk_index": chunk_index,
-                        "chunk_id": chunk_id,
-                    }
-                    yield chunk
-                    chunk_index += 1
+        return self.__hash(folder_name)
 
     @staticmethod
-    def _calculate_hash(folder_path: Path, files: list[Path] | None = None) -> str:
+    def __calculate_hash(path: Path, files: list[Path] | None = None) -> str:
         """Вычислить хеш по относительным путям и содержимому файлов."""
         hasher = hashlib.sha256()
         for file_path in files or []:
-            rel_path = file_path.relative_to(folder_path).as_posix().encode()
+            rel_path = file_path.relative_to(path).as_posix().encode()
             hasher.update(rel_path)
             with file_path.open("rb") as stream:
                 chunks = hashlib.file_digest(stream, "sha256").digest()
@@ -169,33 +162,9 @@ class IVectorStorage[T: VectorStore](ABC):
 
         return hasher.hexdigest()
 
-    @staticmethod
-    def _list_files(path: Path) -> list[Path]:
-        """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
-        out: list[Path] = []
-        for file_path in path.rglob("*"):
-            if not file_path.is_file():
-                continue
-            if file_path.suffix.lower() not in ALLOWED_EXTS:
-                LOGGER.warning("Файл '%s' пропущен: не то расширение.", file_path)
-                continue
-            if (file_size := file_path.stat().st_size) > MAX_DOCUMENT_SIZE:
-                msg = "Файл '%s' пропущен: размер %d байт превышает лимит %d байт."
-                LOGGER.warning(msg, file_path, file_size, MAX_DOCUMENT_SIZE)
-                continue
-            out.append(file_path)
-
-        return sorted(out)
-
-    def _reindex(
-        self,
-        config_hash: str,
-        new_name: str,
-        files: list[Path],
-    ) -> str | None:
+    def __reindex(self, config_hash: str, new_name: str, files: list[Path]) -> str | None:
         """Переиндексировать коллекцию, сохранив старый индекс при ошибке."""
-        key = str(self.cfg.path.expanduser().resolve())
-
+        key = str(self.__cfg.path.expanduser().resolve())
         docs = list(self.__iter_docs(files))
         if not docs:
             LOGGER.warning("В документах каталога '%s' не найден текст для индексации.", key)
@@ -209,9 +178,9 @@ class IVectorStorage[T: VectorStore](ABC):
                 "collection_name": new_name,
                 "document_count": len(docs),
                 "source_path": key,
-                "chunk_size": self.cfg.chunk_size,
-                "chunk_overlap": self.cfg.chunk_overlap,
-                "embedding_id": self.embedding_id,
+                "chunk_size": self.__cfg.chunk_size,
+                "chunk_overlap": self.__cfg.chunk_overlap,
+                "embedding_id": self.__embedding_id,
             }
             self.__save_manifest()
         except Exception as e:
@@ -221,3 +190,45 @@ class IVectorStorage[T: VectorStore](ABC):
 
         LOGGER.info("Индекс '%s' обновлён: %d фрагментов из %d файлов.", key, len(docs), len(files))
         return new_name
+
+    def __iter_docs(self, files: list[Path]) -> Generator[Document]:
+        """Загрузить и разбить документы на фрагменты."""
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=self.__cfg.chunk_size,
+            chunk_overlap=self.__cfg.chunk_overlap,
+        )
+
+        for file_path in files:
+            relative_path = file_path.relative_to(self.__cfg.path).as_posix()
+            loader = UnstructuredLoader(file_path=str(file_path))
+
+            chunk_index = 0
+            for document in self.__merge_elements(file_path, loader.lazy_load()):
+                for chunk in text_splitter.split_documents([document]):
+                    key = f"{self.__cfg.path.resolve().as_posix()}:{relative_path}:{chunk_index}"
+                    chunk_id = self.__hash(key)
+                    chunk.metadata = {
+                        **chunk.metadata,
+                        "document_id": self.__hash(relative_path),
+                        "source_file": relative_path,
+                        "chunk_index": chunk_index,
+                        "chunk_id": chunk_id,
+                    }
+                    yield chunk
+                    chunk_index += 1
+
+    @staticmethod
+    def __merge_elements(file_path: Path, elements: Iterable[Document]) -> list[Document]:
+        """Склеить элементы Unstructured в один документ файла (иначе chunk_size не действует)."""
+        parts: list[str] = []
+        for element in elements:
+            text = element.page_content.strip()
+            if not text:
+                continue
+            if element.metadata.get("category") == "Title" and parts:
+                parts.append("")
+            parts.append(text)
+
+        if not parts:
+            return []
+        return [Document(page_content="\n".join(parts), metadata={"source": str(file_path)})]

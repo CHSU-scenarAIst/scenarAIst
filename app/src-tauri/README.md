@@ -1,16 +1,16 @@
-# Desktop-приложение (Tauri 2)
+# Desktop-приложение
 
-Tauri упаковывает только React-интерфейс в нативное desktop-приложение. Python backend, модели и данные в этот дистрибутив не входят и должны запускаться отдельно. Окно интерфейса открывается независимо от backend; существующий экран подключения продолжает ожидать его доступности.
+Desktop-оболочка упаковывает интерфейс в нативное окно. Backend, модели и данные в этот дистрибутив не входят и должны запускаться отдельно. Desktop-приложение не управляет запуском или завершением backend.
 
-Для разработки и сборки требуются Rust stable и системные зависимости Tauri для целевой ОС. Инструкции: [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+Для разработки и сборки требуются Node.js версии из корневого `package.json`, Rust stable и системные зависимости целевой ОС. Инструкции: [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-Установка Tauri CLI:
+Установите CLI:
 
 ```sh
 cargo install tauri-cli --version "^2.0.0" --locked
 ```
 
-Запуск desktop-приложения с Vite dev server:
+Запуск desktop-приложения:
 
 ```sh
 npm run desktop:dev
@@ -22,4 +22,8 @@ npm run desktop:dev
 npm run desktop:build
 ```
 
-Tauri запускает Vite самостоятельно, но не запускает FastAPI. В режиме Tauri frontend обращается к backend по адресу `http://127.0.0.1:8000`; при обычной работе в браузере сохраняется относительный путь `/api` и Vite proxy. Сборка создаёт Linux DEB, Windows NSIS и macOS DMG. Подпись установщиков не настроена.
+Команды запускаются из корня репозитория. Оболочка самостоятельно запускает dev server или собирает frontend, но не запускает backend. Перед генерацией сценариев backend должен быть отдельно запущен командой `npm run back` или `uv run scenaraist`.
+
+Для Linux настроена цель DEB, для Windows — NSIS. Release workflow собирает Linux и Windows; macOS в текущую release matrix не входит. Portable-сборка отдельно не настроена.
+
+Спецификация desktop-оболочки и её сборки находится в [SPECS.yaml](SPECS.yaml).

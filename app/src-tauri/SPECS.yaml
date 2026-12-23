@@ -1,0 +1,66 @@
+technology:
+  runtime: Rust
+  desktop_framework: Tauri 2
+
+project:
+  directory: app/src-tauri/
+  entrypoint: app/src-tauri/src/main.rs
+  manifest: app/src-tauri/Cargo.toml
+  lockfile: app/src-tauri/Cargo.lock
+  configuration: app/src-tauri/tauri.conf.json
+
+application:
+  behavior:
+    - Создаёт одно desktop-окно с frontend.
+    - Не регистрирует собственные команды Tauri.
+    - Не запускает backend и не управляет его жизненным циклом.
+  window:
+    title: СценарИИст
+    default_size:
+      width: 1500
+      height: 700
+    minimum_size:
+      width: 900
+      height: 500
+
+frontend:
+  development:
+    command: npm run desktop:dev
+    dev_server: http://127.0.0.1:5173
+    backend_url: http://127.0.0.1:8000
+  production:
+    command: npm run desktop:build
+    assets: ../ui/build/client
+    backend_url: http://127.0.0.1:8000
+  behavior:
+    - Tauri самостоятельно запускает dev server или frontend build согласно tauri.conf.json.
+    - Backend должен быть запущен отдельно.
+    - Интерфейс не ожидает успешного подключения к backend для создания окна.
+
+bundling:
+  linux:
+    config: app/src-tauri/tauri.linux.conf.json
+    target: deb
+  windows:
+    config: app/src-tauri/tauri.windows.conf.json
+    target: nsis
+  release_workflow:
+    file: .github/workflows/release.yml
+    matrix:
+      - ubuntu-latest
+      - windows-latest
+    macos: Не включён в текущую release matrix.
+
+build:
+  prerequisites:
+    - Rust stable
+    - Системные зависимости Tauri для целевой ОС
+    - Node.js версии, указанной в package.json
+  install_cli: cargo install tauri-cli --version "^2.0.0" --locked
+  scripts:
+    development: npm run desktop:dev
+    production: npm run desktop:build
+
+implementation_gaps:
+  - Portable-сборка явно не настроена.
+  - Desktop-приложение не запускает backend и не завершает его при закрытии; запуск backend остаётся отдельной операцией.

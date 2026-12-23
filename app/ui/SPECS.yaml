@@ -1,0 +1,188 @@
+technology:
+  framework: React 19
+  language: TypeScript
+  routing: React Router 8
+  bundler: Vite 8
+  styles: Tailwind CSS 4
+
+project:
+  directory: app/ui/
+  entrypoint: app/ui/root.tsx
+  route: app/ui/routes/home.tsx
+  rendering: Клиентский режим; SSR отключён.
+  build_output: app/ui/build/client/
+  package_manifest: package.json
+  lockfile: package-lock.json
+
+components:
+  App:
+    module: app/ui/components/App.tsx
+    public_props: []
+    behavior:
+      - Управляет режимом, языком, очередью задач и текущим ответом.
+      - В одиночном режиме отправляет первую непустую задачу.
+      - В массовом режиме отправляет все непустые задачи параллельно.
+      - Результаты массовой обработки собираются через Promise.allSettled; ошибка одной задачи не отменяет остальные.
+      - Успешно обработанные задачи удаляются из очереди.
+      - Управляет подключением к backend и окном ожидания.
+  BackendStartupModal:
+    module: app/ui/components/BackendStartupModal.tsx
+    public_props:
+      progress: BackendStartupProgress
+      onReconnect: "() => void"
+      onRetry: "() => void"
+    behavior:
+      - Показывает состояние, сообщение и текст ошибки backend.
+      - В состоянии idle отображает время до следующей попытки и кнопку ручного подключения.
+      - В состоянии failed отображает ошибку и кнопку повторной инициализации.
+  HotkeyBar:
+    module: app/ui/components/HotkeyBar.tsx
+    public_props:
+      onLoad: "() => void"
+      onMode: "() => void"
+      onSave: "() => void"
+      onSend: "() => void"
+      onAdd: "() => void"
+      onDelete: "() => void"
+      onExit: "() => void"
+      onPaste: "() => void"
+      onCopy: "() => void"
+      onScrollUp: "() => void"
+      onScrollDown: "() => void"
+  StatusBar:
+    module: app/ui/components/StatusBar.tsx
+    public_props:
+      currentMode: TranslationKey
+      queryCount: number
+    behavior:
+      - Отображает текущий режим и общее количество записей очереди.
+  UserQueries:
+    module: app/ui/components/UserQueries.tsx
+    public_props:
+      queries: QueryItem[]
+      onAddQuery: "() => void"
+      onRemoveQuery: "(uid: string) => void"
+      onUpdateQuery: "(uid: string, text: string) => void"
+      onRunRequested: "() => void"
+    internal_inputs:
+      lastInputRef: React.RefObject<HTMLInputElement | null>
+      isBusy: boolean
+    behavior:
+      - Позволяет добавлять, редактировать и удалять записи очереди.
+      - Блокирует редактирование и удаление во время обработки.
+      - Прокручивает список к последней записи.
+  ViewResponse:
+    module: app/ui/components/ViewResponse.tsx
+    public_props:
+      answer: string
+      onCopyRequested: "() => void"
+      responseRef: React.RefObject<HTMLDivElement | null>
+    behavior:
+      - Распознаёт JSON-ответ с task, answer, sources и steps.
+      - Отображает поля сценария структурированно.
+      - Для текстовых полей использует Markdown и таблицы GFM.
+      - Если строка не соответствует ожидаемой форме JSON, отображает её как Markdown-текст.
+    exported_helpers:
+      scrollResponseBy(element: HTMLDivElement | null, delta: number): void
+
+backend_client:
+  module: app/ui/hooks/useBackend.ts
+  public_api:
+    useBackend: "() => BackendApi"
+    BackendApi:
+      readAsCSV: "(text: string) => CsvParseResult"
+      startBackend: "(onProgress) => BackendStartupConnection"
+      retryBackend: "() => Promise<void>"
+      createOne: "(uid, task, minSteps, instruct) => Promise<string>"
+      copyToClipboard: "(text: string) => Promise<void>"
+      clipboardText: "() => Promise<string>"
+    BackendStartupProgress:
+      fields:
+        status: idle | starting | ready | failed
+        message: string
+        error: string, optional
+        retryInSeconds: number, optional
+    BackendStartupConnection:
+      fields:
+        ready: Promise<void>
+        reconnect: "() => void"
+        close: "() => void"
+  integration:
+    browser_base_url: Относительный путь /api.
+    tauri_base_url: http://127.0.0.1:8000.
+    development_proxy: Vite перенаправляет /api на http://127.0.0.1:8000.
+    endpoints:
+      health: GET /api/health
+      events: GET /api/events
+      retry: POST /api/retry
+      generate: POST /api/scenarios/generate
+    generation_request:
+      task: string
+      min_steps: Number(minSteps)
+      instruct: string
+    retry_policy:
+      initial_delay: 1 секунда
+      maximum_delay: 30 секунд
+      strategy: Экспоненциальное увеличение интервала.
+      health_timeout: 5 секунд
+
+localization:
+  module: app/ui/i18n/i18n-helper.ts
+  languages:
+    - ru
+    - en
+  dictionaries:
+    - app/ui/i18n/ru/index.ts
+    - app/ui/i18n/en/index.ts
+  provider: I18nProvider
+  hook: useI18n
+  default_language: ru
+  behavior: Оба словаря должны предоставлять один и тот же набор ключей.
+
+files:
+  module: app/ui/services/scenarioFiles.ts
+  public_api:
+    readLinesFromFile(file: File): Promise<string[]>
+    readScenario(file: File): Promise<string>
+    saveScenarioFile(contents: string, suggestedName: string): Promise<void>
+  behavior:
+    text:
+      - Читает файл построчно.
+      - Удаляет пробелы по краям строк и пропускает пустые строки.
+    json:
+      - Проверяет синтаксическую корректность JSON.
+      - Возвращает исходный текст файла без преобразования схемы.
+    save:
+      - В браузере с showDirectoryPicker предлагает выбрать каталог.
+      - Если файл уже существует, записывает резервную копию с суффиксом .bak.
+      - Записывает данные через writable stream; при ошибке прерывает незавершённую запись.
+      - В браузере без showDirectoryPicker скачивает JSON-файл.
+
+hotkeys:
+  module: app/ui/components/HotkeyBar.tsx
+  modifier: Ctrl или Cmd
+  bindings:
+    - "Ctrl/Cmd + Space: отправить задачи"
+    - "Ctrl/Cmd + V: вставить из буфера обмена"
+    - "Ctrl/Cmd + M: сменить режим"
+    - "Ctrl/Cmd + C: копировать выделение или ответ"
+    - "Ctrl/Cmd + S: сохранить JSON"
+    - "Ctrl/Cmd + E: добавить задачу"
+    - "Ctrl/Cmd + D: удалить последнюю задачу"
+    - "Ctrl/Cmd + L: загрузить файл"
+    - "Ctrl/Cmd + Q: открыть диалог выхода"
+    - "ArrowUp: прокрутить ответ вверх"
+    - "ArrowDown: прокрутить ответ вниз"
+
+build:
+  package_scripts:
+    dev: npm run dev
+    backend: npm run back
+    typecheck: npm run typecheck
+    build: npm run build
+  requirements:
+    node: package.json engines.node (>=22.12.0)
+
+implementation_gaps:
+  - После первого статуса ready клиент закрывает SSE-подключение и прекращает проверку health; потеря связи с backend после успешного старта не возвращает окно подключения.
+  - StatusBar отображает число всех записей очереди, включая пустые, и не показывает текст текущей выполняемой задачи.

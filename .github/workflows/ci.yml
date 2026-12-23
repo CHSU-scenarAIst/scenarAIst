@@ -137,4 +137,5 @@ jobs:
         run: cargo install tauri-cli --version "^2.0.0" --locked
 
       - name: Build desktop application
+        working-directory: app/src-tauri
         run: cargo tauri build --no-bundle

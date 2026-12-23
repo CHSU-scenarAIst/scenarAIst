@@ -18,7 +18,7 @@ embeddings:
   # db_path: ./qdrant
 
   collections:
-    - path: ./datasets/passports
+    - path: ./diagrammy/datasets/passports
       # top_k: 5
       # chunk_size: 512
       # chunk_overlap: 64

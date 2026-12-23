@@ -128,7 +128,7 @@ jobs:
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ./src-tauri -> target
+          workspaces: ./app/src-tauri -> target
 
       - name: Install interface dependencies
         run: npm ci

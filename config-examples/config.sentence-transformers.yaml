@@ -8,4 +8,4 @@ completion:
 
 embeddings:
   collections:
-    - path: ./datasets/passports
+    - path: ./diagrammy/datasets/passports

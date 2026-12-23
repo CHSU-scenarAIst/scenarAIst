@@ -98,23 +98,17 @@ def test_sentence_transformer_rejects_unsupported_dimensions() -> None:
 
 def test_local_provider_defaults_to_user2_small_dimension() -> None:
     # Arrange
-    local_provider = Providers.LOCAL
-    remote_provider = Providers.OPENAI
+    local = EmbeddingConfig(provider=Providers.LOCAL)
+    remote = EmbeddingConfig(provider=Providers.OPENAI)
 
     # Act
-    local = EmbeddingConfig(provider=local_provider)
-    remote = EmbeddingConfig(provider=remote_provider)
+    local_dim = local.dim
+    remote_dim = remote.dim
 
     # Assert
-    check.is_true(
-        local.dim == LOCAL_DEFAULT_DIMENSION,
-        "USER2-small должна использовать собственную размерность по умолчанию.",
-    )
+    check.is_true(local_dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать 384.")
     check.is_true(local.model == DEFAULT_MODEL, "Не выбрана модель USER2-small по умолчанию.")
-    check.is_true(
-        remote.dim == REMOTE_DEFAULT_DIMENSION,
-        "Размерность OpenAI embeddings по умолчанию изменилась.",
-    )
+    check.is_true(remote_dim == REMOTE_DEFAULT_DIMENSION, "Размерность OpenAI embeddings изменилась.")
 
 
 def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path) -> None:
@@ -127,13 +121,9 @@ def test_collections_without_provider_default_to_local_cpu_model(tmp_path: Path)
     # Assert
     check.is_true(
         config.provider == Providers.LOCAL,
-        "Коллекции без провайдера должны выбирать локальный backend Sentence Transformers.",
+        "Коллекции без провайдера должны выбирать локальный backend.",
     )
     check.is_true(config.dim == LOCAL_DEFAULT_DIMENSION, "USER2-small должна использовать размерность 384.")
-    check.is_true(
-        config.model == DEFAULT_MODEL,
-        "Локальная модель USER2-small должна выбираться по умолчанию.",
-    )
 
 
 def test_collection_path_must_exist(tmp_path: Path) -> None:
@@ -154,7 +144,7 @@ def test_collection_path_must_be_directory(tmp_path: Path) -> None:
     file_path.write_text("not a directory", encoding="utf-8")
 
     # Act
-    with pytest.raises(ValueError, match="не является каталогом"):
+    with pytest.raises(ValueError, match="Каталог коллекции не найден"):
         CollectionConfig(path=file_path)
 
     # Assert

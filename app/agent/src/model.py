@@ -1,5 +1,7 @@
 """Сборщики LLM разных провайдеров."""
 
+import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from langchain_gigachat import GigaChat
@@ -7,18 +9,24 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.agent.src.config import CompletionConfig, EmbeddingConfig, Providers
-from app.agent.src.storage import QdrantStorage
-from app.agent.src.vec_db import ProgressCallback, VectorStoreBuilder
+from app.agent.src.storage.base import IVectorStorage
+from app.agent.src.storage.qdrant import QdrantStorage
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
     from langchain.embeddings import Embeddings
+    from langchain_core.documents import Document
+    from langchain_core.runnables import Runnable
+
+LOGGER = logging.getLogger(__name__)
+
+ProgressCallback = Callable[[int, int, str], None]
 
 
 class ScenarAIstModel:
     """Модель ИИ Сценариста с обработчиками эмбеддингов."""
 
-    vector_store: VectorStoreBuilder
+    retrievers: list[Runnable[str, list[Document]]]
     chat: BaseChatModel
 
     def __init__(
@@ -31,27 +39,49 @@ class ScenarAIstModel:
         self.chat = CHAT_FACTORIES[chat_cfg.provider.strip().lower()](chat_cfg)
         self.system_prompt = chat_cfg.system_prompt
         self.max_chat_invokes = chat_cfg.max_chat_invokes
-        self.vector_store = VectorStoreBuilder()
+        self.retrievers = []
+        self._on_progress = on_progress
+
         if embed_cfg is not None and embed_cfg.collections:
             provider = embed_cfg.provider.value.strip().lower()
-
             embed = EMBEDDING_FACTORIES[provider](embed_cfg)
             dimension = len(embed.embed_query("ScenarAIst dimension check"))
             if dimension != embed_cfg.dim:
                 raise ValueError(f"Размерность '{embed_cfg.dim}', ожидалось {dimension}.")
 
             embedding_id = "_".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
-            storage = QdrantStorage(
-                db_path=embed_cfg.db_path,
-                embeddings=embed,
-                dim=embed_cfg.dim,
-            )
-            self.vector_store.build(
-                embedding_id=embedding_id,
-                collections=embed_cfg.collections,
-                storage=storage,
-                on_progress=on_progress,
-            )
+
+            prepared = [(cfg, IVectorStorage._list_files(cfg.path)) for cfg in embed_cfg.collections]
+            total_files = sum(len(files) for _, files in prepared)
+            total = max(total_files + len(prepared), 1)
+            self._notify_progress(0, total, f"Найдено документов: {total_files}")
+
+            processed = 0
+            for cfg, files in prepared:
+                if not files:
+                    LOGGER.warning("В каталоге '%s' нет поддерживаемых документов для индексации.", cfg.path)
+                    continue
+
+                storage = QdrantStorage(
+                    cfg=cfg,
+                    db_path=embed_cfg.db_path,
+                    embeddings=embed,
+                    dim=embed_cfg.dim,
+                    embedding_id=embedding_id,
+                )
+                collection_name = storage.set_collection(files=files) or "None"
+                processed += 1
+                self._notify_progress(processed, len(prepared), collection_name)
+                self.retrievers.extend(storage.as_retriever())
+
+            if len(self.retrievers) <= 0:
+                self._notify_progress(0, 0, "Коллекции для индексации не настроены.")
+            else:
+                self._notify_progress(total, total, "Индексация завершена.")
+
+    def _notify_progress(self, current: int, total: int, message: str) -> None:
+        if self._on_progress is not None:
+            self._on_progress(current, total, message)
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из документации

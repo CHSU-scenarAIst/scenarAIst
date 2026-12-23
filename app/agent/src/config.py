@@ -8,6 +8,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
+DEFAULT_ACTIONS_PATH = Path("./actions.yaml")
+
 
 class AppConfig(BaseModel):
     # ! [AI Note] Не_добавлять_в / удалить_из документации `backend`
@@ -17,57 +19,72 @@ class AppConfig(BaseModel):
     actions: dict[str, str] = Field(description="Список стандартизированных Действий персонала.")
 
     @classmethod
-    # TODO упростить, проверить логику поиска корневых элементов конфигураций
     def from_file(cls, path: str = "config.yaml") -> AppConfig:
         """Загрузить конфигурацию программы из файла."""
         cfg_path = Path(path)
-        if not cfg_path.exists() or not cfg_path.is_file():
+        if not cfg_path.is_file():
             raise FileNotFoundError(f"'{cfg_path}' не найден. Скопируйте пример из `config-examples`.")
-        try:
-            with cfg_path.open(encoding="utf-8") as f:
-                raw = yaml.safe_load(f)
-        except yaml.YAMLError as e:
-            raise ValueError(f"Некорректный YAML в '{cfg_path}': {e}") from e
 
-        # ? потенциальная замена на запрос в БД
-        actions_path = Path("./actions.yaml") if "actions_path" not in raw else Path(raw["completion"])
-        if not actions_path.exists() or not actions_path.is_file():
-            raise ValueError(f"`actions_path` не найден: '{actions_path}'.")
-        try:
-            with actions_path.open(encoding="utf-8") as f:
-                actions = yaml.safe_load(f)
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"'{actions_path}' не найден.") from e
+        raw = _load_yaml(cfg_path)
+        if not isinstance(raw, dict):
+            raise ValueError(f"Конфигурация '{cfg_path}' должна быть словарём YAML.")
 
-        if "completion" not in raw:
-            raise ValueError("Ошибка конфигурации: 'completion' not found.")
-        try:
-            completion = CompletionConfig.model_validate(raw["completion"])
-        except Exception as e:
-            raise ValueError(f"Ошибка конфигурации 'completion': {e}") from e
-
-        if "backend" in raw:
-            try:
-                backend = BackendConfig.model_validate(raw["backend"])
-            except Exception as e:
-                raise ValueError(f"Ошибка конфигурации 'backend': {e}") from e
-        else:
-            backend = BackendConfig()
-
-        if "embeddings" in raw:
-            try:
-                embeddings = EmbeddingConfig.model_validate(raw["embeddings"])
-            except Exception as e:
-                raise ValueError(f"Ошибка конфигурации 'embeddings': {e}") from e
-        else:
-            embeddings = None
+        completion = _validate_section(raw, "completion", CompletionConfig)
+        backend = _validate_section(raw, "backend", BackendConfig, default=BackendConfig())
+        embeddings = _validate_section(raw, "embeddings", EmbeddingConfig)
+        actions_path = _resolve_actions_path(raw)
 
         return cls(
             completion=completion,
             backend=backend,
             embeddings=embeddings,
-            actions=actions,
+            actions=_load_actions(actions_path),
         )
+
+
+def _load_yaml(path: Path) -> object:
+    """Прочитать YAML-документ из файла."""
+    with path.open(encoding="utf-8") as stream:
+        return yaml.safe_load(stream)
+
+
+def _validate_section[T: BaseModel](
+    raw: dict[str, object],
+    name: str,
+    model: type[T],
+    *,
+    default: T | None = None,
+) -> T:
+    """Прочитать и проверить одну секцию конфигурации."""
+    if name not in raw:
+        if default is None:
+            raise ValueError(f"Ошибка конфигурации: '{name}' not found.")
+        return default
+
+    return model.model_validate(raw[name])
+
+
+def _resolve_actions_path(raw: dict[str, object]) -> Path:
+    """Вернуть путь к файлу Действий персонала."""
+    configured = raw.get("actions_path")
+    if configured is None:
+        return DEFAULT_ACTIONS_PATH
+    if not isinstance(configured, str) or not configured.strip():
+        raise ValueError("Ошибка конфигурации: 'actions_path' должен быть непустой строкой.")
+    return Path(configured)
+
+
+def _load_actions(path: Path) -> dict[str, str]:
+    """Прочитать и проверить файл Действий персонала."""
+    # ? потенциальная замена на запрос в БД
+    if not path.is_file():
+        raise FileNotFoundError(f"'{path}' не найден. Укажите 'actions_path' в конфигурации.")
+
+    raw = _load_yaml(path)
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError(f"Файл действий '{path}' должен содержать непустой YAML-словарь.")
+
+    return {str(key): str(value) for key, value in raw.items()}
 
 
 # ! [AI Note] Не_добавлять_в / удалить_из документации
@@ -79,7 +96,7 @@ class BackendConfig(BaseModel):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 class CompletionConfig(BaseModel):
@@ -92,9 +109,7 @@ class CompletionConfig(BaseModel):
     model: str | None = Field(default=None, description="Название модели ИИ.")
     temperature: float = Field(default=0.1, ge=0.0, le=1.0, description="Температура выборки токенов.")
     max_tokens: int = Field(default=10000, description="Максимальное число токенов в одном ответе.")
-    max_chat_invokes: int = Field(
-        default=30, ge=1, le=100, description="Максимальное число вызовов в ответе."
-    )
+    max_chat_invokes: int = Field(default=30, ge=1, le=100, description="Максимальное число вызовов.")
     timeout: int = Field(default=30, description="Время ожидания ответа от запроса к API, в секундах.")
     system_prompt: str = Field(default="You are a helpful assistant.", description="Системный промпт.")
 
@@ -115,9 +130,7 @@ class EmbeddingConfig(BaseModel):
     # ! [AI Note] В документации `api_key` тип `str`.
     api_key: SecretStr = Field(default=SecretStr("api_key"), description="Ключ API провайдера эмбеддингов.")
     model: str = Field(default="", description="Название LLM эмбеддингов.")
-    collections: list[CollectionConfig] = Field(
-        default_factory=list, description="Конфигурация коллекций документов."
-    )
+    collections: list[CollectionConfig] = Field(default_factory=list, description="Конфигурация документов.")
     verify_ssl_certs: bool = Field(default=True, description="Проверять ли SSL-сертификаты.")
     dim: int = Field(default=384, ge=1, description="Размерность вектора эмбеддинга.")
     db_path: Path = Field(default=Path("./qdrant"), description="Путь к векторному хранилищу.")
@@ -137,7 +150,5 @@ class CollectionConfig(BaseModel):
     @classmethod
     def _validate_collection_path(cls, path: Path) -> Path:
         if not path.is_dir():
-            raise ValueError(f"`'{path}' не является каталогом.")
-        if not path.exists():
-            raise ValueError(f"`'{path}' не найден.")
+            raise ValueError(f"Каталог коллекции не найден: '{path}'.")
         return path

@@ -1,4 +1,4 @@
-exclude: ^specs/diagrammy/
+exclude: ^diagrammy/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -13,25 +13,20 @@ repos:
       - id: check-merge-conflict
       - id: mixed-line-ending
       - id: check-executables-have-shebangs
-      # - id: check-shebang-scripts-are-executable
 
   - repo: local
     hooks:
       - id: ruff-check
         name: Ruff lint
-        entry: uv run ruff check --force-exclude
+        entry: uv run ruff check --force-exclude app/agent
         language: system
-        types_or: [python, pyi, jupyter]
-
-      - id: ruff-format
-        name: Ruff format
-        entry: uv run ruff format --check --force-exclude
-        language: system
-        types_or: [python, pyi, jupyter]
+        types_or: [python, pyi]
+        pass_filenames: false
+        always_run: true
 
       - id: mypy
         name: Mypy
-        entry: uv run mypy
+        entry: uv run mypy app/agent/src app/agent/tests
         language: system
         pass_filenames: false
         always_run: true

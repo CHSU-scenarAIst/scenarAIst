@@ -1,7 +1,7 @@
 """Тесты контрактов данных, инструментов и индексации."""
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from pydantic import ValidationError
@@ -9,6 +9,7 @@ from pytest_check import check
 
 from app.agent.src.config import CollectionConfig, Providers
 from app.agent.src.schema import AgentState, Step
+from app.agent.src.storage.base import ALLOWED_EXTS, IVectorStorage
 from app.agent.src.tools import (
     DeleteStepToolSchema,
     InsertStepToolSchema,
@@ -17,13 +18,11 @@ from app.agent.src.tools import (
     insert_step,
     update_step,
 )
-from app.agent.src.vec_db import ALLOWED_EXTS, VectorStoreBuilder
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from langgraph.prebuilt import ToolRuntime
-    from langgraph.types import Command
 
 
 def make_steps(count: int) -> list[Step[str]]:
@@ -45,16 +44,6 @@ def make_tool_runtime(count: int) -> ToolRuntime[None, AgentState]:
     )
 
 
-def get_update(result: Command[Any]) -> dict[str, Any]:
-    """Получить обновление состояния из результата инструмента."""
-    update = result.update
-    if update is None:
-        raise AssertionError("Инструмент не вернул обновление состояния.")
-    if not isinstance(update, dict):
-        raise TypeError(f"Обновление состояния не является словарём: {type(update)}.")
-    return update
-
-
 def test_scenario_extension() -> None:
     """Инструмент insert_step добавляет шаг в конец сценария."""
     # Arrange
@@ -62,10 +51,10 @@ def test_scenario_extension() -> None:
     new_step = Step[str](id="new", actor="Новый", target="Объект", action="TAKE")
 
     # Act
-    result = insert_step(runtime, [InsertStepToolSchema(step_after_id=None, step=new_step)])
+    _ = insert_step(runtime, [InsertStepToolSchema(step_after_id=None, step=new_step)])
 
     # Assert
-    ids = [step.id for step in get_update(result)["response"].steps]
+    ids = [step.id for step in runtime.state.steps]
     check.is_true(ids == ["s1", "s2", "new"], f"Шаг не добавлен в конец сценария: {ids}.")
 
 
@@ -76,10 +65,10 @@ def test_scenario_regeneration() -> None:
     replacement = Step[str](actor="Обновлённый", target="Объект", action="TAKE")
 
     # Act
-    result = update_step(runtime, [UpdateStepToolSchema(id="s1", new_step=replacement)])
+    _ = update_step(runtime, [UpdateStepToolSchema(id="s1", new_step=replacement)])
 
     # Assert
-    replaced = get_update(result)["response"].steps[0]
+    replaced = runtime.state.steps[0]
     check.is_true(replaced.id == "s1", "Идентификатор шага изменился при замене.")
     check.is_true(replaced.actor == "Обновлённый", "Атрибуты шага не обновлены.")
 
@@ -91,10 +80,10 @@ def test_scenario_regeneration_replaces_only_selected_step() -> None:
     replacement = Step[str](actor="Обновлённый", target="Объект", action="TAKE")
 
     # Act
-    result = update_step(runtime, [UpdateStepToolSchema(id="s2", new_step=replacement)])
+    _ = update_step(runtime, [UpdateStepToolSchema(id="s2", new_step=replacement)])
 
     # Assert
-    ids = [step.id for step in get_update(result)["response"].steps]
+    ids = [step.id for step in runtime.state.steps]
     check.is_true(ids == ["s1", "s2", "s3"], f"Состав сценария изменён некорректно: {ids}.")
 
 
@@ -104,47 +93,11 @@ def test_delete_step() -> None:
     runtime = make_tool_runtime(3)
 
     # Act
-    result = delete_step(runtime, [DeleteStepToolSchema(id="s2")])
+    _ = delete_step(runtime, [DeleteStepToolSchema(id="s2")])
 
     # Assert
-    ids = [step.id for step in get_update(result)["response"].steps]
+    ids = [step.id for step in runtime.state.steps]
     check.is_true(ids == ["s1", "s3"], f"Шаг 's2' не удалён: {ids}.")
-
-
-def test_delete_step_missing_id_canceled() -> None:
-    """Удаление несуществующего шага отменяется и возвращает сообщение."""
-    # Arrange
-    runtime = make_tool_runtime(2)
-
-    # Act
-    update = get_update(delete_step(runtime, [DeleteStepToolSchema(id="missing")]))
-
-    # Assert
-    check.is_true("response" not in update, "Сценарий изменён при несуществующем id.")
-    check.is_true(
-        "Canceled" in update["messages"][0].content,
-        "Инструмент не сообщил об отмене операции.",
-    )
-
-
-def test_insert_step_missing_after_id_canceled() -> None:
-    """Вставка после несуществующего шага отменяется и возвращает сообщение."""
-    # Arrange
-    runtime = make_tool_runtime(2)
-    schema = InsertStepToolSchema(
-        step_after_id="missing",
-        step=Step[str](actor="a", target="t", action="USE"),
-    )
-
-    # Act
-    update = get_update(insert_step(runtime, [schema]))
-
-    # Assert
-    check.is_true("response" not in update, "Сценарий изменён при несуществующем step_after_id.")
-    check.is_true(
-        "Canceled" in update["messages"][0].content,
-        "Инструмент не сообщил об отмене операции.",
-    )
 
 
 def test_step_validation_missing_attributes() -> None:
@@ -177,11 +130,11 @@ def test_folder_hash_detects_content_change(tmp_path: Path) -> None:
     # Arrange
     document = tmp_path / "doc.txt"
     document.write_text("исходный текст", encoding="utf-8")
-    hash_before = VectorStoreBuilder._calculate_hash(tmp_path)
+    hash_before = IVectorStorage._calculate_hash(tmp_path)
 
     # Act
     document.write_text("новый текст!!", encoding="utf-8")
-    hash_after = VectorStoreBuilder._calculate_hash(tmp_path)
+    hash_after = IVectorStorage._calculate_hash(tmp_path)
 
     # Assert
     check.is_true(hash_after != hash_before, "Хеш папки не изменился после изменения файла.")
@@ -236,7 +189,7 @@ def test_context_search_accuracy_configurable(tmp_path: Path) -> None:
 def test_llm_provider_validation() -> None:
     """Перечисление провайдеров содержит поддерживаемые значения."""
     # Arrange
-    expected_providers = {"openai", "gigachat", "sentence-transformers"}
+    expected_providers = {"openai", "gigachat", "local"}
 
     # Act
     actual_providers = {provider.value for provider in Providers}

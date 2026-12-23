@@ -94,14 +94,14 @@ class ScenarAIstAgent:
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
-        if not self._model.vector_store.retrievers:
+        if not self._model.retrievers:
             return {
                 "messages": [HumanMessage(NO_RETRIEVERS)],
             }
 
         retriever = EnsembleRetriever(
-            retrievers=self._model.vector_store.retrievers,
-            weights=[1.0] * len(self._model.vector_store.retrievers),
+            retrievers=self._model.retrievers,
+            weights=[1.0] * len(self._model.retrievers),
             id_key="chunk_id",
         )
         documents = retriever.invoke(state.task)[:5]

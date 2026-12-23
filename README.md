@@ -4,14 +4,14 @@ ScenarAIst создаёт структурированные сценарии д
 
 ## Состав проекта
 
-| Каталог | Назначение | Спецификация |
-| --- | --- | --- |
-| `app/agent/` | Backend, агент, конфигурация и поиск по документам | [SPECS.yaml](app/agent/SPECS.yaml) |
-| `app/ui/` | Пользовательский интерфейс | [SPECS.yaml](app/ui/SPECS.yaml) |
-| `app/src-tauri/` | Desktop-оболочка | [SPECS.yaml](app/src-tauri/SPECS.yaml) |
-| `config-examples/` | Примеры конфигурации backend | [SPECS.yaml](config-examples/SPECS.yaml) |
-| `diagrammy/` | Подмодуль с материалами базы знаний | — |
-| `actions.yaml` | Словарь стандартизированных действий | [SPECS.yaml](SPECS.yaml) |
+| Каталог            | Назначение                                         | Спецификация                             |
+| ------------------ | -------------------------------------------------- | ---------------------------------------- |
+| `app/agent/`       | Backend, агент, конфигурация и поиск по документам | [SPECS.yaml](app/agent/SPECS.yaml)       |
+| `app/ui/`          | Пользовательский интерфейс                         | [SPECS.yaml](app/ui/SPECS.yaml)          |
+| `app/src-tauri/`   | Desktop-оболочка                                   | [SPECS.yaml](app/src-tauri/SPECS.yaml)   |
+| `config-examples/` | Примеры конфигурации backend                       | [SPECS.yaml](config-examples/SPECS.yaml) |
+| `diagrammy/`       | Подмодуль с материалами базы знаний                | —                                        |
+| `actions.yaml`     | Словарь стандартизированных действий               | [SPECS.yaml](SPECS.yaml)                 |
 
 Корневая [SPECS.yaml](SPECS.yaml) описывает общие контракты и связи между частями проекта. Спецификации ведутся в формате code-first: они отражают фактическую реализацию и обновляются вместе с её публичными контрактами. Исходный код, конфигурационные схемы и тесты остаются источниками истины.
 
@@ -64,6 +64,7 @@ uv run pytest --cov=app.agent.src --cov-report=term-missing
 Для запуска desktop-приложения и сборки установщика используйте команды из [app/src-tauri/README.md](app/src-tauri/README.md).
 
 GitHub Actions:
+
 - `.github/workflows/ci.yml` проверяет Python-код, тесты, интерфейс и desktop-сборку.
 - `.github/workflows/release.yml` запускается для тегов `v*`, выполняет CI и публикует установщики для Linux и Windows.
 

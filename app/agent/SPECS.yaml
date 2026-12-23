@@ -130,7 +130,7 @@ agent:
       returns: None
       behavior: Собирает граф генерации и редактирования сценария.
     invoke:
-      signature: invoke(task: str, min_steps: int, instruct: str) -> str
+      signature: "invoke(task: str, min_steps: int, instruct: str) -> str"
       behavior:
         - Принимает текстовую задачу либо JSON, соответствующий AgentResponse.
         - Ограничивает min_steps снизу нулём.
@@ -184,7 +184,7 @@ tools:
   module: app/agent/src/tools.py
   builder:
     class: AgentToolsBuilder
-    constructor: actions: dict[str, str]
+    constructor: "actions: dict[str, str]"
     output: Атрибут tools со списком инструментов агента.
   schemas:
     DeleteStepToolSchema:
@@ -234,7 +234,7 @@ storage:
     qdrant: app/agent/src/storage/qdrant.py
   public_api:
     IVectorStorage:
-      constructor: db_path: Path, embedding_id: str
+      constructor: "db_path: Path, embedding_id: str"
       methods:
         set_collection: Индексирует или переиспользует коллекцию по конфигурации и списку файлов.
         as_retriever: Возвращает retriever-ы настроенных коллекций.

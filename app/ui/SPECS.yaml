@@ -83,7 +83,7 @@ components:
       - Для текстовых полей использует Markdown и таблицы GFM.
       - Если строка не соответствует ожидаемой форме JSON, отображает её как Markdown-текст.
     exported_helpers:
-      scrollResponseBy(element: HTMLDivElement | null, delta: number): void
+      scrollResponseBy(element: "HTMLDivElement | null, delta: number): void"
 
 backend_client:
   module: app/ui/hooks/useBackend.ts
@@ -142,9 +142,9 @@ localization:
 files:
   module: app/ui/services/scenarioFiles.ts
   public_api:
-    readLinesFromFile(file: File): Promise<string[]>
-    readScenario(file: File): Promise<string>
-    saveScenarioFile(contents: string, suggestedName: string): Promise<void>
+    - "readLinesFromFile(file: File): Promise<string[]>"
+    - "readScenario(file: File): Promise<string>"
+    - "saveScenarioFile(contents: string, suggestedName: string): Promise<void>"
   behavior:
     text:
       - Читает файл построчно.

@@ -46,6 +46,19 @@ def test_llm_invocation_budget_is_bounded() -> None:
     # pytest.raises checks the expected exception type.
 
 
+def test_embeddings_section_is_optional(tmp_path, monkeypatch) -> None:
+    # Arrange
+    (tmp_path / "config.yaml").write_text("completion:\n  provider: openai\n", encoding="utf-8")
+    (tmp_path / "actions.yaml").write_text("USE: \"Использовать\"\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    # Act
+    config = AppConfig.from_file()
+
+    # Assert
+    check.is_none(config.embeddings, "The embeddings section must be optional.")
+
+
 def test_fastapi_dependencies_are_not_http_parameters() -> None:
     # Arrange
     app = create_app(

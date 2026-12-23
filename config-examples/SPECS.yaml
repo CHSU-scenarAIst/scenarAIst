@@ -1,0 +1,79 @@
+technology:
+  configuration_format: YAML
+
+project:
+  directory: config-examples/
+  target_name: config.yaml
+  loader: app/agent/src/config.py::AppConfig.from_file
+  working_directory: Текущий рабочий каталог процесса backend.
+
+examples:
+  config.gigachat.yaml:
+    purpose: GigaChat без поиска по документам.
+    completion:
+      provider: gigachat
+      api_key: Пользователь должен заменить демонстрационное значение.
+    embeddings: Отсутствует; поиск по документам выключен.
+  config.sentence-transformers.yaml:
+    purpose: GigaChat и локальные эмбеддинги.
+    completion:
+      provider: gigachat
+    embeddings:
+      provider: local
+      selection: provider опущен; используется значение local по умолчанию.
+      model: deepvk/USER2-small
+      device: cpu
+      collections:
+        - path: ./diagrammy/datasets/passports
+  config.openai.yaml:
+    purpose: OpenAI API для чата и эмбеддингов.
+    completion:
+      provider: openai
+      base_url: https://api.openai.com/v1
+      model: gpt-4o-mini
+    embeddings:
+      provider: openai
+      base_url: https://api.openai.com/v1
+      model: text-embedding-3-small
+      dim: 1536
+      collections:
+        - path: ./diagrammy/datasets/passports
+
+loader_contract:
+  required:
+    - completion
+  optional:
+    - backend
+    - embeddings
+  defaults:
+    backend:
+      host: 127.0.0.1
+      port: 8000
+      cors_origins: "*"
+      log_level: info
+    embeddings:
+      provider: local
+      model: deepvk/USER2-small
+      dim: 384
+      db_path: ./qdrant
+      batch_size: 4
+      timeout: 30
+  actions:
+    file: ./actions.yaml
+    config_key: actions_path
+    placement: Корневой ключ config.yaml.
+  paths:
+    resolution: Относительно текущего рабочего каталога backend.
+    collection_path: Каталог должен существовать до загрузки конфигурации.
+    diagrammy: Требуется инициализировать git submodule diagrammy.
+
+usage:
+  - Выбрать пример и скопировать его в текущий рабочий каталог backend под именем config.yaml.
+  - Заменить демонстрационные API-ключи действительными значениями.
+  - При использовании RAG инициализировать diagrammy и проверить наличие каталога коллекции.
+  - Запускать backend из каталога, относительно которого разрешаются config.yaml, actions.yaml и пути коллекций.
+
+notes:
+  - В примерах не задаётся backend, поэтому используются значения BackendConfig по умолчанию.
+  - config.gigachat.yaml не включает embeddings и не выполняет индексацию.
+  - В текущем release workflow не собирается отдельный исполняемый файл backend.

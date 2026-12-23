@@ -1,32 +1,36 @@
-# agent
+# Backend
+
+Backend запускается из корня репозитория. Требования к версии Python заданы в `pyproject.toml`.
+
+## Установка
+
+Установите `uv`, затем выполните:
 
 ```sh
-# Установить `uv`
-## wget
-wget -qO- https://astral.sh/uv/install.sh | sh
-## curl
-curl -LsSf https://astral.sh/uv/install.sh | sh
-## windows
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-###
-
-git clone https://github.com/CHSU-scenarAIst/scenarAIst && cd scenaraist
-rm -rf .venv
-uv sync
-scenaraist      # Запуск с логированием
-uv run -m src   # Запуск без логирования
+uv sync --locked --all-groups
 ```
+
+Перед запуском скопируйте один из файлов `config-examples/` в корень репозитория под именем `config.yaml` и укажите действительные API-ключи. По умолчанию словарь действий загружается из корневого `actions.yaml`.
+
+## Запуск
 
 ```sh
-rm -rf .venv
-uv sync --dev   # Install development dependencies
+uv run scenaraist
 ```
 
-| Command                      | Description             |
-| ---------------------------- | ----------------------- |
-| `ruff check --check`         | ...                     |
-| `ruff check --fix`           | Lint the codebase       |
-| `ruff format`                | Format the codebase     |
-| `mypy`                       | Type-check the codebase |
-| `pytest`                     | Run tests with coverage |
-| `uv tool install pre-commit` | ...                     |
+Команда запускает HTTP-сервер. По умолчанию backend принимает запросы на `127.0.0.1:8000`. Интерактивная документация API доступна по адресу `http://127.0.0.1:8000/docs`.
+
+## Проверки
+
+Все команды выполняются из корня репозитория:
+
+| Команда | Назначение |
+| --- | --- |
+| `uv run ruff check app/agent` | Проверка стиля и ошибок Python-кода |
+| `uv run mypy app/agent/src app/agent/tests` | Проверка типов |
+| `uv run pytest` | Запуск тестов |
+| `uv run pytest --cov=app.agent.src --cov-report=term-missing` | Тесты с отчётом покрытия |
+| `uv run pre-commit run --all-files` | Запуск всех pre-commit hooks |
+| `uv run ruff format app/agent` | Ручное форматирование Python-кода |
+
+Спецификация публичных контрактов backend и агента находится в [SPECS.yaml](SPECS.yaml).

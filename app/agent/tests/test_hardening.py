@@ -1,5 +1,6 @@
 """Regression tests for security and reliability guarantees."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
@@ -46,7 +47,7 @@ def test_llm_invocation_budget_is_bounded() -> None:
     # pytest.raises checks the expected exception type.
 
 
-def test_embeddings_section_is_optional(tmp_path, monkeypatch) -> None:
+def test_embeddings_section_is_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
     (tmp_path / "config.yaml").write_text("completion:\n  provider: openai\n", encoding="utf-8")
     (tmp_path / "actions.yaml").write_text("USE: \"Использовать\"\n", encoding="utf-8")

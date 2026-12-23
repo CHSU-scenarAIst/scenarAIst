@@ -24,6 +24,8 @@ npm run desktop:build
 
 Команды запускаются из корня репозитория. Оболочка самостоятельно запускает dev server или собирает frontend, но не запускает backend. Перед генерацией сценариев backend должен быть отдельно запущен командой `npm run back` или `uv run scenaraist`.
 
+Иконки оболочки находятся в `icons/`: `icon.svg` — исходник, `icon.png` используется Tauri для окна и Linux, `icon.ico` — для Windows.
+
 Для Linux настроена цель DEB, для Windows — NSIS. Release workflow собирает Linux и Windows; macOS в текущую release matrix не входит. Portable-сборка отдельно не настроена.
 
 Спецификация desktop-оболочки и её сборки находится в [SPECS.yaml](SPECS.yaml).

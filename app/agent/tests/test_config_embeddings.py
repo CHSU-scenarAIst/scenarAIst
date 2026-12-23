@@ -25,7 +25,10 @@ def test_embeddings_config_defaults_to_local_provider() -> None:
 
     # Assert
     check.is_true(provider == Providers.LOCAL, "Провайдер эмбеддингов по умолчанию должен быть локальным.")
-    check.is_true(dimension == LOCAL_DEFAULT_DIMENSION, "Размерность локальных эмбеддингов по умолчанию должна быть 384.")
+    check.is_true(
+        dimension == LOCAL_DEFAULT_DIMENSION,
+        "Размерность локальных эмбеддингов по умолчанию должна быть 384.",
+    )
 
 
 def test_collections_without_provider_default_to_local_provider(tmp_path: Path) -> None:

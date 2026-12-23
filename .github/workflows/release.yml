@@ -76,6 +76,7 @@ jobs:
         with:
           workspaces: ./app/src-tauri -> target
           shared-key: tauri
+          add-job-id-key: false
           cache-on-failure: true
 
       - name: Install interface dependencies

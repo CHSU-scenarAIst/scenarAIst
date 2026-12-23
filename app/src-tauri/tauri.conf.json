@@ -27,7 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "icon": [],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
     "category": "Productivity",
     "shortDescription": "Интерфейс ScenarAIst для создания сценариев с помощью ИИ",
     "longDescription": "Desktop-интерфейс ScenarAIst. Backend запускается и обслуживается отдельно."

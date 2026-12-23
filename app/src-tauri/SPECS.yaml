@@ -38,6 +38,10 @@ frontend:
     - Интерфейс не ожидает успешного подключения к backend для создания окна.
 
 bundling:
+  icons:
+    source: app/src-tauri/icons/icon.svg
+    linux_and_runtime: app/src-tauri/icons/icon.png
+    windows: app/src-tauri/icons/icon.ico
   linux:
     config: app/src-tauri/tauri.linux.conf.json
     target: deb

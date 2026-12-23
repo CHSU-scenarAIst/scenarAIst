@@ -142,7 +142,7 @@ class IVectorStorage[T: VectorStore](ABC):
 
     def __config_hash(self, files: list[Path]) -> str:
         """Вычислить хеш конфигурации коллекции."""
-        folder_hash = self.__calculate_hash(self.__cfg.path, files)
+        folder_hash = self._calculate_hash(self.__cfg.path, files)
         folder_name = (
             f"{INDEX_FORMAT_VERSION}:{folder_hash}:{self.__cfg.chunk_size}:"
             f"{self.__cfg.chunk_overlap}:{self.__embedding_id}"
@@ -150,7 +150,7 @@ class IVectorStorage[T: VectorStore](ABC):
         return self.__hash(folder_name)
 
     @staticmethod
-    def __calculate_hash(path: Path, files: list[Path] | None = None) -> str:
+    def _calculate_hash(path: Path, files: list[Path] | None = None) -> str:
         """Вычислить хеш по относительным путям и содержимому файлов."""
         hasher = hashlib.sha256()
         for file_path in files or []:

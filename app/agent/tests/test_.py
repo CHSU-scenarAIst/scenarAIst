@@ -131,11 +131,11 @@ def test_folder_hash_detects_content_change(tmp_path: Path) -> None:
     # Arrange
     document = tmp_path / "doc.txt"
     document.write_text("исходный текст", encoding="utf-8")
-    hash_before = IVectorStorage.__calculate_hash(tmp_path)
+    hash_before = IVectorStorage._calculate_hash(tmp_path, [document])
 
     # Act
     document.write_text("новый текст!!", encoding="utf-8")
-    hash_after = IVectorStorage.__calculate_hash(tmp_path)
+    hash_after = IVectorStorage._calculate_hash(tmp_path, [document])
 
     # Assert
     check.is_true(hash_after != hash_before, "Хеш папки не изменился после изменения файла.")

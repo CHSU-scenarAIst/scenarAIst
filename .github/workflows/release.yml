@@ -70,7 +70,7 @@ jobs:
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: ./src-tauri -> target
+          workspaces: ./app/src-tauri -> target
 
       - name: Install interface dependencies
         run: npm ci
@@ -83,11 +83,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          projectPath: .
+          projectPath: app/src-tauri
           tauriScript: cargo tauri
           tagName: ${{ github.ref_name }}
           releaseName: ScenarAIst ${{ github.ref_name }}
-          releaseBody: Desktop application installers for Linux, Windows and macOS.
+          releaseBody: Desktop application installers for Linux and Windows.
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true

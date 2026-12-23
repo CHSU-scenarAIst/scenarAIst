@@ -14,7 +14,10 @@ DEFAULT_ACTIONS_PATH = Path("./actions.yaml")
 class AppConfig(BaseModel):
     backend: BackendConfig
     completion: CompletionConfig = Field(description="Конфигурация модели ИИ для ответов.")
-    embeddings: EmbeddingConfig | None = Field(description="Конфигурация модели ИИ эмбеддингов.")
+    embeddings: EmbeddingConfig | None = Field(
+        default=None,
+        description="Конфигурация модели ИИ эмбеддингов.",
+    )
     actions: dict[str, str] = Field(description="Список стандартизированных Действий персонала.")
 
     @classmethod
@@ -30,7 +33,8 @@ class AppConfig(BaseModel):
 
         completion = AppConfig.__validate_section(raw, "completion", CompletionConfig)
         backend = AppConfig.__validate_section(raw, "backend", BackendConfig, default=BackendConfig())
-        embeddings = AppConfig.__validate_section(raw, "embeddings", EmbeddingConfig)
+        raw_embeddings = raw.get("embeddings")
+        embeddings = EmbeddingConfig.model_validate(raw_embeddings) if raw_embeddings is not None else None
         actions_path = AppConfig.__resolve_actions_path(raw)
 
         return cls(

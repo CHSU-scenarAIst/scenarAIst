@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from langchain.messages import ToolMessage
-from langchain.tools import tool
+from langchain.tools import BaseTool, tool
 from langgraph.prebuilt import ToolRuntime  # noqa: TC002 # Runtime import for LangGraph tool argument injection.
 from langgraph.types import Command
 from pydantic import BaseModel, Field
@@ -18,7 +18,8 @@ LOGGER = logging.getLogger(__name__)
 class AgentToolsBuilder:
     """Сборщик инструментов для модели ИИ."""
 
-    def __init__(self, actions: dict[str, str]) -> None:
+    @staticmethod
+    def build(actions: dict[str, str]) -> list[BaseTool]:
         """Собрать инструменты."""
 
         ActionT = StrEnum("Action", actions)  # type: ignore[misc]  # noqa: N806
@@ -27,8 +28,7 @@ class AgentToolsBuilder:
         insert_step_tool = tool(name_or_callable=insert_step, args_schema=InsertStepsToolSchema[DynamicStep])
         update_step_tool = tool(name_or_callable=update_step, args_schema=UpdateStepsToolSchema[DynamicStep])
 
-        # * Инструменты модели ИИ.
-        self.tools = [
+        return [
             tool(get_scenario),
             tool(delete_step),
             insert_step_tool,

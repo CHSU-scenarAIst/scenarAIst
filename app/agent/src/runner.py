@@ -9,7 +9,6 @@ __version__ = version("scenaraist")
 import asyncio
 import contextlib
 import json
-import logging
 from typing import TYPE_CHECKING
 
 from starlette.concurrency import run_in_threadpool
@@ -23,14 +22,10 @@ if TYPE_CHECKING:
     from app.agent.src.config import AppConfig
 
 
-LOGGER = logging.getLogger(__name__)
-
-
 class AgentRunner:
     """Управление жизненным циклом агента и SSE-рассылкой статуса."""
 
     def __init__(self) -> None:
-        self._agent: ScenarAIstAgent | None = None
         self._current: dict[str, object] = {
             "status": "idle",
             "message": "Ожидание запуска.",
@@ -101,20 +96,16 @@ class AgentRunner:
 
             agent = ScenarAIstAgent(model=model, actions=cfg.actions)
             await run_in_threadpool(agent.build)
-
-            self._agent = agent
             app.state.agent = agent
 
             self.publish(
                 {
                     "status": "ready",
-                    "message": "Backend готов к работе.",
+                    "message": "Backend готов принимать запросы..",
                 }
             )
-            LOGGER.info("FastAPI backend готов принимать запросы.")
 
         except Exception as error:
-            LOGGER.exception("Не удалось запустить backend.")
             self.publish(
                 {
                     "status": "failed",

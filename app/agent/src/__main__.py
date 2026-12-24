@@ -45,9 +45,9 @@ def main() -> int:
     uvicorn.run(
         app,
         # factory=True,
-        host=cfg.backend.host,
-        port=cfg.backend.port,
-        log_level=cfg.backend.log_level,
+        host=cfg.host,
+        port=cfg.port,
+        log_level=cfg.log_level,
         # workers=1,
     )
     return 0
@@ -75,12 +75,12 @@ def create_app(cfg: AppConfig) -> FastAPI:
     )
     app.state.config = cfg
     app.state.runner = runner
-    # TODO зачем? Если планируется многопоточность?
+    # TODO зачем? А если планируется многопоточность?
     app.state.agent_lock = asyncio.Lock()
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cfg.backend.cors_origins_list,
+        allow_origins=cfg.cors_origins_list,
         allow_methods=["*"],
         allow_headers=["*"],
     )

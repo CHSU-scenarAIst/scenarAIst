@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable
-from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING, Protocol
 
 from langchain_gigachat import GigaChat
@@ -17,6 +16,7 @@ if TYPE_CHECKING:
     from langchain.embeddings import Embeddings
     from langchain_core.documents import Document
     from langchain_core.runnables import Runnable
+    from pydantic import DirectoryPath, FilePath
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +30,8 @@ class ScenarAIstModel:
 
     retrievers: list[Runnable[str, list[Document]]]
     chat: BaseChatModel
+    max_chat_invokes: int
+    system_prompt: str
 
     def __init__(
         self,
@@ -45,13 +47,13 @@ class ScenarAIstModel:
         self._on_progress = on_progress
 
         if embed_cfg is not None and embed_cfg.collections:
-            provider = embed_cfg.provider.value.strip().lower()
-            embed = EMBEDDING_FACTORIES[provider](embed_cfg)
+            prvdr = embed_cfg.provider.value.strip().lower()
+            embed = EMBEDDING_FACTORIES[prvdr](embed_cfg)
             dimension = len(embed.embed_query("ScenarAIst dimension check"))
             if dimension != embed_cfg.dim:
                 raise ValueError(f"Размерность '{embed_cfg.dim}', ожидалось {dimension}.")
 
-            embedding_id = "_".join((provider, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
+            embedding_id = "_".join((prvdr, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
 
             prepared = [(cfg, self.__list_files(cfg.path)) for cfg in embed_cfg.collections]
             total_files = sum(len(files) for _, files in prepared)
@@ -87,22 +89,22 @@ class ScenarAIstModel:
             self._on_progress(current, total, message)
 
     @staticmethod
-    def __list_files(path: Path) -> list[Path]:
+    def __list_files(path: DirectoryPath) -> list[FilePath]:
         """Вернуть все поддерживаемые файлы каталога в стабильном порядке."""
-        out: list[Path] = []
+        files: list[FilePath] = []
         for file_path in path.rglob("*"):
             if not file_path.is_file():
                 continue
-            if file_path.suffix.lower() not in ALLOWED_EXTS:
+            if file_path.suffix.casefold() not in ALLOWED_EXTS:
                 LOGGER.warning("Файл '%s' пропущен: не то расширение.", file_path)
                 continue
-            if (file_size := file_path.stat().st_size) > MAX_DOCUMENT_SIZE:
-                msg = "Файл '%s' пропущен: размер %d байт превышает лимит %d байт."
-                LOGGER.warning(msg, file_path, file_size, MAX_DOCUMENT_SIZE)
+            size = file_path.stat().st_size
+            if size > MAX_DOCUMENT_SIZE:
+                mes = "Файл '%s' пропущен: размер %d байт превышает лимит %d байт."
+                LOGGER.warning(mes, file_path, size, MAX_DOCUMENT_SIZE)
                 continue
-            out.append(file_path)
-
-        return sorted(out)
+            files.append(file_path)
+        return sorted(files)
 
 
 class ICreateChat(Protocol):

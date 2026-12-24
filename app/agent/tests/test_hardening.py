@@ -12,7 +12,6 @@ from pytest_check import check
 from app.agent.src.__main__ import create_app
 from app.agent.src.config import (
     AppConfig,
-    BackendConfig,
     CompletionConfig,
     EmbeddingConfig,
     Providers,
@@ -64,7 +63,6 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
     # Arrange
     app = create_app(
         AppConfig(
-            backend=BackendConfig(),
             completion=CompletionConfig(provider=Providers.OPENAI),
             embeddings=None,
             actions={},

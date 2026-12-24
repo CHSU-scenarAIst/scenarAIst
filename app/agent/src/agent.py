@@ -26,7 +26,7 @@ class ScenarAIstAgent:
         # * Модель ИИ Сценариста.
         self._model = model
         # * Инструменты модели ИИ.
-        self._tools = AgentToolsBuilder(actions=actions).tools
+        self._tools = AgentToolsBuilder.build(actions=actions)
         # * Агент-Сценарист.
         self._llm = self._model.chat.bind_tools(self._tools)
 
@@ -107,7 +107,7 @@ class ScenarAIstAgent:
         documents = retriever.invoke(state.task)[:5]
         sources = {
             index: {
-                "source": f"{doc.metadata.get('source_file', doc.metadata.get('source', '-'))}",
+                "source": f"{doc.metadata.get('source', '-')}",
                 "content": f"{doc.page_content}",
             }
             for index, doc in enumerate(documents, start=1)
@@ -119,14 +119,14 @@ class ScenarAIstAgent:
             }
 
         return {
-            "messages": [HumanMessage(f"<sources>\n{self._format_sources(sources)}\n</sources>")],
+            "messages": [HumanMessage(self._format_sources(sources))],
             "sources": sources,
         }
 
     @staticmethod
     def _format_sources(sources: dict[int, dict[str, str]]) -> str:
         return "\n".join(
-            f'<source id="{index}" file="{item["source"]}">\n{item["content"]}\n</source>'
+            f'<source file="{item["source"]}">\n{item["content"]}\n</source>'
             for index, item in sources.items()
         )
 

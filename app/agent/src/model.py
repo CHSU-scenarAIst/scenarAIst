@@ -40,6 +40,7 @@ class ScenarAIstModel:
         on_progress: ProgressCallback | None = None,
     ) -> None:
         """Собрать модель ИИ."""
+
         self.chat = CHAT_FACTORIES[chat_cfg.provider.strip().lower()](chat_cfg)
         self.system_prompt = chat_cfg.system_prompt
         self.max_chat_invokes = chat_cfg.max_chat_invokes
@@ -49,10 +50,6 @@ class ScenarAIstModel:
         if embed_cfg is not None and embed_cfg.collections:
             prvdr = embed_cfg.provider.value.strip().lower()
             embed = EMBEDDING_FACTORIES[prvdr](embed_cfg)
-            dimension = len(embed.embed_query("ScenarAIst dimension check"))
-            if dimension != embed_cfg.dim:
-                raise ValueError(f"Размерность '{embed_cfg.dim}', ожидалось {dimension}.")
-
             embedding_id = "_".join((prvdr, embed_cfg.base_url, embed_cfg.model, str(embed_cfg.dim)))
 
             prepared = [(cfg, self.__list_files(cfg.path)) for cfg in embed_cfg.collections]

@@ -8,7 +8,7 @@ from langchain.messages import ToolMessage
 from langchain.tools import BaseTool, tool
 from langgraph.prebuilt import ToolRuntime  # noqa: TC002 # Runtime import for LangGraph tool argument injection.
 from langgraph.types import Command
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.agent.src.state import AgentState, Step
 
@@ -40,28 +40,34 @@ class AgentToolsBuilder:
 
 
 class DeleteStepToolSchema(BaseModel):
-    id: str = Field(description="ID шага, который нужно удалить.")
+    id: str
+    """ID шага, который нужно удалить."""
 
 
 class InsertStepToolSchema[StepT: Step[Any]](BaseModel):
-    step_after_id: str | None = Field(
-        default=None,
-        description="ID шага, после которого нужно вставить новый Шаг, или None для вставки в конец.",
-    )
-    step: StepT = Field(description="Новый Шаг для вставки.")
+    step_after_id: str | None = None
+    """ID шага, после которого нужно вставить новый Шаг, или None для вставки в конец."""
+
+    step: StepT
+    """Новый Шаг для вставки."""
 
 
 class InsertStepsToolSchema[StepT: Step[Any]](BaseModel):
-    steps: list[InsertStepToolSchema[StepT]] = Field(description="Список Шагов для вставки.")
+    steps: list[InsertStepToolSchema[StepT]]
+    """Список Шагов для вставки."""
 
 
 class UpdateStepToolSchema[StepT: Step[Any]](BaseModel):
-    id: str = Field(description="ID шага, который нужно обновить.")
-    new_step: StepT = Field(description="Обновлённый Шаг.")
+    id: str
+    """ID шага, который нужно обновить."""
+
+    new_step: StepT
+    """Обновлённый Шаг."""
 
 
 class UpdateStepsToolSchema[StepT: Step[Any]](BaseModel):
-    steps: list[UpdateStepToolSchema[StepT]] = Field(description="Список Шагов для обновления.")
+    steps: list[UpdateStepToolSchema[StepT]]
+    """Список Шагов для обновления."""
 
 
 LOG_PATTERN = "[%s] -- %s"

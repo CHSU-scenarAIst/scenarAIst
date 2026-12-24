@@ -1,5 +1,6 @@
 """Структура Сценария и схемы ответа модели ИИ."""
 
+import json
 import operator
 import uuid
 from typing import Annotated, Any
@@ -7,38 +8,43 @@ from typing import Annotated, Any
 from langchain.messages import AnyMessage  # noqa: TC002 # AnyMessage must remain a runtime import.
 from langgraph.graph import add_messages
 from langgraph.managed import RemainingSteps  # noqa: TC002
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, TypeAdapter, field_validator
 
 
 class AgentState(BaseModel):
     """СостояниеАгента. База данных состояния модели ИИ."""
 
-    messages: Annotated[list[AnyMessage], add_messages] = Field(
-        default_factory=list,
-        description="История общения с моделью ИИ.",
-    )
-    task: str = Field(description="Исходный запрос к модели ИИ.")
-    answer: str = Field(description="Сообщение от модели ИИ.")
-    steps: list[Step[str]] = Field(default_factory=list, description="Массив Шагов Сценария.")
-    sources: dict[int, dict[str, str]] = Field(default_factory=dict, description="Источники данных.")
-    min_steps: int = Field(description="Минимальное число шагов в Сценарии.")
-    invokes_count: Annotated[int, operator.add] = Field(default=0, description="Число вызовов модели ИИ.")
-    # ! [AI Note] Не_добавлять_в / удалить_из документации `remaining_steps`, `model_config`
-    remaining_steps: RemainingSteps = Field(default=25, description="Максимальное число вызовов модели ИИ.")
-    # ? Нужен ли
-    model_config = ConfigDict(validate_assignment=True, validate_default=True)
+    messages: Annotated[list[AnyMessage], add_messages] = Field(default_factory=list)
+    """История общения с моделью ИИ."""
+
+    task: str
+    """Исходный запрос к модели ИИ."""
+
+    answer: str
+    """Сообщение от модели ИИ."""
+
+    steps: list[Step[str]] = []
+    """Массив Шагов Сценария."""
+
+    sources: dict[int, dict[str, str]] = {}
+    """Источники данных."""
+
+    min_steps: int
+    """Минимальное число шагов в Сценарии."""
+
+    invokes_count: Annotated[int, operator.add] = 0
+    """Число вызовов модели ИИ."""
 
     @classmethod
     def from_back_request(cls, task: str, instruct: str, min_steps: int) -> AgentState:
         """Создать из существующего Сценария."""
-        raw = AgentResponse.model_validate_json(task)
-        steps = [Step[str].model_validate(s.model_dump(exclude={"order"})) for s in raw.steps]
-        return cls(
+        raw = TypeAdapter(dict[str, Any]).validate_json(task)
+        raw.update(
             task=instruct,
-            answer="Передан пустой Сценарий." if not steps else "",
-            steps=steps,
+            answer="Передан пустой Сценарий." if not raw.get("steps") else "",
             min_steps=min_steps,
         )
+        return cls.model_validate(raw)
 
     @classmethod
     def from_task(cls, task: str, min_steps: int) -> AgentState:
@@ -55,21 +61,21 @@ class AgentState(BaseModel):
 
     def serialize(self) -> str:
         """Вернуть Сценарий с порядковыми номерами Шагов."""
-        steps = [
-            AgentResponseStep(**s.model_dump(), order=i)
-            for i, s in enumerate(
-                self.steps,
-                start=1,
-            )
+        """Сценарий. Структура итогового Сценария."""
+        data = self.model_dump(
+            mode="json",
+            include={"task", "answer", "sources"},
+        )
+        data["steps"] = [
+            step.model_dump(mode="json") | {"order": i} for i, step in enumerate(self.steps, start=1)
         ]
-        return AgentResponse(
-            task=self.task,
-            answer=self.answer,
-            sources=self.sources,
-            steps=steps,
-        ).model_dump_json(indent=2)
+        return json.dumps(data, ensure_ascii=False, indent=2)
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    model_config = ConfigDict(validate_assignment=True, validate_default=True)
+
+    remaining_steps: RemainingSteps = 25
+    """Максимальное число вызовов модели ИИ."""
 
     @field_validator("min_steps")
     @classmethod
@@ -93,25 +99,18 @@ class AgentState(BaseModel):
 class Step[ActionT: str](BaseModel):
     """ШагСценария. Атомарная единица Сценария."""
 
-    id: str = Field(default_factory=lambda: uuid.uuid4().hex, description="Уникальный идентификатор Шага.")
-    actor: str = Field(description="Название/UID персонала.")
-    target: str = Field(description="Название/UID составной части целевого объекта.")
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    """Уникальный идентификатор Шага."""
+
+    actor: str
+    """Название/UID персонала."""
+
+    target: str
+    """Название/UID составной части целевого объекта."""
+
     # ! [AI Note] В документации тип `ActionT` заменяется на `str`.
-    action: ActionT = Field(description="Стандартное поведение сотрудника над целевым объектом.")
+    action: ActionT
+    """Стандартное поведение сотрудника над целевым объектом."""
+
     # ? предусловие
     # ? постусловие
-
-
-class AgentResponse(BaseModel):
-    """Сценарий. Структура итогового Сценария."""
-
-    task: str
-    answer: str
-    sources: dict[int, dict[str, str]]
-    steps: list[AgentResponseStep]
-
-
-class AgentResponseStep(Step[str]):
-    """Шаг для контракта API с явным полем order."""
-
-    order: int

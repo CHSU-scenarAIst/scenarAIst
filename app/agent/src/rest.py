@@ -3,23 +3,25 @@
 """
 
 import asyncio
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
-from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.agent.src.deps import AgentDep, RunnerDep  # noqa: TC001
+from app.agent.src.schemas import CreateScenarioRequest  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 
+DEV_REDIRECTS = APIRouter()
 BACKEND = APIRouter()
 
 
-@BACKEND.get("", include_in_schema=False)
+@DEV_REDIRECTS.get("/", include_in_schema=False)
+@DEV_REDIRECTS.get("/api", include_in_schema=False)
 async def redirect_to_docs() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
@@ -86,20 +88,3 @@ async def generate_scenario(
             min_steps=create_request.min_steps,
             instruct=create_request.instruct,
         )
-
-
-class CreateScenarioRequest(BaseModel):
-    """Параметры генерации Сценария."""
-
-    task: str = Field(min_length=1, description="Исходный запрос к модели ИИ.")
-    min_steps: int = Field(default=-1, description="Минимальное число шагов в Сценарии.")
-    instruct: str = Field(default="", description="Дополнительные инструкции генерации.")
-
-
-# TODO зачем он?
-class ProgressEvent(BaseModel):
-    """Событие статуса инициализации бэкенда (SSE)."""
-
-    status: Literal["idle", "starting", "ready", "failed"] = Field(description="Текущий статус backend.")
-    message: str = Field(description="Сообщение для отображения клиенту.")
-    error: str | None = Field(default=None, description="Текст ошибки при status=failed.")

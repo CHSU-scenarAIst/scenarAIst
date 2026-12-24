@@ -2,6 +2,7 @@
 Command-line entry point for the ScenarAIst FastAPI backend.
 """
 
+import argparse
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -14,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent.src.config import AppConfig
 from app.agent.src.deps import require_api_key
-from app.agent.src.rest import BACKEND, SCENARIOS
+from app.agent.src.rest import BACKEND, DEV_REDIRECTS, SCENARIOS
 from app.agent.src.runner import AgentRunner
 
 if TYPE_CHECKING:
@@ -26,6 +27,10 @@ __version__ = version("scenaraist")
 
 def main() -> int:
     """Запуск приложения."""
+    parser = argparse.ArgumentParser(prog="scenaraist")
+    parser.add_argument("--dev", action="store_true", help="Режим разработки.")
+    args = parser.parse_args()
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -40,7 +45,7 @@ def main() -> int:
         LOGGER.exception("Критическая ошибка загрузки конфигурации.")
         return -1
 
-    app = create_app(cfg)
+    app = create_app(cfg, dev=args.dev)
 
     uvicorn.run(
         app,
@@ -53,7 +58,7 @@ def main() -> int:
     return 0
 
 
-def create_app(cfg: AppConfig) -> FastAPI:
+def create_app(cfg: AppConfig, *, dev: bool = False) -> FastAPI:
     """Создать ASGI-приложение и связать его компоненты."""
     runner = AgentRunner()
 
@@ -85,6 +90,8 @@ def create_app(cfg: AppConfig) -> FastAPI:
         allow_headers=["*"],
     )
 
+    if dev:
+        app.include_router(DEV_REDIRECTS)
     api_router = APIRouter(dependencies=[require_api_key])
     api_router.include_router(BACKEND, prefix="/api", tags=["backend"])
     api_router.include_router(SCENARIOS, prefix="/api/scenarios", tags=["scenarios"])

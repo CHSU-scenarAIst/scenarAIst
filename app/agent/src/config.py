@@ -10,7 +10,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, DirectoryPath, Field, SecretStr, model_validator
 
 
-# ! [AI Note] Не_добавлять_в / удалить_из документации `__load_actions`
+# ! [AI Note] Не_добавлять_в / удалить_из документации `_load_actions`
 def _load_actions(data: dict[str, Any]) -> Any:
     with Path(data["actions_path"]).open(encoding="utf-8") as stream:
         return yaml.safe_load(stream)

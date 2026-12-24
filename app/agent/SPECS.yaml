@@ -93,6 +93,16 @@ http_api:
       - Создание модели и сборка графа выполняются вне event loop.
       - При завершении приложения задача инициализации отменяется.
       - Запросы генерации сериализуются блокировкой приложения.
+  development_mode:
+    flag: --dev у команды scenaraist.
+    redirects:
+      - method: GET
+        path: /
+        response: Временная переадресация 307 на /docs.
+      - method: GET
+        path: /api
+        response: Временная переадресация 307 на /docs.
+    behavior: Без флага --dev переадресации не регистрируются.
   endpoints:
     - method: GET
       path: /api/health

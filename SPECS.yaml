@@ -90,7 +90,7 @@ tooling:
     install: npm ci
     scripts:
       dev: npm run dev
-      backend: npm run back
+      backend: npm run back (запускает backend с флагом --dev)
       typecheck: npm run typecheck
       build: npm run build
       desktop_dev: npm run desktop:dev

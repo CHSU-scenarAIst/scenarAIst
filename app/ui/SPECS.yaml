@@ -14,6 +14,7 @@ project:
   project_manifest: package.json
   package_manager: npm
   lockfile: package-lock.json
+  readme: Документация frontend использует только существующие npm scripts.
 
 components:
   App:
@@ -65,6 +66,10 @@ components:
       queryCount: number
     behavior:
       - Отображает текущий режим и общее количество записей очереди.
+    contract:
+      - Строка статуса показывает режим, число непустых задач и текст выполняемой задачи.
+      - При выходе текста за экран он сокращается с помощью "..." (у текущей реализации overflow-hidden и whitespace-nowrap без троеточия).
+      - Текущая реализация отображает только режим и общее число записей очереди, включая пустые (см. implementation_gaps).
   UserQueries:
     module: app/ui/components/UserQueries.tsx
     public_props:
@@ -164,6 +169,9 @@ localization:
   hook: useI18n
   default_language: ru
   behavior: Оба словаря должны предоставлять один и тот же набор ключей (сейчас 47 общих ключей).
+  language_isolation:
+    requirement: Компоненты и страницы не знают о текущем языке интерфейса и используют только ключи/теги текста из общего механизма локализации.
+    status: Не выполнено полностью; см. implementation_gaps.
 
 files:
   module: app/ui/services/scenarioFiles.ts
@@ -205,7 +213,20 @@ build:
   requirements:
     node: package.json engines.node (>=22.12.0)
 
+connection_requirements:
+  - При потере подключения к backend окно подключения показывается снова.
+  - Состояние реализует текущий startup_flow и retry_policy; после статуса ready SSE закрывается, восстановление потери связи не реализовано (см. implementation_gaps).
+
+secrets:
+  - name: TAURI_ENV_PLATFORM
+    where: app/ui/hooks/useBackend.ts
+    purpose: Признак запуска внутри Tauri; включает обращение к http://127.0.0.1:8000.
+    note: Автоматически задаётся Tauri при сборке frontend.
+
 implementation_gaps:
   - После первого статуса ready клиент закрывает SSE-подключение и прекращает проверку health; потеря связи с backend после успешного старта не возвращает окно подключения.
-  - StatusBar отображает число всех записей очереди, включая пустые, и не показывает текст текущей выполняемой задачи.
+  - StatusBar отображает число всех записей очереди, включая пустые, и не показывает текст текущей выполняемой задачи; троеточие при переполнении не реализовано.
+  - Компоненты и страницы используют строковые литералы вместо ключей локализации: App.tsx, UserQueries.tsx, root.tsx, routes/home.tsx содержат захардкоженные русские строки.
   - В package.json отсутствуют скрипты dev, typecheck и build, на которые ссылаются .github/workflows/ci.yml и app/src-tauri/tauri.conf.json; используются front, front:check и front:build.
+  - app/ui/Dockerfile ссылается на отсутствующий app/ui/nginx.conf.
+  - app/ui/public/favicon.ico не подключён через Links или manifest.

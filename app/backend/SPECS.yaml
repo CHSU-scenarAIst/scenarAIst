@@ -13,6 +13,7 @@ project:
   package_manifest: app/backend/pyproject.toml
   dependency_manager: uv
   lockfile: app/backend/uv.lock
+  readme: README backend описывает фактические команды запуска через uv.
 
 configuration:
   AppConfig:
@@ -88,6 +89,13 @@ http_api:
   module: app/backend/src/api/rest.py
   application_factory: app/backend/src/__main__.py::create_app
   application_factory_signature: "create_app(cfg: AppConfig, *, dev: bool = False) -> FastAPI"
+  public_routes:
+    - GET /api/health
+    - GET /api/events
+    - POST /api/retry
+    - POST /api/scenarios/generate
+    - GET /docs (OpenAPI/Swagger UI)
+    - GET /openapi.json (схема OpenAPI)
   lifecycle:
     module: app/backend/src/api/runner.py
     behavior:
@@ -128,17 +136,24 @@ http_api:
         task: str, обязательная; ограничения min_length в схеме нет, пробелы обрезаются в обработчике
         min_steps: int, по умолчанию -1
         instruct: str, по умолчанию ""
+      required_task: "Публичный контракт: поле task обязательно и непусто после обрезки пробелов; текущая схема CreateScenarioRequest проверяет только наличие строки."
       response: JSON-строка с сериализованным сценарием.
       behavior:
         - Обработчик передаёт задачу в agent.invoke в threadpool под app.state.agent_lock.
         - Пустая после обрезки задача приводит к ValueError и ошибке 500.
       errors:
-        - 422 при ошибке валидации запроса.
+        - 422 при ошибке валидации запроса (отсутствие task или min_steps не int).
         - 401 при заданном admin_api_key и неверном X-API-Key.
-        - До завершения инициализации зависимость _get_agent обращается к отсутствующему app.state.agent (см. implementation_gaps).
+        - 500 при пустом после обрезки task (ValueError не преобразуется в 4xx).
+        - До завершения инициализации зависимость _get_agent обращается к отсутствующему app.state.agent и возвращает 500 вместо 503 (см. implementation_gaps).
+      frontend_error_handling: 'app/ui/hooks/useBackend.ts::createOne при !response.ok бросает Error с текстом ответа или "Ошибка backend: HTTP <status>"; это сообщение попадает в ответ интерфейса как текст ошибки.'
   openapi:
     path: /docs
-    behavior: Документация генерируется из HTTP-маршрутов и моделей Pydantic.
+    schema_path: /openapi.json
+    behavior:
+      - Документация генерируется из HTTP-маршрутов и моделей Pydantic.
+      - Требование: OpenAPI доступна и описывает все публичные HTTP-ручки, их схемы запросов и ответов.
+      - Текущее состояние: ответы /api/health, /api/retry, /api/events и /api/scenarios/generate не имеют явных response_model, поэтому схемы ответов в OpenAPI отсутствуют; ошибки 401/422/500/503 не перечислены в responses.
 
 agent:
   module: app/backend/src/agent/agent.py
@@ -314,6 +329,16 @@ storage:
       - При отсутствии retriever-ов агент получает статус NOT_CONFIGURED.
       - При отсутствии документов агент получает статус NO_RELEVANT_DOCUMENTS.
 
+environment:
+  - name: UNSTRUCTURED_DISABLE_NOTICE
+    value: "1"
+    where: uv run
+    purpose: Отключает уведомление Unstructured при запуске backend.
+
+packaging:
+  requirement: При упаковке backend через PyInstaller используется режим onedir, а не onefile.
+  current_state: В репозитории нет конфигурации или сценария сборки PyInstaller (см. implementation_gaps).
+
 testing:
   framework: pytest
   directory: app/backend/tests/
@@ -322,6 +347,16 @@ testing:
     structure: AAA (Arrange, Act, Assert)
     assertions: Встроенный assert запрещён правилом Ruff S101; для проверок используется pytest-check и pytest.raises для ожидаемых исключений.
 
+code_hygiene:
+  requirement: В проекте нет неиспользуемых публичных функций и случайно оставленных устаревших реализаций.
+  current_state: Найдены неиспользуемые или закомментированные сущности (см. implementation_gaps).
+
+requirements:
+  - config-examples/*.yaml соответствуют актуальной схеме AppConfig и загружаются AppConfig.from_file.
+  - Пути коллекций указывают на существующие каталоги ./diagrammy/datasets/... после инициализации подмодуля diagrammy.
+  - completion.api_key (и embeddings.api_key при использовании удалённых эмбеддингов); в примерах используются демонстрационные значения.
+  - Секция completion обязательна; embeddings необязательна; секция backend отсутствует и не поддерживается.
+
 implementation_gaps:
   - UNSTRUCTURED_DISABLE_NOTICE=1 задаётся только скриптом npm run back; при прямом запуске scenaraist и в тестах переменная не устанавливается.
   - AgentRunner передаёт on_progress=None, поэтому детальный ход индексации не передаётся интерфейсу через SSE.
@@ -329,3 +364,8 @@ implementation_gaps:
   - CompletionConfig и EmbeddingConfig принимают провайдера local/gigachat из общего enum, но соответствующие фабрики отсутствуют, что приводит к KeyError при создании модели.
   - Проверка X-API-Key пропускается, пока app.state.admin_api_key не задан; create_app сейчас не задаёт это состояние.
   - При запросе генерации до инициализации runner ещё не устанавливает app.state.agent; зависимость _get_agent обращается к отсутствующему атрибуту и может вернуть 500 вместо ожидаемого 503.
+  - CreateScenarioRequest не проверяет непустоту task: пустая строка после strip приводит к ValueError и 500 вместо 4xx.
+  - OpenAPI не содержит response_model для HTTP-ручек и кодов ошибок 401/422/500/503; схемы запросов и ответов описаны не полностью.
+  - Нет конфигурации PyInstaller; требование сборки onedir не реализовано.
+  - Неиспользуемые публичные сущности: ProgressEvent в app/backend/src/api/schemas.py не используется; в app/backend/src/storage/base.py закомментирован метод close с пометкой "TODO не используется"; в app/backend/src/api/deps.py закомментированы _get_config/ConfigDep.
+  - Тест FastAPI-зависимостей покрывает отсутствие HTTP-параметров, но не проверяет наличие response-схем в OpenAPI.

@@ -8,7 +8,11 @@ project:
       - конфигурационные схемы
       - тесты
     rule: Спецификация описывает подтверждённое поведение текущей реализации, а не задаёт направление переписывания кода.
-    update: При изменении публичного контракта обновляется SPECS.yaml соответствующего проекта.
+    provider_prerequisites: Для провайдера OpenAI Chat/Embeddings и GigaChat требуются соответствующие API-ключи и base_url; примеры в config-examples содержат демонстрационные значения.
+    update: При изменении публичного API обновляется соответствующий раздел SPECS.yaml.
+    api_verification: Перед описанием API проверяются его сигнатура, входные и выходные данные, ошибки и точки интеграции с исходным кодом.
+    technologies: Технологии реализации указываются один раз, в секции technology в начале каждого модульного SPECS.yaml; README содержит краткую сводку, комментарии кода технологии не перечисляют.
+    readme: Команды в README существуют в package.json или другом явно указанном инструменте запуска.
     dependency_graph: Не ведётся.
 
 specifications:
@@ -103,8 +107,8 @@ tooling:
   ci:
     workflow: .github/workflows/ci.yml
     checks:
-      pre-commit: линтеры, статические анализаторы и тесты
-      frontend: сборка
+      backend: pre-commit с линтерами, статическими анализаторами и тестами с покрытием
+      frontend: проверка типов и сборка
       desktop: сборка без bundling
   release:
     workflow: .github/workflows/release.yml
@@ -114,9 +118,24 @@ tooling:
       - Ubuntu
       - Windows
 
+environment:
+  secrets:
+    - name: GITHUB_TOKEN
+      where: .github/workflows/release.yml
+      purpose: Публикация артефактов GitHub Release через tauri-action.
+  documentation:
+    requirement: Перечень обязательных секретов и переменных окружения задокументирован.
+    current_state: README не перечисляет переменные окружения в одном месте (см. implementation_gaps).
+
 implementation_gaps:
-  - В package.json отсутствуют скрипты dev, typecheck и build, на которые ссылаются .github/workflows/ci.yml и app/src-tauri/tauri.conf.json; фактические скрипты называются front, front:check и front:build.
-  - .github/workflows/ci.yml выполняет uv sync и обращается к pyproject.toml и uv.lock в корне репозитория, хотя эти файлы находятся в app/backend/.
+  - .github/workflows/ci.yml в job python-checks выполняет uv sync и обращается к pyproject.toml и uv.lock в корне репозитория, хотя эти файлы находятся в app/backend/.
+  - .github/workflows/ci.yml в jobs interface-checks и desktop-build вызывает npm run typecheck и npm run build, которых нет в package.json; фактические скрипты — front:check и front:build.
+  - app/src-tauri/tauri.conf.json вызывает npm run dev и npm run build, которых нет в package.json; фактические скрипты — front и front:build.
+  - В package.json скрипт front:format содержит значение "TODO".
+  - .pre-commit-config.yaml запускает npm run back:check и npm run front:check, но не запускает pre-commit для Python-файлов отдельно от этих скриптов; ruff format в CI и pre-commit не входит.
+  - README не содержит единого перечня обязательных секретов и переменных окружения (GITHUB_TOKEN, UNSTRUCTURED_DISABLE_NOTICE, TAURI_ENV_PLATFORM).
+  - app/ui/README.md ссылается на npm run dev, typecheck и build, которых нет в package.json; фактически доступны front, front:check и front:build.
+  - Комментарии в коде упоминают технологии реализации (FastAPI, React и т.п.), а README не содержит краткой сводки технологий.
 
 out_of_scope:
   - Desktop-оболочка не запускает и не завершает backend.

@@ -14,6 +14,10 @@ application:
     - Создаёт одно desktop-окно с frontend.
     - Не регистрирует собственные команды Tauri.
     - Не запускает backend и не управляет его жизненным циклом.
+  requirements:
+    backend_lifecycle: Backend запускается отдельным процессом и завершается при закрытии приложения.
+    window_independence: Запуск backend не блокирует создание окна приложения.
+    current_state: Требование lifecycle не реализовано; см. implementation_gaps.
   window:
     title: СценарИИст
     default_size:
@@ -51,12 +55,36 @@ bundling:
   windows:
     config: app/src-tauri/tauri.windows.conf.json
     target: nsis
+  portable:
+    requirement: Поддерживается portable-сборка приложения.
+    current_state: Portable-сборка явно не настроена (см. implementation_gaps).
   release_workflow:
     file: .github/workflows/release.yml
     matrix:
       - ubuntu-latest
       - windows-latest
     macos: Не включён в текущую release matrix.
+
+paths:
+  requirement: Все пути в конфигурациях, npm-командах, workflow и README указывают на существующие каталоги.
+  current_state: Часть путей ведёт на несуществующие каталоги или скрипты (см. implementation_gaps).
+  verified:
+    - app/src-tauri/Cargo.toml
+    - app/src-tauri/Cargo.lock
+    - app/src-tauri/tauri.conf.json
+    - app/src-tauri/tauri.linux.conf.json
+    - app/src-tauri/tauri.windows.conf.json
+    - app/src-tauri/src/main.rs
+    - app/src-tauri/build.rs
+    - app/src-tauri/icons/icon.svg
+    - app/src-tauri/icons/icon.png
+    - app/src-tauri/icons/icon.ico
+    - .github/workflows/ci.yml
+    - .github/workflows/release.yml
+
+repository_hygiene:
+  requirement: Нет файлов, на которые никто не ссылается и которые не нужны инструментам сборки.
+  current_state: Найдены файлы без ссылок (см. implementation_gaps).
 
 build:
   prerequisites:
@@ -72,3 +100,6 @@ implementation_gaps:
   - Portable-сборка явно не настроена.
   - Desktop-приложение не запускает backend и не завершает его при закрытии; запуск backend остаётся отдельной операцией.
   - tauri.conf.json вызывает npm run dev и npm run build, но в package.json сейчас есть только front и front:build; desktop-сборка из текущего состояния упадёт на beforeDevCommand/beforeBuildCommand.
+  - app/ui/Dockerfile ссылается на отсутствующий app/ui/nginx.conf; файл не используется ни одним workflow или скриптом.
+  - app/ui/public/favicon.ico не подключён через Links или manifest и не упоминается в приложении.
+  - app/src-tauri/README.md утверждает, что portable-сборка не настроена, что согласуется с реализацией, но требование portable-сборки не выполнено.

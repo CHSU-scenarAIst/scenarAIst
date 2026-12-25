@@ -15,24 +15,16 @@ repos:
 
   - repo: local
     hooks:
-      - id: ruff-check
-        name: Ruff lint
-        entry: uv run ruff check --force-exclude app/agent
-        language: system
-        types_or: [python, pyi]
-        pass_filenames: false
-        always_run: true
-
-      - id: mypy
-        name: Mypy
-        entry: uv run mypy app/agent/src app/agent/tests
+      - id: back-check
+        name: lint and format backend
+        entry: npm run back:check
         language: system
         pass_filenames: false
         always_run: true
 
-      - id: pytest
-        name: Pytest
-        entry: uv run pytest --strict-markers -ra --cov=app.agent.src --cov-report=term-missing --cov-report=xml -v
+      - id: front-check
+        name: lint and format frontend
+        entry: npm run front:check
         language: system
         pass_filenames: false
         always_run: true

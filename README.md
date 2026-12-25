@@ -43,10 +43,10 @@ Backend:
 npm run back
 ```
 
-Интерфейс в браузере:
+Интерфейс:
 
 ```sh
-npm run dev
+npm run front
 ```
 
 Адрес backend по умолчанию — `http://127.0.0.1:8000`.
@@ -56,9 +56,8 @@ npm run dev
 ## Проверки и сборка
 
 ```sh
-npm run typecheck
+pre-commit run --all-files
 npm run build
-uv run pre-commit run --all-files
 ```
 
 Для запуска desktop-приложения и сборки установщика используйте команды из [app/src-tauri/README.md](app/src-tauri/README.md).

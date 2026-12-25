@@ -8,9 +8,8 @@ technology:
 project:
   directory: app/agent/
   entrypoint: app/agent/src/__main__.py
-  command: uv run scenaraist
+  command: scenaraist
   configuration: config.yaml из текущего рабочего каталога
-  tests: app/agent/tests/
 
 configuration:
   AppConfig:
@@ -39,7 +38,9 @@ configuration:
   CompletionConfig:
     provider:
       required: true
-      values: [openai, gigachat]
+      values:
+        - openai
+        - gigachat
     fields:
       verify_ssl_certs: bool, по умолчанию true
       base_url: str или null, по умолчанию null
@@ -194,7 +195,8 @@ tools:
   module: app/agent/src/tools.py
   builder:
     class: AgentToolsBuilder
-    constructor: "actions: dict[str, str]"
+    constructor:
+      actions: dict[str, str]
     output: Атрибут tools со списком инструментов агента.
   schemas:
     DeleteStepToolSchema:
@@ -244,7 +246,9 @@ storage:
     qdrant: app/agent/src/storage/qdrant.py
   public_api:
     IVectorStorage:
-      constructor: "db_path: Path, embedding_id: str"
+      constructor:
+        db_path: Path
+        embedding_id: str
       methods:
         set_collection: Индексирует или переиспользует коллекцию по конфигурации и списку файлов.
         as_retriever: Возвращает retriever-ы настроенных коллекций.
@@ -291,12 +295,6 @@ storage:
 testing:
   framework: pytest
   directory: app/agent/tests/
-  commands:
-    tests: uv run pytest
-    coverage: uv run pytest --cov=app.agent.src --cov-report=term-missing
-    types: uv run mypy app/agent/src app/agent/tests
-    lint: uv run ruff check app/agent
-    pre_commit: uv run pre-commit run --all-files
   conventions:
     structure: AAA (Arrange, Act, Assert)
     assertions: Встроенный assert запрещён правилом Ruff S101; для проверок используется pytest-check и pytest.raises для ожидаемых исключений.

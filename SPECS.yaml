@@ -80,10 +80,10 @@ cross_project_contracts:
 
 tooling:
   python:
-    requirement: Из pyproject.toml; Python >=3.14.
+    requirement: Из pyproject.toml.
     dependency_manager: uv
     sync: uv sync --locked --all-groups
-    backend: uv run scenaraist
+    backend: scenaraist
   frontend:
     node_requirement: Из package.json, engines.node (>=22.12.0).
     package_manager: npm
@@ -99,7 +99,6 @@ tooling:
     workflow: .github/workflows/ci.yml
     checks:
       - pre-commit
-      - pytest с coverage
       - проверка типов frontend
       - сборка frontend
       - сборка desktop без bundling

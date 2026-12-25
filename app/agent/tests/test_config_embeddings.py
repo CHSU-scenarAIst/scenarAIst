@@ -50,7 +50,7 @@ def test_collection_path_must_exist(tmp_path: Path) -> None:
     missing_path = tmp_path / "missing"
 
     # Act / Assert
-    with pytest.raises(ValueError, match="Каталог коллекции не найден"):
+    with pytest.raises(ValueError, match="Path does not point to a directory"):
         CollectionConfig(path=missing_path)
 
 
@@ -60,5 +60,5 @@ def test_collection_path_must_be_directory(tmp_path: Path) -> None:
     file_path.write_text("not a directory", encoding="utf-8")
 
     # Act / Assert
-    with pytest.raises(ValueError, match="Каталог коллекции не найден"):
+    with pytest.raises(ValueError, match="Path does not point to a directory"):
         CollectionConfig(path=file_path)

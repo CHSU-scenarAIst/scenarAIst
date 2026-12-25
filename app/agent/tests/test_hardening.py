@@ -65,7 +65,7 @@ def test_fastapi_dependencies_are_not_http_parameters() -> None:
         AppConfig(
             completion=CompletionConfig(provider=Providers.OPENAI),
             embeddings=None,
-            actions={},
+            actions={"USE": "Использовать"},
         )
     )
 

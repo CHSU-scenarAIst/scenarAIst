@@ -37,8 +37,8 @@ node_modules
 .react-router
 
 # Tauri
-/src-tauri/target/
-/src-tauri/gen/schemas/
+/app/src-tauri/target/
+/app/src-tauri/gen/schemas/
 
 # СценарИИст
 config.yaml

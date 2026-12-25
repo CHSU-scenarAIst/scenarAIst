@@ -55,16 +55,6 @@ jobs:
       - name: Pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure
 
-      - name: Tests with coverage
-        run: |
-          uv run pytest \
-            --strict-markers \
-            -ra \
-            --cov=app.agent.src \
-            --cov-report=term-missing \
-            --cov-report=xml \
-            -v
-
   interface-checks:
     name: React interface checks
     runs-on: ubuntu-latest

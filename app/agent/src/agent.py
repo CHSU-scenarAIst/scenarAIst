@@ -146,7 +146,7 @@ class ScenarAIstAgent:
         }
 
     def _router_node(self, state: AgentState) -> str:
-        if state.remaining_steps <= 2:  # noqa: PLR2004
+        if state.remaining_steps <= 2:
             LOGGER.warning(LOG_ROUTING, f"Осталось шагов: {state.remaining_steps}", END)
             return END
 

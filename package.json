@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "cd app/ui && react-router build",
-    "typecheck": "cd app/ui && react-router typegen && tsc -p tsconfig.json",
-    "dev": "cd app/ui && react-router dev",
-    "back": "uv run scenaraist --dev",
+    "sync": "npm ci && uv sync",
+    "front": "cd app/ui && react-router dev",
+    "front:build": "cd app/ui && react-router build",
+    "front:check": "cd app/ui && react-router typegen && tsc -p tsconfig.json",
+    "back": "UNSTRUCTURED_DISABLE_NOTICE=1 scenaraist --dev",
+    "back:check": "",
     "desktop:dev": "cd app/src-tauri && cargo tauri dev",
     "desktop:build": "cd app/src-tauri && cargo tauri build"
   },

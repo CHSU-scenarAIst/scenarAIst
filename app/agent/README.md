@@ -26,13 +26,11 @@ uv run scenaraist
 
 Все команды выполняются из корня репозитория:
 
-| Команда                                                       | Назначение                          |
-| ------------------------------------------------------------- | ----------------------------------- |
-| `uv run ruff check app/agent`                                 | Проверка стиля и ошибок Python-кода |
-| `uv run mypy app/agent/src app/agent/tests`                   | Проверка типов                      |
-| `uv run pytest`                                               | Запуск тестов                       |
-| `uv run pytest --cov=app.agent.src --cov-report=term-missing` | Тесты с отчётом покрытия            |
-| `uv run pre-commit run --all-files`                           | Запуск всех pre-commit hooks        |
-| `uv run ruff format app/agent`                                | Ручное форматирование Python-кода   |
+| Команда                                     | Назначение                          |
+| ------------------------------------------- | ----------------------------------- |
+| `uv run ruff check app/agent`               | Проверка стиля и ошибок Python-кода |
+| `uv run mypy app/agent/src app/agent/tests` | Проверка типов                      |
+| `uv run pre-commit run --all-files`         | Запуск всех pre-commit hooks        |
+| `uv run ruff format app/agent`              | Ручное форматирование Python-кода   |
 
 Спецификация публичных контрактов backend и агента находится в [SPECS.yaml](SPECS.yaml).

@@ -20,9 +20,9 @@ examples:
       provider: gigachat
     embeddings:
       provider: local
-      selection: provider опущен; используется значение local по умолчанию.
-      model: deepvk/USER2-small
-      device: cpu
+      selection: provider опущен в файле; используется значение local по умолчанию.
+      model: В файле не задано; фабрика local использует deepvk/USER2-small.
+      device: Поле конфигурации отсутствует; фабрика фиксирует CPU.
       collections:
         - path: ./diagrammy/datasets/passports
   config.openai.yaml:
@@ -43,17 +43,24 @@ loader_contract:
   required:
     - completion
   optional:
-    - backend
     - embeddings
+  optional_root_keys:
+    - host
+    - port
+    - cors_origins
+    - log_level
+    - actions_path
+  note: Секции backend в текущей AppConfig нет; параметры backend задаются корневыми ключами.
   defaults:
-    backend:
+    root:
       host: 127.0.0.1
       port: 8000
       cors_origins: "*"
       log_level: info
+      actions_path: ./actions.yaml
     embeddings:
       provider: local
-      model: deepvk/USER2-small
+      model: "пустая строка (фабрика использует deepvk/USER2-small)"
       dim: 384
       db_path: ./qdrant
       batch_size: 4
@@ -62,9 +69,11 @@ loader_contract:
     file: ./actions.yaml
     config_key: actions_path
     placement: Корневой ключ config.yaml.
+    constraints: Файл должен содержать непустой словарь, ключи и значения должны быть строками.
   paths:
     resolution: Относительно текущего рабочего каталога backend.
-    collection_path: Каталог должен существовать до загрузки конфигурации.
+    collection_path: Каталог должен существовать до загрузки конфигурации (DirectoryPath).
+    embeddings_db_path: Если указан явно, каталог должен существовать; значение по умолчанию ./qdrant валидно даже при отсутствии каталога.
     diagrammy: Требуется инициализировать git submodule diagrammy.
 
 usage:
@@ -74,6 +83,6 @@ usage:
   - Запускать backend из каталога, относительно которого разрешаются config.yaml, actions.yaml и пути коллекций.
 
 notes:
-  - В примерах не задаётся backend, поэтому используются значения BackendConfig по умолчанию.
+  - В примерах не задаются корневые ключи backend, поэтому используются значения по умолчанию из AppConfig.
   - config.gigachat.yaml не включает embeddings и не выполняет индексацию.
   - В текущем release workflow не собирается отдельный исполняемый файл backend.

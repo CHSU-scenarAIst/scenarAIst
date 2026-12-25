@@ -10,37 +10,36 @@ project:
   entrypoint: app/backend/src/__main__.py
   command: scenaraist
   configuration: config.yaml из текущего рабочего каталога
+  package_manifest: app/backend/pyproject.toml
+  dependency_manager: uv
+  lockfile: app/backend/uv.lock
 
 configuration:
   AppConfig:
     module: app/backend/src/config.py
     public_api:
       from_file:
-        signature: AppConfig.from_file(path="config.yaml")
-        returns: AppConfig
+        signature: 'AppConfig.from_file(path="config.yaml") -> AppConfig'
         behavior:
-          - Читает YAML-файл.
-          - Проверяет обязательную секцию completion.
-          - Использует BackendConfig по умолчанию, если секция backend отсутствует.
-          - Не создаёт конфигурацию эмбеддингов, если embeddings отсутствует или равна null.
-          - Загружает actions из файла, указанного actions_path.
-    fields:
-      backend: BackendConfig
-      completion: CompletionConfig
-      embeddings: EmbeddingConfig или null
-      actions: dict[str, str], загружается из файла действий.
-  BackendConfig:
+          - Читает YAML-файл и валидирует его моделью Pydantic.
+          - Требует обязательную секцию completion.
+          - Использует EmbeddingConfig или null для необязательной секции embeddings.
+          - Загружает actions из файла, указанного корневым ключом actions_path (по умолчанию ./actions.yaml), на этапе валидации.
     fields:
       host: str, по умолчанию 127.0.0.1
       port: int, по умолчанию 8000, диапазон 1..65535
-      cors_origins: str, по умолчанию "*"
+      cors_origins: str, по умолчанию "*"; список origins формируется разбиением по запятой с удалением пустых значений
       log_level: str, по умолчанию info
+      completion: CompletionConfig
+      embeddings: EmbeddingConfig или null, по умолчанию null
+      actions_path: Path, по умолчанию ./actions.yaml
+      actions: dict[str, str], загружается из файла действий и исключается из сериализации
   CompletionConfig:
     provider:
       required: true
-      values:
-        - openai
-        - gigachat
+      values: "[openai, gigachat, local] (enum Providers)"
+      supported_by_factories: [openai, gigachat]
+      note: Значение local проходит валидацию enum, но отсутствует в CHAT_FACTORIES и приводит к KeyError при создании модели.
     fields:
       verify_ssl_certs: bool, по умолчанию true
       base_url: str или null, по умолчанию null
@@ -54,25 +53,26 @@ configuration:
   EmbeddingConfig:
     optional: true
     provider:
-      values: [openai, local]
+      values: "[openai, gigachat, local] (enum Providers)"
       default: local
+      supported_by_factories: [openai, local]
+      note: Значение gigachat проходит валидацию enum, но отсутствует в EMBEDDING_FACTORIES и приводит к KeyError при создании модели.
     fields:
       base_url: str, по умолчанию пустая строка
-      api_key: SecretStr
+      api_key: SecretStr, по умолчанию "api_key"
       model: str, по умолчанию пустая строка
       collections: list[CollectionConfig], по умолчанию пустой список
       verify_ssl_certs: bool, по умолчанию true
       dim: int, по умолчанию 384, минимум 1
-      db_path: Path, по умолчанию ./qdrant
+      db_path: "Path, по умолчанию ./qdrant; если указан явно, каталог должен существовать (DirectoryPath)"
       batch_size: int, по умолчанию 4, минимум 1
       timeout: int, по умолчанию 30 секунд
     behavior:
-      - При provider=local используется deepvk/USER2-small на CPU.
-      - Для поиска требуется непустой список collections.
-      - При отсутствии embeddings поиск по документам не настраивается.
+      - При provider=local используется deepvk/USER2-small (или указанный model) на CPU с truncate_dim=dim.
+      - Для индексации требуется непустой список collections; при пустом списке или отсутствии embeddings поиск по документам не настраивается.
   CollectionConfig:
     fields:
-      path: Path, обязательный существующий каталог
+      path: DirectoryPath, обязательный существующий каталог
       top_k: int, по умолчанию 3, минимум 1
       chunk_size: int, по умолчанию 512, минимум 64
       chunk_overlap: int, по умолчанию 64, минимум 32
@@ -82,56 +82,66 @@ configuration:
     default: ./actions.yaml
     path_source: Корневой ключ actions_path в config.yaml.
     resolution: Относительно текущего рабочего каталога процесса.
-    format: Непустой YAML-словарь; ключи и значения преобразуются в строки.
+    format: Непустой YAML-словарь; ключи и значения должны быть строками (Pydantic не приводит числа к строкам).
 
 http_api:
-  module: app/backend/src/rest.py
+  module: app/backend/src/api/rest.py
   application_factory: app/backend/src/__main__.py::create_app
+  application_factory_signature: "create_app(cfg: AppConfig, *, dev: bool = False) -> FastAPI"
   lifecycle:
-    module: app/backend/src/runner.py
+    module: app/backend/src/api/runner.py
     behavior:
       - После запуска HTTP-сервера инициализация модели и агента начинается в фоновой задаче.
       - Создание модели и сборка графа выполняются вне event loop.
       - При завершении приложения задача инициализации отменяется.
-      - Запросы генерации сериализуются блокировкой приложения.
+      - Запросы генерации сериализуются блокировкой приложения (app.state.agent_lock).
+      - CORS разрешает origins из cfg.cors_origins_list, методы и заголовки "*".
+  authentication:
+    dependency: app/backend/src/api/deps.py::require_api_key
+    header: X-API-Key
+    behavior: Если app.state.admin_api_key не задан, проверка пропускается; если задан и непуст, неверный или отсутствующий ключ возвращает 401.
   development_mode:
     flag: --dev у команды scenaraist.
     redirects:
       - method: GET
         path: /
-        response: Временная переадресация 307 на /docs.
+        response: Временная переадресация 307 на /docs (не включается в OpenAPI).
       - method: GET
         path: /api
-        response: Временная переадресация 307 на /docs.
+        response: Временная переадресация 307 на /docs (не включается в OpenAPI).
     behavior: Без флага --dev переадресации не регистрируются.
   endpoints:
     - method: GET
       path: /api/health
-      response: Состояние инициализации с полями status и message; при ошибке также error.
+      response: Текущее состояние runner с полями status и message; при ошибке также error.
     - method: GET
       path: /api/events
-      response: SSE-поток JSON-событий; keep-alive отправляется каждые 15 секунд.
+      response: SSE-поток JSON-событий; при подписке сразу отправляется текущее состояние, keep-alive в виде комментария отправляется каждые 15 секунд.
     - method: POST
       path: /api/retry
       response: Текущее состояние после запроса повторной инициализации.
-      behavior: Повторный запуск разрешён после ошибки; при starting или ready новый запуск не создаётся.
+      behavior: Новая инициализация запускается только если текущий статус не starting и не ready (то есть после failed или idle).
     - method: POST
       path: /api/scenarios/generate
       request_model: CreateScenarioRequest
       request_fields:
-        task: str, обязательная, min_length=1
+        task: str, обязательная; ограничения min_length в схеме нет, пробелы обрезаются в обработчике
         min_steps: int, по умолчанию -1
         instruct: str, по умолчанию ""
-      response: JSON-строка со сериализованным сценарием.
+      response: JSON-строка с сериализованным сценарием.
+      behavior:
+        - Обработчик передаёт задачу в agent.invoke в threadpool под app.state.agent_lock.
+        - Пустая после обрезки задача приводит к ValueError и ошибке 500.
       errors:
         - 422 при ошибке валидации запроса.
-        - До завершения инициализации доступность агента проверяется зависимостью; текущее поведение при отсутствии app.state.agent описано в implementation_gaps.
+        - 401 при заданном admin_api_key и неверном X-API-Key.
+        - До завершения инициализации зависимость _get_agent обращается к отсутствующему app.state.agent (см. implementation_gaps).
   openapi:
     path: /docs
     behavior: Документация генерируется из HTTP-маршрутов и моделей Pydantic.
 
 agent:
-  module: app/backend/src/agent.py
+  module: app/backend/src/agent/agent.py
   class: ScenarAIstAgent
   constructor:
     model: ScenarAIstModel
@@ -139,19 +149,23 @@ agent:
   public_methods:
     build:
       returns: None
-      behavior: Собирает граф генерации и редактирования сценария.
+      behavior:
+        - Собирает StateGraph с узлами retrieve_node и chat_node; при наличии инструментов добавляет tool_node.
+        - Граф: START -> retrieve_node -> chat_node; chat_node маршрутизируется в END, chat_node или tool_node; tool_node -> chat_node.
+        - Сохраняет скомпилированный граф в атрибуте agent.
     invoke:
       signature: "invoke(task: str, min_steps: int, instruct: str) -> str"
       behavior:
-        - Принимает текстовую задачу либо JSON, соответствующий AgentResponse.
-        - Ограничивает min_steps снизу нулём.
-        - Для обычной задачи передаёт instruct в контекст запроса.
-        - Для переданного сценария сохраняет исходные шаги и позволяет агенту редактировать их.
-        - Возвращает JSON-строку контракта AgentResponse.
+        - Очищает task от пробелов; пустая задача приводит к ValueError.
+        - Пытается разобрать task как сериализованный сценарий (AgentState.from_back_request).
+        - Если переданный сценарий не содержит шагов, сразу возвращает сериализованное состояние.
+        - Для текстовой задачи (или при ошибке разбора JSON) добавляет instruct в виде тега <instruct> и создаёт состояние через from_task.
+        - Формирует системное и человеческое сообщения, устанавливает remaining_steps = model.max_chat_invokes.
+        - Возвращает JSON-строку результата AgentState.serialize().
         - Ошибки выполнения графа преобразует в answer сериализованного ответа.
 
 state:
-  module: app/backend/src/state.py
+  module: app/backend/src/agent/state.py
   public_types:
     AgentState:
       fields:
@@ -159,20 +173,21 @@ state:
         task: str
         answer: str
         steps: list[Step[str]]
-        sources: dict[int, dict[str, str]]
+        sources: "dict[int, dict[str, str]] (в JSON ключи становятся строками)"
         min_steps: int, значение ограничивается снизу нулём
-        invokes_count: int
+        invokes_count: int, аддитивно обновляется узлами
+        remaining_steps: RemainingSteps, по умолчанию 25
       public_methods:
-        from_task: Создаёт начальное состояние из текста задачи и минимального числа шагов.
-        from_back_request: Создаёт состояние из сериализованного сценария.
-        find: Возвращает индекс шага по id или null.
+        from_task: "from_task(task, min_steps) -> AgentState; создаёт начальное состояние с пустым answer."
+        from_back_request: "from_back_request(task, instruct, min_steps) -> AgentState; разбирает JSON, заменяет task на instruct, при пустых steps задаёт answer 'Передан пустой Сценарий.', иначе пустую строку."
+        find: Возвращает индекс шага по id или None.
         count_steps: Возвращает количество уникальных непустых id в индексе шагов.
-        serialize: Возвращает JSON-строку с task, answer, sources и steps.
+        serialize: Возвращает JSON-строку с task, answer, sources и steps с полем order.
       behavior:
         - Индекс шагов перестраивается при создании состояния и присваивании нового списка steps.
         - Пустые id не включаются в индекс.
         - При дублирующихся id в индексе остаётся последняя позиция.
-        - В сериализованном ответе order начинается с 1.
+        - В сериализованном ответе order начинается с 1; поля messages, min_steps, invokes_count и remaining_steps не входят.
     Step:
       type: generic Step[ActionT], ActionT ограничен str
       fields:
@@ -180,42 +195,43 @@ state:
         actor: str
         target: str
         action: ActionT
-    AgentResponse:
-      fields:
-        task: str
-        answer: str
-        sources: dict[int, dict[str, str]]
-        steps: list[AgentResponseStep]
-    AgentResponseStep:
-      extends: Step[str]
-      fields:
-        order: int
+  response_contract:
+    producer: AgentState.serialize
+    fields: [task, answer, sources, steps]
+    step_fields: [id, actor, target, action, order]
+    note: Отдельных Pydantic-моделей AgentResponse и AgentResponseStep в текущей реализации нет.
 
 tools:
-  module: app/backend/src/tools.py
+  module: app/backend/src/agent/tools.py
   builder:
     class: AgentToolsBuilder
-    constructor:
-      actions: dict[str, str]
-    output: Атрибут tools со списком инструментов агента.
+    public_api: "build(actions: dict[str, str]) -> list[BaseTool] (staticmethod)"
+    behavior:
+      - Создаёт динамический StrEnum Action из переданного словаря действий и применяет его к шагу инструментов.
+      - Возвращает инструменты get_scenario, delete_step, insert_step, update_step.
   schemas:
     DeleteStepToolSchema:
       fields:
         id: str
+      usage: "Инструмент delete_step принимает список steps: list[DeleteStepToolSchema]."
     InsertStepToolSchema:
+      type: generic InsertStepToolSchema[StepT]
       fields:
         step_after_id: str или null, по умолчанию null
-        step: Step с динамическим enum действий
+        step: StepT с динамическим enum действий
     InsertStepsToolSchema:
+      type: generic InsertStepsToolSchema[StepT]
       fields:
-        steps: list[InsertStepToolSchema]
+        steps: list[InsertStepToolSchema[StepT]]
     UpdateStepToolSchema:
+      type: generic UpdateStepToolSchema[StepT]
       fields:
         id: str
-        new_step: Step с динамическим enum действий
+        new_step: StepT с динамическим enum действий
     UpdateStepsToolSchema:
+      type: generic UpdateStepsToolSchema[StepT]
       fields:
-        steps: list[UpdateStepToolSchema]
+        steps: list[UpdateStepToolSchema[StepT]]
   functions:
     get_scenario: Возвращает сериализованное состояние сценария в ToolMessage.
     delete_step: Удаляет список шагов; при отсутствии хотя бы одного id отменяет всю операцию.
@@ -223,7 +239,7 @@ tools:
     update_step: Обновляет шаги, сохраняя исходные id; при отсутствующем id отменяет всю операцию.
 
 model:
-  module: app/backend/src/model.py
+  module: app/backend/src/agent/model.py
   class: ScenarAIstModel
   constructor:
     chat_cfg: CompletionConfig
@@ -235,10 +251,12 @@ model:
     max_chat_invokes: int
     retrievers: list[Runnable[str, list[Document]]]
   behavior:
-    - Создаёт чат-модель в конструкторе.
-    - Настраивает векторное хранилище только при наличии embeddings и непустого collections.
-    - Проверяет фактическую размерность вектора до индексации.
-    - Создаёт retriever для каждой успешно подготовленной коллекции.
+    - Создаёт чат-модель в конструкторе через CHAT_FACTORIES (openai или gigachat).
+    - Настраивает QdrantStorage только при наличии embeddings и непустого collections.
+    - Рекурсивно собирает поддерживаемые файлы коллекции в отсортированном порядке, пропуская неподдерживаемые расширения и файлы больше 25 MiB.
+    - Формирует embedding_id из провайдера, base_url, model и dim.
+    - Индексирует коллекции и создаёт retriever-ы через storage.as_retriever().
+    - Сообщает о прогрессе через on_progress, если callback передан.
 
 storage:
   modules:
@@ -246,45 +264,49 @@ storage:
     qdrant: app/backend/src/storage/qdrant.py
   public_api:
     IVectorStorage:
+      type: "generic IVectorStorage[T: VectorStore], ABC"
       constructor:
         db_path: Path
         embedding_id: str
       methods:
-        set_collection: Индексирует или переиспользует коллекцию по конфигурации и списку файлов.
-        as_retriever: Возвращает retriever-ы настроенных коллекций.
+        set_collection: "set_collection(cfg: CollectionConfig, files: list[Path]) -> str | None; индексирует или переиспользует коллекцию."
+        as_retriever: "as_retriever() -> list[BaseRetriever]; возвращает retriever-ы с search_kwargs k=top_k для загруженных коллекций."
     QdrantStorage:
+      extends: IVectorStorage[QdrantVectorStore]
       constructor:
         db_path: Path
         embeddings: Embeddings
         dim: int
         embedding_id: str
+      behavior: Использует локальный QdrantClient (кэшируется по пути), коллекции с size=dim и distance=EUCLID.
   indexing:
     backend: Qdrant Local, без отдельного сервера и Docker.
     default_path: ./qdrant, относительно текущего рабочего каталога.
-    manifest: Соседний JSON-файл <имя-каталога>.index.json.
+    manifest: Соседний JSON-файл <имя-каталога>.index.json (версия 1, словарь collections).
     supported_extensions: [.txt, .docx, .pdf, .md, .csv, .xls, .xlsx]
     maximum_file_size: 25 MiB; файлы большего размера пропускаются.
+    loading: UnstructuredLoader; элементы файла склеиваются в один документ перед разбиением.
     chunking:
       implementation: RecursiveCharacterTextSplitter
       defaults:
         chunk_size: 512
         chunk_overlap: 64
-    metadata: [document_id, source_file, chunk_index, chunk_id]
+    metadata: [source, document_id, source_file, chunk_index, chunk_id]
     chunk_id:
-      algorithm: SHA-256 от абсолютного пути каталога, относительного пути файла и индекса фрагмента.
+      algorithm: SHA-256 от строки "<абсолютный путь каталога>:<относительный путь файла>:<индекс фрагмента>".
       stability: Стабилен при неизменных абсолютном пути каталога, имени файла и позиции фрагмента.
     index_hash:
       includes:
         - относительные пути и содержимое файлов
-        - версию формата индекса
+        - версию формата индекса (INDEX_FORMAT_VERSION = "2")
         - chunk_size и chunk_overlap
         - идентификатор конфигурации эмбеддингов
     update:
-      - Неизменившийся индекс переиспользуется.
+      - Неизменившийся индекс переиспользуется при совпадении хеша и наличии коллекции.
       - Новая коллекция создаётся до удаления прежней.
-      - При ошибке новой индексации прежняя запись манифеста и коллекция сохраняются.
+      - При ошибке добавления документов новая коллекция удаляется, запись манифеста не обновляется, прежняя коллекция сохраняется.
   retrieval:
-    module: app/backend/src/agent.py
+    module: app/backend/src/agent/agent.py
     behavior:
       - Используется EnsembleRetriever с id_key=chunk_id и равными весами.
       - В контекст передаётся не более пяти документов.
@@ -295,13 +317,15 @@ storage:
 testing:
   framework: pytest
   directory: app/backend/tests/
+  configuration: app/backend/pyproject.toml (pytest addopts включают строгие маркеры, отчёт и покрытие src)
   conventions:
     structure: AAA (Arrange, Act, Assert)
     assertions: Встроенный assert запрещён правилом Ruff S101; для проверок используется pytest-check и pytest.raises для ожидаемых исключений.
 
 implementation_gaps:
-  - UNSTRUCTURED_DISABLE_NOTICE=1 не устанавливается до импорта библиотек обработки документов.
+  - UNSTRUCTURED_DISABLE_NOTICE=1 задаётся только скриптом npm run back; при прямом запуске scenaraist и в тестах переменная не устанавливается.
   - AgentRunner передаёт on_progress=None, поэтому детальный ход индексации не передаётся интерфейсу через SSE.
   - verify_ssl_certs применяется фабрикой GigaChat, но не передаётся фабрикам OpenAI Chat и OpenAI Embeddings.
+  - CompletionConfig и EmbeddingConfig принимают провайдера local/gigachat из общего enum, но соответствующие фабрики отсутствуют, что приводит к KeyError при создании модели.
   - Проверка X-API-Key пропускается, пока app.state.admin_api_key не задан; create_app сейчас не задаёт это состояние.
   - При запросе генерации до инициализации runner ещё не устанавливает app.state.agent; зависимость _get_agent обращается к отсутствующему атрибуту и может вернуть 500 вместо ожидаемого 503.

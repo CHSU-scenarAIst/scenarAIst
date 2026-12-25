@@ -11,7 +11,8 @@ project:
   route: app/ui/routes/home.tsx
   rendering: Клиентский режим; SSR отключён.
   build_output: app/ui/build/client/
-  package_manifest: package.json
+  project_manifest: package.json
+  package_manager: npm
   lockfile: package-lock.json
 
 components:
@@ -20,11 +21,14 @@ components:
     public_props: []
     behavior:
       - Управляет режимом, языком, очередью задач и текущим ответом.
-      - В одиночном режиме отправляет первую непустую задачу.
-      - В массовом режиме отправляет все непустые задачи параллельно.
+      - В одиночном режиме (mode 0) отправляет первую непустую задачу.
+      - В массовом режиме (mode 1) отправляет все непустые задачи параллельно.
+      - Каждая задача разбирается readAsCSV и отправляется через createOne.
       - Результаты массовой обработки собираются через Promise.allSettled; ошибка одной задачи не отменяет остальные.
-      - Успешно обработанные задачи удаляются из очереди.
+      - Успешно обработанные задачи удаляются из очереди, последний успешный ответ показывается в ViewResponse; при наличии ошибок к ответу добавляется сообщение.
       - Управляет подключением к backend и окном ожидания.
+      - Поддерживает загрузку задач из текстового/CSV-файла и сценария из JSON-файла через скрытый input.
+      - Очищает ответ и очередь задач, управляет диалогом выхода.
   BackendStartupModal:
     module: app/ui/components/BackendStartupModal.tsx
     public_props:
@@ -35,6 +39,7 @@ components:
       - Показывает состояние, сообщение и текст ошибки backend.
       - В состоянии idle отображает время до следующей попытки и кнопку ручного подключения.
       - В состоянии failed отображает ошибку и кнопку повторной инициализации.
+      - В состояниях starting и idle отображает индикатор загрузки.
   HotkeyBar:
     module: app/ui/components/HotkeyBar.tsx
     public_props:
@@ -49,6 +54,10 @@ components:
       onCopy: "() => void"
       onScrollUp: "() => void"
       onScrollDown: "() => void"
+    behavior:
+      - Регистрирует глобальные обработчики keydown по event.code.
+      - Для горячих клавиш с модификатором требует event.ctrlKey или event.metaKey; для стрелок модификатор запрещён.
+      - Стрелки не перехватываются, когда фокус находится в HTMLInputElement.
   StatusBar:
     module: app/ui/components/StatusBar.tsx
     public_props:
@@ -64,13 +73,13 @@ components:
       onRemoveQuery: "(uid: string) => void"
       onUpdateQuery: "(uid: string, text: string) => void"
       onRunRequested: "() => void"
-    internal_inputs:
       lastInputRef: React.RefObject<HTMLInputElement | null>
       isBusy: boolean
     behavior:
       - Позволяет добавлять, редактировать и удалять записи очереди.
-      - Блокирует редактирование и удаление во время обработки.
-      - Прокручивает список к последней записи.
+      - Блокирует редактирование, удаление, добавление и отправку во время обработки.
+      - Прокручивает список к последней записи и автоматически фокусирует последнее поле ввода.
+      - Экспортирует helpers getQueryCount, getQuery, getFirstQuery и тип QueryItem.
   ViewResponse:
     module: app/ui/components/ViewResponse.tsx
     public_props:
@@ -78,12 +87,12 @@ components:
       onCopyRequested: "() => void"
       responseRef: React.RefObject<HTMLDivElement | null>
     behavior:
-      - Распознаёт JSON-ответ с task, answer, sources и steps.
-      - Отображает поля сценария структурированно.
+      - Распознаёт JSON-ответ, если это объект и хотя бы одно из полей answer (string), steps (array) или sources (object) имеет ожидаемый тип.
+      - Отображает task, answer, steps и sources структурированно.
       - Для текстовых полей использует Markdown и таблицы GFM.
       - Если строка не соответствует ожидаемой форме JSON, отображает её как Markdown-текст.
     exported_helpers:
-      scrollResponseBy(element: "HTMLDivElement | null, delta: number): void"
+      scrollResponseBy: "scrollResponseBy(element: HTMLDivElement | null, delta: number): void"
 
 backend_client:
   module: app/ui/hooks/useBackend.ts
@@ -91,11 +100,16 @@ backend_client:
     useBackend: "() => BackendApi"
     BackendApi:
       readAsCSV: "(text: string) => CsvParseResult"
-      startBackend: "(onProgress) => BackendStartupConnection"
+      startBackend: "(onProgress: (progress: BackendStartupProgress) => void) => BackendStartupConnection"
       retryBackend: "() => Promise<void>"
-      createOne: "(uid, task, minSteps, instruct) => Promise<string>"
+      createOne: "(uid: string, task: string, minSteps: string, instruct: string) => Promise<string>"
       copyToClipboard: "(text: string) => Promise<void>"
       clipboardText: "() => Promise<string>"
+    CsvParseResult:
+      fields:
+        task: string
+        minSteps: string
+        instruct: string
     BackendStartupProgress:
       fields:
         status: idle | starting | ready | failed
@@ -107,9 +121,17 @@ backend_client:
         ready: Promise<void>
         reconnect: "() => void"
         close: "() => void"
+  behavior:
+    csv:
+      - Разбирает первую строку с разделителем запятая через Papa.parse; ошибки разбора приводят к исключению.
+      - minSteps берётся из второй колонки, если она соответствует /^-?\d+$/, иначе "-1"; instruct из третьей колонки или пустая строка.
+    create_one:
+      - Отправляет JSON {task, min_steps: Number(minSteps), instruct}.
+      - При HTTP-ошибке бросает Error с телом ответа или статусом.
+      - Если тело является JSON-строкой, возвращает её; если JSON-объектом — форматирует его через JSON.stringify(..., null, 2); иначе возвращает исходный текст.
   integration:
-    browser_base_url: Относительный путь /api.
-    tauri_base_url: http://127.0.0.1:8000.
+    browser_base_url: Относительный путь "" (запросы идут на /api того же origin).
+    tauri_base_url: http://127.0.0.1:8000 при заданном import.meta.env.TAURI_ENV_PLATFORM.
     development_proxy: Vite перенаправляет /api на http://127.0.0.1:8000.
     endpoints:
       health: GET /api/health
@@ -120,10 +142,14 @@ backend_client:
       task: string
       min_steps: Number(minSteps)
       instruct: string
+    startup_flow:
+      - Сначала выполняет GET /api/health с таймаутом 5 секунд.
+      - После ответа публикует прогресс и открывает SSE /api/events; при ошибке EventSource планирует переподключение с экспоненциальной задержкой.
+      - При достижении статуса ready закрывает SSE и разрешает ready.
     retry_policy:
       initial_delay: 1 секунда
       maximum_delay: 30 секунд
-      strategy: Экспоненциальное увеличение интервала.
+      strategy: Экспоненциальное увеличение интервала (удвоение).
       health_timeout: 5 секунд
 
 localization:
@@ -137,7 +163,7 @@ localization:
   provider: I18nProvider
   hook: useI18n
   default_language: ru
-  behavior: Оба словаря должны предоставлять один и тот же набор ключей.
+  behavior: Оба словаря должны предоставлять один и тот же набор ключей (сейчас 47 общих ключей).
 
 files:
   module: app/ui/services/scenarioFiles.ts
@@ -147,12 +173,13 @@ files:
     - "saveScenarioFile(contents: string, suggestedName: string): Promise<void>"
   behavior:
     text:
-      - Читает файл построчно.
+      - Читает файл построчно (split по \n).
       - Удаляет пробелы по краям строк и пропускает пустые строки.
     json:
       - Проверяет синтаксическую корректность JSON.
       - Возвращает исходный текст файла без преобразования схемы.
     save:
+      - Нормализует имя файла (убирает .json, заменяет запрещённые символы и управляющие символы на "_") и добавляет .json.
       - В браузере с showDirectoryPicker предлагает выбрать каталог.
       - Если файл уже существует, записывает резервную копию с суффиксом .bak.
       - Записывает данные через writable stream; при ошибке прерывает незавершённую запись.
@@ -175,14 +202,10 @@ hotkeys:
     - "ArrowDown: прокрутить ответ вниз"
 
 build:
-  package_scripts:
-    dev: npm run dev
-    backend: npm run back
-    typecheck: npm run typecheck
-    build: npm run build
   requirements:
     node: package.json engines.node (>=22.12.0)
 
 implementation_gaps:
   - После первого статуса ready клиент закрывает SSE-подключение и прекращает проверку health; потеря связи с backend после успешного старта не возвращает окно подключения.
   - StatusBar отображает число всех записей очереди, включая пустые, и не показывает текст текущей выполняемой задачи.
+  - В package.json отсутствуют скрипты dev, typecheck и build, на которые ссылаются .github/workflows/ci.yml и app/src-tauri/tauri.conf.json; используются front, front:check и front:build.

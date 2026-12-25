@@ -12,14 +12,14 @@ project:
     dependency_graph: Не ведётся.
 
 specifications:
-  agent: app/backend/SPECS.yaml
+  backend: app/backend/SPECS.yaml
   ui: app/ui/SPECS.yaml
   desktop: app/src-tauri/SPECS.yaml
   config_examples: config-examples/SPECS.yaml
 
 repository:
   layout:
-    agent: app/backend/
+    backend: app/backend/
     ui: app/ui/
     desktop: app/src-tauri/
     config_examples: config-examples/
@@ -33,17 +33,28 @@ repository:
   actions:
     path: actions.yaml
     default_config_path: ./actions.yaml
-    resolution: Относительно текущего рабочего каталога backend.
+    resolution: Относительно текущего рабочего каталога процесса backend.
     format: Непустой YAML-словарь, сопоставляющий код действия его текстовому описанию.
 
 cross_project_contracts:
   configuration:
     file: config.yaml
-    default_location: Текущий рабочий каталог backend.
-    required_section: completion
+    default_location: Текущий рабочий каталог процесса backend.
+    required_sections:
+      - completion
     optional_sections:
-      - backend
       - embeddings
+    optional_root_keys:
+      - host
+      - port
+      - cors_origins
+      - log_level
+      - actions_path
+    defaults:
+      host: 127.0.0.1
+      port: 8000
+      cors_origins: "*"
+      log_level: info
     actions_path:
       location: Корневой ключ config.yaml.
       default: ./actions.yaml
@@ -52,7 +63,7 @@ cross_project_contracts:
     base_path: /api
     endpoint: POST /api/scenarios/generate
     request:
-      task: Непустая строка
+      task: Обязательная строка; в обработчике очищается от пробелов, пустая строка после очистки приводит к ошибке выполнения.
       min_steps: Целое число, по умолчанию -1; backend ограничивает значение снизу нулём.
       instruct: Строка, по умолчанию пустая.
     response:
@@ -79,29 +90,22 @@ cross_project_contracts:
     url: /docs
 
 tooling:
-  python:
-    requirement: Из pyproject.toml.
-    dependency_manager: uv
-    sync: uv sync --locked --all-groups
-    backend: scenaraist
-  frontend:
-    node_requirement: Из package.json, engines.node (>=22.12.0).
-    package_manager: npm
-    install: npm ci
-    scripts:
-      dev: npm run dev
-      backend: npm run back (запускает backend с флагом --dev)
-      typecheck: npm run typecheck
-      build: npm run build
-      desktop_dev: npm run desktop:dev
-      desktop_build: npm run desktop:build
+  scripts:
+    sync: npm run sync
+    dev: npm run front
+    backend: npm run back
+    typecheck: npm run front:check
+    build: npm run front:build
+    backend_check: npm run back:check
+    backend_format: npm run back:format
+    desktop_dev: npm run desktop:dev
+    desktop_build: npm run desktop:build
   ci:
     workflow: .github/workflows/ci.yml
     checks:
-      - pre-commit
-      - проверка типов frontend
-      - сборка frontend
-      - сборка desktop без bundling
+      pre-commit: линтеры, статические анализаторы и тесты
+      frontend: сборка
+      desktop: сборка без bundling
   release:
     workflow: .github/workflows/release.yml
     trigger: Теги v*
@@ -109,6 +113,10 @@ tooling:
     platforms:
       - Ubuntu
       - Windows
+
+implementation_gaps:
+  - В package.json отсутствуют скрипты dev, typecheck и build, на которые ссылаются .github/workflows/ci.yml и app/src-tauri/tauri.conf.json; фактические скрипты называются front, front:check и front:build.
+  - .github/workflows/ci.yml выполняет uv sync и обращается к pyproject.toml и uv.lock в корне репозитория, хотя эти файлы находятся в app/backend/.
 
 out_of_scope:
   - Desktop-оболочка не запускает и не завершает backend.

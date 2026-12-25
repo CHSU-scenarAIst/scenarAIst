@@ -79,7 +79,7 @@ class ScenarAIstModel:
             else:
                 self.__notify_progress(total, total, "Индексация завершена.")
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
     def __notify_progress(self, current: int, total: int, message: str) -> None:
         if self._on_progress is not None:

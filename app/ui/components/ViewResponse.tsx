@@ -29,7 +29,7 @@ interface FormattedResponse {
 export function ViewResponse({
   // * Исходный ответ API. Сохраняется без изменений.
   answer,
-  // ! [AI Note] Не_добавлять_в / удалить_из документации \`responseRef\`, \`onCopyRequested\`
+  // ! [AI Note] Не_добавлять_в / удалить_из diagrammy \`responseRef\`, \`onCopyRequested\`
   responseRef,
   onCopyRequested,
 }: Readonly<ViewResponseProps>): React.JSX.Element {
@@ -67,7 +67,9 @@ export function ViewResponse({
                   {t("Response.Task")}
                 </summary>
                 <div className="pt-2">
-                  <Markdown remarkPlugins={[remarkGfm]}>{response.task}</Markdown>
+                  <Markdown remarkPlugins={[remarkGfm]}>
+                    {response.task}
+                  </Markdown>
                 </div>
               </details>
             ) : null}
@@ -75,7 +77,9 @@ export function ViewResponse({
             {response.answer.trim() ? (
               <section className="space-y-2">
                 <h2 className="text-sm font-bold">{t("Response.Answer")}</h2>
-                <Markdown remarkPlugins={[remarkGfm]}>{response.answer}</Markdown>
+                <Markdown remarkPlugins={[remarkGfm]}>
+                  {response.answer}
+                </Markdown>
               </section>
             ) : null}
 
@@ -105,7 +109,9 @@ export function ViewResponse({
                       </dl>
                       {step.action ? (
                         <div className="mt-1">
-                          <Markdown remarkPlugins={[remarkGfm]}>{step.action}</Markdown>
+                          <Markdown remarkPlugins={[remarkGfm]}>
+                            {step.action}
+                          </Markdown>
                         </div>
                       ) : null}
                     </li>
@@ -128,7 +134,9 @@ export function ViewResponse({
                       </summary>
                       {source.content ? (
                         <div className="pt-2">
-                          <Markdown remarkPlugins={[remarkGfm]}>{source.content}</Markdown>
+                          <Markdown remarkPlugins={[remarkGfm]}>
+                            {source.content}
+                          </Markdown>
                         </div>
                       ) : null}
                     </details>
@@ -188,14 +196,8 @@ function parseResponse(value: string): FormattedResponse | null {
           if (!isRecord(step)) return [];
           return [
             {
-              id:
-                typeof step.id === "string"
-                  ? step.id
-                  : "step-" + index,
-              order:
-                typeof step.order === "number"
-                  ? step.order
-                  : index + 1,
+              id: typeof step.id === "string" ? step.id : "step-" + index,
+              order: typeof step.order === "number" ? step.order : index + 1,
               actor: readString(step.actor),
               target: readString(step.target),
               action: readString(step.action),

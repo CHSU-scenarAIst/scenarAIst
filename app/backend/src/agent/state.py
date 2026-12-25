@@ -71,7 +71,7 @@ class AgentState(BaseModel):
         ]
         return json.dumps(data, ensure_ascii=False, indent=2)
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
     model_config = ConfigDict(validate_assignment=True, validate_default=True)
 
     remaining_steps: RemainingSteps = 25

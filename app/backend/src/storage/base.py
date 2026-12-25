@@ -2,13 +2,13 @@ import hashlib
 import json
 import logging
 from abc import ABC, abstractmethod
-from pathlib import Path  # noqa: TC003
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.documents import Document
 from langchain_core.vectorstores import VectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
+from pydantic import FilePath  # noqa: TC002
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
@@ -27,7 +27,7 @@ class IVectorStorage[T: VectorStore](ABC):
 
     __cfg: CollectionConfig
 
-    def __init__(self, db_path: Path, embedding_id: str) -> None:
+    def __init__(self, db_path: FilePath, embedding_id: str) -> None:
         self.__embedding_id = embedding_id
         self._base_path = db_path.expanduser().resolve()
         self._base_path.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ class IVectorStorage[T: VectorStore](ABC):
     @abstractmethod
     def _create_collection(self, collection_hash: str) -> bool: ...
 
-    def set_collection(self, cfg: CollectionConfig, files: list[Path]) -> str | None:
+    def set_collection(self, cfg: CollectionConfig, files: list[FilePath]) -> str | None:
         """Заполнить коллекцию векторного хранилища."""
         self.__cfg = cfg
         key = str(self.__cfg.path.expanduser().resolve())
@@ -81,7 +81,7 @@ class IVectorStorage[T: VectorStore](ABC):
     #     self._closed = True
     #     self._stores.clear()
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
     def __create(self, collection_hash: str, recreate: bool = False) -> T:
         exists = self._collection_exists(collection_hash)
@@ -140,7 +140,7 @@ class IVectorStorage[T: VectorStore](ABC):
     def __hash(self, key: str) -> str:
         return hashlib.sha256(key.encode()).hexdigest()
 
-    def __config_hash(self, files: list[Path]) -> str:
+    def __config_hash(self, files: list[FilePath]) -> str:
         """Вычислить хеш конфигурации коллекции."""
         folder_hash = self._calculate_hash(self.__cfg.path, files)
         folder_name = (
@@ -150,7 +150,7 @@ class IVectorStorage[T: VectorStore](ABC):
         return self.__hash(folder_name)
 
     @staticmethod
-    def _calculate_hash(path: Path, files: list[Path] | None = None) -> str:
+    def _calculate_hash(path: FilePath, files: list[FilePath] | None = None) -> str:
         """Вычислить хеш по относительным путям и содержимому файлов."""
         hasher = hashlib.sha256()
         for file_path in files or []:
@@ -162,7 +162,7 @@ class IVectorStorage[T: VectorStore](ABC):
 
         return hasher.hexdigest()
 
-    def __reindex(self, config_hash: str, new_name: str, files: list[Path]) -> str | None:
+    def __reindex(self, config_hash: str, new_name: str, files: list[FilePath]) -> str | None:
         """Переиндексировать коллекцию, сохранив старый индекс при ошибке."""
         key = str(self.__cfg.path.expanduser().resolve())
         docs = list(self.__iter_docs(files))
@@ -191,7 +191,7 @@ class IVectorStorage[T: VectorStore](ABC):
         LOGGER.info("Индекс '%s' обновлён: %d фрагментов из %d файлов.", key, len(docs), len(files))
         return new_name
 
-    def __iter_docs(self, files: list[Path]) -> Generator[Document]:
+    def __iter_docs(self, files: list[FilePath]) -> Generator[Document]:
         """Загрузить и разбить документы на фрагменты."""
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.__cfg.chunk_size,
@@ -218,7 +218,7 @@ class IVectorStorage[T: VectorStore](ABC):
                     chunk_index += 1
 
     @staticmethod
-    def __merge_elements(file_path: Path, elements: Iterable[Document]) -> list[Document]:
+    def __merge_elements(file_path: FilePath, elements: Iterable[Document]) -> list[Document]:
         """Склеить элементы Unstructured в один документ файла (иначе chunk_size не действует)."""
         parts: list[str] = []
         for element in elements:

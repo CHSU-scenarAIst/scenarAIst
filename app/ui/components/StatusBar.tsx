@@ -23,7 +23,7 @@ export function StatusBar({
   );
 }
 
-// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+// ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
 interface StatusBarProps {
   currentMode: TranslationKey;

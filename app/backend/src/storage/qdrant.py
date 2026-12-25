@@ -1,11 +1,11 @@
-import logging  # noqa: I001
+import logging
 from typing import TYPE_CHECKING
 
 from langchain_qdrant import QdrantVectorStore
+from pydantic import FilePath  # noqa: TC002
 from qdrant_client import QdrantClient, models
 
 from src.storage.base import IVectorStorage
-from pathlib import Path  # noqa: TC003
 
 if TYPE_CHECKING:
     from langchain_core.embeddings import Embeddings
@@ -17,13 +17,13 @@ LOGGER = logging.getLogger(__name__)
 class QdrantStorage(IVectorStorage[QdrantVectorStore]):
     def __init__(
         self,
-        db_path: Path,
+        db_path: FilePath,
         embeddings: Embeddings,
         dim: int,
         embedding_id: str,
     ) -> None:
         super().__init__(db_path=db_path, embedding_id=embedding_id)
-        self.__client = _get_client(self._base_path)
+        self.__client = _get_client(str(self._base_path))
         self.__embeddings = embeddings
         self.__dim = dim
 
@@ -54,14 +54,13 @@ class QdrantStorage(IVectorStorage[QdrantVectorStore]):
         )
 
 
-# ! [AI Note] Секция не_добавлять_в / удалить_из документации
+# ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
 
 _CLIENTS: dict[str, QdrantClient] = {}
 
 
-def _get_client(path: Path) -> QdrantClient:
-    key = str(path)
+def _get_client(key: str) -> QdrantClient:
     client = _CLIENTS.get(key)
     if client is None:
         client = QdrantClient(path=key)

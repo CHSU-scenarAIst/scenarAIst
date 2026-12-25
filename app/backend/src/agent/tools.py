@@ -36,7 +36,7 @@ class AgentToolsBuilder:
         ]
 
 
-# ! [AI Note] Секция не_добавлять_в / удалить_из документации
+# ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
 
 class DeleteStepToolSchema(BaseModel):

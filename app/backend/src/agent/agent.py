@@ -91,7 +91,7 @@ class ScenarAIstAgent:
         LOGGER.info(LOG_PATTERN, "invoke", result)
         return result
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
         if not self._model.retrievers:

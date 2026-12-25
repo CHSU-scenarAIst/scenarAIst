@@ -16,7 +16,7 @@ export function UserQueries({
   onUpdateQuery,
   // * Сигнал запроса запуска обработки.
   onRunRequested,
-  // ! [AI Note] Не_добавлять_в / удалить_из документации `lastInputRef`, `isBusy`
+  // ! [AI Note] Не_добавлять_в / удалить_из diagrammy `lastInputRef`, `isBusy`
   lastInputRef,
   isBusy,
 }: Readonly<UserQueriesProps>): React.JSX.Element {
@@ -133,7 +133,7 @@ export function getFirstQuery(queries: QueryItem[]): QueryItem | null {
   return null;
 }
 
-// ! [AI Note] Секция не_добавлять_в / удалить_из документации
+// ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
 interface UserQueriesProps {
   queries: QueryItem[];

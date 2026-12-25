@@ -10,7 +10,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, DirectoryPath, Field, SecretStr, model_validator
 
 
-# ! [AI Note] Не_добавлять_в / удалить_из документации `_load_actions`
+# ! [AI Note] Не_добавлять_в / удалить_из diagrammy `_load_actions`
 def _load_actions(data: dict[str, Any]) -> Any:
     with Path(data["actions_path"]).open(encoding="utf-8") as stream:
         return yaml.safe_load(stream)
@@ -48,7 +48,7 @@ class AppConfig(BaseModel):
             raw = yaml.safe_load(stream)
         return cls.model_validate(raw)
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
     model_config = ConfigDict(use_attribute_docstrings=True, validate_default=True)
 
     @property
@@ -56,7 +56,7 @@ class AppConfig(BaseModel):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
-# ! [AI Note] Не_добавлять_в / удалить_из документации `Providers`
+# ! [AI Note] Не_добавлять_в / удалить_из diagrammy `Providers`
 class Providers(StrEnum):
     """Перечисление доступных провайдеров LLM."""
 
@@ -96,7 +96,7 @@ class CompletionConfig(BaseModel):
     system_prompt: str = "You are a helpful assistant."
     """Начальная установка модели ИИ."""
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
     model_config = ConfigDict(use_attribute_docstrings=True)
 
 
@@ -131,7 +131,7 @@ class EmbeddingConfig(BaseModel):
     timeout: int = 30
     """Время ожидания ответа от модели ИИ эмбеддингов, в секундах."""
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из документации
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
     model_config = ConfigDict(use_attribute_docstrings=True)
 
 
@@ -149,7 +149,7 @@ class CollectionConfig(BaseModel):
     chunk_overlap: int = Field(default=64, ge=32)
     """Перекрытие участков для сохранения контекста."""
 
-    # ! [AI Note] Не_добавлять_в / удалить_из документации `_validate_collection_path`
+    # ! [AI Note] Не_добавлять_в / удалить_из diagrammy `_validate_collection_path`
     model_config = ConfigDict(use_attribute_docstrings=True)
 
     @model_validator(mode="after")

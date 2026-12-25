@@ -14,13 +14,13 @@ from typing import TYPE_CHECKING
 
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.model import ScenarAIstModel
+from src.agent.agent import ScenarAIstAgent
+from src.agent.model import ScenarAIstModel
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-    from app.agent.src.config import AppConfig
+    from src.config import AppConfig
 
 LOGGER = logging.getLogger(__name__)
 

@@ -13,10 +13,10 @@ import uvicorn
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.agent.src.config import AppConfig
-from app.agent.src.deps import require_api_key
-from app.agent.src.rest import BACKEND, DEV_REDIRECTS, SCENARIOS
-from app.agent.src.runner import AgentRunner
+from src.api.deps import require_api_key
+from src.api.rest import BACKEND, DEV_REDIRECTS, SCENARIOS
+from src.api.runner import AgentRunner
+from src.config import AppConfig
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

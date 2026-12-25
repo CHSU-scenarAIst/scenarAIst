@@ -1,13 +1,11 @@
 """Тесты конфигурации эмбеддингов и коллекций."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest
 from pytest_check import check
 
-from app.agent.src.config import CollectionConfig, EmbeddingConfig, Providers
+from src.config import CollectionConfig, EmbeddingConfig, Providers
 
 LOCAL_DEFAULT_DIMENSION = 384
 

@@ -9,8 +9,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.agent.src.deps import AgentDep, RunnerDep  # noqa: TC001
-from app.agent.src.schemas import CreateScenarioRequest  # noqa: TC001
+from src.api.deps import AgentDep, RunnerDep  # noqa: TC001
+from src.api.schemas import CreateScenarioRequest  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from langchain_core.retrievers import BaseRetriever
 
-    from app.agent.src.config import CollectionConfig
+    from src.config import CollectionConfig
 
 LOGGER = logging.getLogger(__name__)
 

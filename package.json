@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "npm ci && uv sync",
+    "sync": "npm ci && uv --directory app/backend sync",
     "front": "cd app/ui && react-router dev",
     "front:build": "cd app/ui && react-router build",
     "front:check": "cd app/ui && react-router typegen && tsc -p tsconfig.json",
     "front:format": "TODO",
     "back": "UNSTRUCTURED_DISABLE_NOTICE=1 scenaraist --dev",
-    "back:check": "uv run ruff check && uv run mypy && uv run pytest --strict-markers -ra --cov=app.agent.src --cov-report=term-missing -v",
-    "back:format": "ruff format",
+    "back:check": "uv --directory app/backend run ruff check && uv --directory app/backend run mypy && uv --directory app/backend run pytest",
+    "back:format": "uv --directory app/backend run ruff format",
     "desktop:dev": "cd app/src-tauri && cargo tauri dev",
     "desktop:build": "cd app/src-tauri && cargo tauri build"
   },

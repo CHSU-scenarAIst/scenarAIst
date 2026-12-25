@@ -6,14 +6,14 @@ technology:
   vector_store: Qdrant Local
 
 project:
-  directory: app/agent/
-  entrypoint: app/agent/src/__main__.py
+  directory: app/backend/
+  entrypoint: app/backend/src/__main__.py
   command: scenaraist
   configuration: config.yaml из текущего рабочего каталога
 
 configuration:
   AppConfig:
-    module: app/agent/src/config.py
+    module: app/backend/src/config.py
     public_api:
       from_file:
         signature: AppConfig.from_file(path="config.yaml")
@@ -85,10 +85,10 @@ configuration:
     format: Непустой YAML-словарь; ключи и значения преобразуются в строки.
 
 http_api:
-  module: app/agent/src/rest.py
-  application_factory: app/agent/src/__main__.py::create_app
+  module: app/backend/src/rest.py
+  application_factory: app/backend/src/__main__.py::create_app
   lifecycle:
-    module: app/agent/src/runner.py
+    module: app/backend/src/runner.py
     behavior:
       - После запуска HTTP-сервера инициализация модели и агента начинается в фоновой задаче.
       - Создание модели и сборка графа выполняются вне event loop.
@@ -131,7 +131,7 @@ http_api:
     behavior: Документация генерируется из HTTP-маршрутов и моделей Pydantic.
 
 agent:
-  module: app/agent/src/agent.py
+  module: app/backend/src/agent.py
   class: ScenarAIstAgent
   constructor:
     model: ScenarAIstModel
@@ -151,7 +151,7 @@ agent:
         - Ошибки выполнения графа преобразует в answer сериализованного ответа.
 
 state:
-  module: app/agent/src/state.py
+  module: app/backend/src/state.py
   public_types:
     AgentState:
       fields:
@@ -192,7 +192,7 @@ state:
         order: int
 
 tools:
-  module: app/agent/src/tools.py
+  module: app/backend/src/tools.py
   builder:
     class: AgentToolsBuilder
     constructor:
@@ -223,7 +223,7 @@ tools:
     update_step: Обновляет шаги, сохраняя исходные id; при отсутствующем id отменяет всю операцию.
 
 model:
-  module: app/agent/src/model.py
+  module: app/backend/src/model.py
   class: ScenarAIstModel
   constructor:
     chat_cfg: CompletionConfig
@@ -242,8 +242,8 @@ model:
 
 storage:
   modules:
-    interface: app/agent/src/storage/base.py
-    qdrant: app/agent/src/storage/qdrant.py
+    interface: app/backend/src/storage/base.py
+    qdrant: app/backend/src/storage/qdrant.py
   public_api:
     IVectorStorage:
       constructor:
@@ -284,7 +284,7 @@ storage:
       - Новая коллекция создаётся до удаления прежней.
       - При ошибке новой индексации прежняя запись манифеста и коллекция сохраняются.
   retrieval:
-    module: app/agent/src/agent.py
+    module: app/backend/src/agent.py
     behavior:
       - Используется EnsembleRetriever с id_key=chunk_id и равными весами.
       - В контекст передаётся не более пяти документов.
@@ -294,7 +294,7 @@ storage:
 
 testing:
   framework: pytest
-  directory: app/agent/tests/
+  directory: app/backend/tests/
   conventions:
     structure: AAA (Arrange, Act, Assert)
     assertions: Встроенный assert запрещён правилом Ruff S101; для проверок используется pytest-check и pytest.raises для ожидаемых исключений.

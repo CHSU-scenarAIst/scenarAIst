@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient, models
 
-from app.agent.src.storage.base import IVectorStorage
+from src.storage.base import IVectorStorage
 from pathlib import Path  # noqa: TC003
 
 if TYPE_CHECKING:

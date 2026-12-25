@@ -12,14 +12,14 @@ project:
     dependency_graph: Не ведётся.
 
 specifications:
-  agent: app/agent/SPECS.yaml
+  agent: app/backend/SPECS.yaml
   ui: app/ui/SPECS.yaml
   desktop: app/src-tauri/SPECS.yaml
   config_examples: config-examples/SPECS.yaml
 
 repository:
   layout:
-    agent: app/agent/
+    agent: app/backend/
     ui: app/ui/
     desktop: app/src-tauri/
     config_examples: config-examples/

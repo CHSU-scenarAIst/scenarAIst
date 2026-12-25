@@ -9,14 +9,9 @@ from fastapi import HTTPException, Request
 from pydantic import SecretStr
 from pytest_check import check
 
-from app.agent.src.__main__ import create_app
-from app.agent.src.config import (
-    AppConfig,
-    CompletionConfig,
-    EmbeddingConfig,
-    Providers,
-)
-from app.agent.src.deps import require_api_key
+from src.__main__ import create_app
+from src.api.deps import require_api_key
+from src.config import AppConfig, CompletionConfig, EmbeddingConfig, Providers
 
 
 def test_tls_verification_is_enabled_by_default() -> None:

@@ -6,7 +6,7 @@ ScenarAIst создаёт структурированные сценарии д
 
 | Каталог            | Назначение                                         | Спецификация                             |
 | ------------------ | -------------------------------------------------- | ---------------------------------------- |
-| `app/agent/`       | Backend, агент, конфигурация и поиск по документам | [SPECS.yaml](app/agent/SPECS.yaml)       |
+| `app/backend/`     | Backend, агент, конфигурация и поиск по документам | [SPECS.yaml](app/backend/SPECS.yaml)     |
 | `app/ui/`          | Пользовательский интерфейс                         | [SPECS.yaml](app/ui/SPECS.yaml)          |
 | `app/src-tauri/`   | Desktop-оболочка                                   | [SPECS.yaml](app/src-tauri/SPECS.yaml)   |
 | `config-examples/` | Примеры конфигурации backend                       | [SPECS.yaml](config-examples/SPECS.yaml) |

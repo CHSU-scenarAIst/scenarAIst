@@ -4,7 +4,7 @@ technology:
 project:
   directory: config-examples/
   target_name: config.yaml
-  loader: app/agent/src/config.py::AppConfig.from_file
+  loader: app/backend/src/config.py::AppConfig.from_file
   working_directory: Текущий рабочий каталог процесса backend.
 
 examples:

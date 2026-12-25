@@ -9,11 +9,11 @@ from langchain_classic.retrievers import EnsembleRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from app.agent.src.state import AgentState
-from app.agent.src.tools import AgentToolsBuilder
+from src.agent.state import AgentState
+from src.agent.tools import AgentToolsBuilder
 
 if TYPE_CHECKING:
-    from app.agent.src.model import ScenarAIstModel
+    from src.agent.model import ScenarAIstModel
 
 
 LOGGER = logging.getLogger(__name__)

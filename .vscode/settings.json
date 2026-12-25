@@ -12,6 +12,7 @@
       "source.organizeImports.ruff": "always"
     }
   },
+  "python.defaultInterpreterPath": "${workspaceFolder}/app/backend/.venv/bin/python",
 
   "[toml]": {
     "editor.defaultFormatter": "tamasfe.even-better-toml"

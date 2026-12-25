@@ -6,8 +6,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 
-from app.agent.src.agent import ScenarAIstAgent
-from app.agent.src.runner import AgentRunner
+from src.agent.agent import ScenarAIstAgent
+from src.api.runner import AgentRunner
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 

@@ -8,8 +8,8 @@ from langchain_gigachat import GigaChat
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-from app.agent.src.config import CompletionConfig, EmbeddingConfig, Providers
-from app.agent.src.storage.qdrant import QdrantStorage
+from src.config import CompletionConfig, EmbeddingConfig, Providers
+from src.storage.qdrant import QdrantStorage
 
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel

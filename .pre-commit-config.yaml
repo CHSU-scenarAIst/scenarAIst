@@ -15,15 +15,15 @@ repos:
 
   - repo: local
     hooks:
-      - id: back-check
-        name: lint and format backend
+      - id: Check-backend
+        name: Check lint, format and tests of backend
         entry: npm run back:check
         language: system
         pass_filenames: false
         always_run: true
 
-      - id: front-check
-        name: lint and format frontend
+      - id: Check-frontend
+        name: Check lint, format and tests of frontend
         entry: npm run front:check
         language: system
         pass_filenames: false

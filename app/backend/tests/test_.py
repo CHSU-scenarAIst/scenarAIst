@@ -7,11 +7,9 @@ import pytest
 from pydantic import ValidationError
 from pytest_check import check
 
-from app.agent.src.config import CollectionConfig, Providers
-from app.agent.src.model import ALLOWED_EXTS
-from app.agent.src.state import AgentState, Step
-from app.agent.src.storage.base import IVectorStorage
-from app.agent.src.tools import (
+from src.agent.model import ALLOWED_EXTS
+from src.agent.state import AgentState, Step
+from src.agent.tools import (
     DeleteStepToolSchema,
     InsertStepToolSchema,
     UpdateStepToolSchema,
@@ -19,6 +17,8 @@ from app.agent.src.tools import (
     insert_step,
     update_step,
 )
+from src.config import CollectionConfig, Providers
+from src.storage.base import IVectorStorage
 
 if TYPE_CHECKING:
     from pathlib import Path

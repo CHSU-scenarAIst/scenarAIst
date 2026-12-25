@@ -47,18 +47,15 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [project.scripts]
-scenaraist = "app.agent.src.__main__:main"
-
-[tool.coverage.run]
-source = ["app.agent.src"]
+scenaraist = "src.__main__:main"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["app/agent/src"]
+only-include = ["src"]
 
 [tool.ruff]
 target-version = "py314"
 line-length = 110
-include = ["app/agent/**/*.py"]
+include = ["**/*.py"]
 
 [tool.ruff.lint]
 select = [
@@ -79,7 +76,7 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"app/agent/**/*.py" = ["RUF001", "RUF002", "RUF003", "PLR2004"]
+"**/*.py" = ["RUF001", "RUF002", "RUF003", "PLR2004"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -88,14 +85,17 @@ line-ending = "auto"
 skip-magic-trailing-comma = false
 
 [tool.mypy]
+files = ["src", "tests"]
 python_version = "3.14"
 strict = true
 warn_unused_configs = true
 ignore_missing_imports = false
 explicit_package_bases = true
-files = ["app/agent/"]
 
 [tool.pytest.ini_options]
-testpaths = ["app/agent/tests"]
+testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "--strict-markers -ra"
+addopts = "--strict-markers -ra --cov=src --cov-report=term-missing -v"
+
+[tool.coverage.run]
+data_file = ".pytest_cache/.coverage"

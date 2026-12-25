@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolRuntime  # noqa: TC002 # Runtime import for L
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from app.agent.src.state import AgentState, Step
+from src.agent.state import AgentState, Step
 
 LOGGER = logging.getLogger(__name__)
 

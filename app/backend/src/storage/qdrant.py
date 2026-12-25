@@ -1,4 +1,5 @@
 import logging
+import math
 from typing import TYPE_CHECKING
 
 from langchain_qdrant import QdrantVectorStore
@@ -52,6 +53,10 @@ class QdrantStorage(IVectorStorage[QdrantVectorStore]):
                 distance=models.Distance.EUCLID,
             ),
         )
+
+    @staticmethod
+    def _relevance_score(score: float) -> float:
+        return 1.0 - score / math.sqrt(2)
 
 
 # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy

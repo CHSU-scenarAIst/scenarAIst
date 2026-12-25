@@ -140,7 +140,7 @@ class CollectionConfig(BaseModel):
     path: DirectoryPath
     "Путь к папке с документами коллекции."
 
-    top_k: int = Field(default=3, ge=1)
+    top_k: int = Field(default=5, ge=1)
     """Сколько наиболее близких чанков возвращать."""
 
     chunk_size: int = Field(default=512, ge=64)

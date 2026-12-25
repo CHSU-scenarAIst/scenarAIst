@@ -14,8 +14,6 @@ from src.storage.qdrant import QdrantStorage
 if TYPE_CHECKING:
     from langchain.chat_models import BaseChatModel
     from langchain.embeddings import Embeddings
-    from langchain_core.documents import Document
-    from langchain_core.runnables import Runnable
     from pydantic import DirectoryPath, FilePath
 
 LOGGER = logging.getLogger(__name__)
@@ -28,7 +26,7 @@ MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
 class ScenarAIstModel:
     """Модель ИИ Сценариста с обработчиками эмбеддингов."""
 
-    retrievers: list[Runnable[str, list[Document]]]
+    storage: QdrantStorage | None
     chat: BaseChatModel
     max_chat_invokes: int
     system_prompt: str
@@ -44,7 +42,7 @@ class ScenarAIstModel:
         self.chat = CHAT_FACTORIES[chat_cfg.provider.strip().lower()](chat_cfg)
         self.system_prompt = chat_cfg.system_prompt
         self.max_chat_invokes = chat_cfg.max_chat_invokes
-        self.retrievers = []
+        self.storage = None
         self._on_progress = on_progress
 
         if embed_cfg is not None and embed_cfg.collections:
@@ -73,10 +71,10 @@ class ScenarAIstModel:
                 processed += 1
                 self.__notify_progress(processed, len(prepared), collection_name)
 
-            self.retrievers.extend(storage.as_retriever())
-            if len(self.retrievers) <= 0:
+            if not storage.has_collections:
                 self.__notify_progress(0, 0, "Коллекции для индексации не настроены.")
             else:
+                self.storage = storage
                 self.__notify_progress(total, total, "Индексация завершена.")
 
     # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy

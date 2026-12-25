@@ -13,8 +13,6 @@ from pydantic import FilePath  # noqa: TC002
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
 
-    from langchain_core.retrievers import BaseRetriever
-
     from src.config import CollectionConfig
 
 LOGGER = logging.getLogger(__name__)
@@ -45,6 +43,8 @@ class IVectorStorage[T: VectorStore](ABC):
     def _create_store(self, collection_hash: str) -> T: ...
     @abstractmethod
     def _create_collection(self, collection_hash: str) -> bool: ...
+    @abstractmethod
+    def _relevance_score(self, score: float) -> float: ...
 
     def set_collection(self, cfg: CollectionConfig, files: list[FilePath]) -> str | None:
         """Заполнить коллекцию векторного хранилища."""
@@ -68,12 +68,21 @@ class IVectorStorage[T: VectorStore](ABC):
             self.__delete_collection(old_name)
         return result
 
-    def as_retriever(self) -> list[BaseRetriever]:
-        """Вернуть векторное хранилище как массив источников эмбеддингов."""
-        return [
-            store.as_retriever(search_kwargs={"k": self.__top_k[name]})
-            for name, store in self.__stores.items()
-        ]
+    @property
+    def has_collections(self) -> bool:
+        """Есть ли загруженные коллекции."""
+        return bool(self.__stores)
+
+    def search_with_score(self, query: str) -> list[tuple[Document, float]]:
+        """Найти фрагменты по всем коллекциям и отсортировать по релевантности."""
+        found: dict[str, tuple[Document, float]] = {}
+        for name, store in self.__stores.items():
+            for doc, score in store.similarity_search_with_score(query, k=self.__top_k[name]):
+                relevance = self._relevance_score(score)
+                key = str(doc.metadata.get("chunk_id", doc.page_content))
+                if key not in found or relevance > found[key][1]:
+                    found[key] = (doc, relevance)
+        return sorted(found.values(), key=lambda item: item[1], reverse=True)
 
     # TODO не используется
     # def close(self) -> None:
@@ -134,11 +143,11 @@ class IVectorStorage[T: VectorStore](ABC):
         self.__stores.pop(collection_hash, None)
         self.__top_k.pop(collection_hash, None)
 
-    def __new_collection_hash(self, key: str, config_hash: str) -> str:
-        return "collection_" + self.__hash(key)[:12] + "_" + config_hash[:16]
-
     def __hash(self, key: str) -> str:
         return hashlib.sha256(key.encode()).hexdigest()
+
+    def __new_collection_hash(self, key: str, config_hash: str) -> str:
+        return "collection_" + self.__hash(key)[:12] + "_" + config_hash[:16]
 
     def __config_hash(self, files: list[FilePath]) -> str:
         """Вычислить хеш конфигурации коллекции."""
@@ -176,11 +185,6 @@ class IVectorStorage[T: VectorStore](ABC):
             collections[key] = {
                 "current_hash": config_hash,
                 "collection_name": new_name,
-                "document_count": len(docs),
-                "source_path": key,
-                "chunk_size": self.__cfg.chunk_size,
-                "chunk_overlap": self.__cfg.chunk_overlap,
-                "embedding_id": self.__embedding_id,
             }
             self.__save_manifest()
         except Exception as e:
@@ -209,9 +213,6 @@ class IVectorStorage[T: VectorStore](ABC):
                     chunk_id = self.__hash(key)
                     chunk.metadata = {
                         **chunk.metadata,
-                        "document_id": self.__hash(relative_path),
-                        "source_file": relative_path,
-                        "chunk_index": chunk_index,
                         "chunk_id": chunk_id,
                     }
                     yield chunk

@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from langchain.messages import HumanMessage, SystemMessage
-from langchain_classic.retrievers import EnsembleRetriever
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
@@ -94,17 +93,12 @@ class ScenarAIstAgent:
     # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
     def _retrieve_node(self, state: AgentState) -> dict[str, Any]:
-        if not self._model.retrievers:
+        if self._model.storage is None:
             return {
                 "messages": [HumanMessage(NO_RETRIEVERS)],
             }
 
-        retriever = EnsembleRetriever(
-            retrievers=self._model.retrievers,
-            weights=[1.0] * len(self._model.retrievers),
-            id_key="chunk_id",
-        )
-        documents = retriever.invoke(state.task)[:5]
+        documents = [doc for doc, _ in self._model.storage.search_with_score(state.task)[:5]]
         sources = {
             index: {
                 "source": f"{doc.metadata.get('source', '-')}",

@@ -74,7 +74,7 @@ configuration:
   CollectionConfig:
     fields:
       path: DirectoryPath, обязательный существующий каталог
-      top_k: int, по умолчанию 3, минимум 1
+      top_k: int, по умолчанию 5, минимум 1
       chunk_size: int, по умолчанию 512, минимум 64
       chunk_overlap: int, по умолчанию 64, минимум 32
     constraints:
@@ -264,13 +264,13 @@ model:
     chat: ChatModel
     system_prompt: str
     max_chat_invokes: int
-    retrievers: list[Runnable[str, list[Document]]]
+    storage: QdrantStorage или null
   behavior:
     - Создаёт чат-модель в конструкторе через CHAT_FACTORIES (openai или gigachat).
     - Настраивает QdrantStorage только при наличии embeddings и непустого collections.
     - Рекурсивно собирает поддерживаемые файлы коллекции в отсортированном порядке, пропуская неподдерживаемые расширения и файлы больше 25 MiB.
     - Формирует embedding_id из провайдера, base_url, model и dim.
-    - Индексирует коллекции и создаёт retriever-ы через storage.as_retriever().
+    - Индексирует коллекции и сохраняет QdrantStorage при наличии загруженных коллекций (storage.has_collections).
     - Сообщает о прогрессе через on_progress, если callback передан.
 
 storage:
@@ -285,7 +285,9 @@ storage:
         embedding_id: str
       methods:
         set_collection: "set_collection(cfg: CollectionConfig, files: list[Path]) -> str | None; индексирует или переиспользует коллекцию."
-        as_retriever: "as_retriever() -> list[BaseRetriever]; возвращает retriever-ы с search_kwargs k=top_k для загруженных коллекций."
+        has_collections: "has_collections: bool; true, если загружена хотя бы одна коллекция."
+        search_with_score: "search_with_score(query: str) -> list[tuple[Document, float]]; ищет по всем коллекциям с k=top_k, нормализует distance в релевантность (1.0 - score / sqrt(2)), дедуплицирует по chunk_id и сортирует по релевантности по убыванию."
+        relevance_score: "_relevance_score(score: float) -> float; абстрактный метод приведения distance к релевантности [0, 1]."
     QdrantStorage:
       extends: IVectorStorage[QdrantVectorStore]
       constructor:
@@ -306,7 +308,7 @@ storage:
       defaults:
         chunk_size: 512
         chunk_overlap: 64
-    metadata: [source, document_id, source_file, chunk_index, chunk_id]
+    metadata: [source, chunk_id]
     chunk_id:
       algorithm: SHA-256 от строки "<абсолютный путь каталога>:<относительный путь файла>:<индекс фрагмента>".
       stability: Стабилен при неизменных абсолютном пути каталога, имени файла и позиции фрагмента.
@@ -323,10 +325,10 @@ storage:
   retrieval:
     module: app/backend/src/agent/agent.py
     behavior:
-      - Используется EnsembleRetriever с id_key=chunk_id и равными весами.
-      - В контекст передаётся не более пяти документов.
+      - Используется storage.search_with_score(state.task); EnsembleRetriever не применяется.
+      - В контекст передаётся не более пяти лучших по релевантности документов.
       - Источники сериализуются с нумерацией от единицы.
-      - При отсутствии retriever-ов агент получает статус NOT_CONFIGURED.
+      - При отсутствии storage агент получает статус NOT_CONFIGURED.
       - При отсутствии документов агент получает статус NO_RELEVANT_DOCUMENTS.
 
 environment:

@@ -45,6 +45,32 @@ const ru = {
   "Scenario.Save.Failed": "Не удалось сохранить сценарий",
   "Scenario.Read.Failed": "Не удалось прочитать сценарий",
   "Dialog.Yes": "Да",
+  "Main.Description":
+    "Интерфейс приложения для создания сценариев с помощью ИИ.",
+  "Language.Label": "Язык",
+  "Language.Ru": "Русский",
+  "Language.En": "English",
+  "Error.Title": "Ошибка",
+  "Error.Details": "Произошла непредвиденная ошибка.",
+  "Error.NotFound.Details": "Страница не найдена.",
+  "Error.Unknown": "Неизвестная ошибка",
+  "Hotkeys.Label": "Горячие клавиши",
+  "Query.FieldLabel": "Запрос {{index}}",
+  "Status.Task": "Задача",
+  "Status.Progress": "Выполнено {{done}} из {{total}}",
+  "Backend.Status.Idle": "Ожидание подключения",
+  "Backend.Status.Starting": "Запуск",
+  "Backend.Status.Ready": "Готов",
+  "Backend.Status.Failed": "Ошибка",
+  "Backend.Startup.Unavailable":
+    "Backend недоступен. Ожидание повторного подключения.",
+  "Backend.Startup.Reconnecting": "Повторная попытка подключения к backend.",
+  "Backend.Retry.Failed": "Не удалось повторить запуск backend: {{details}}",
+  "Backend.Generate.Failed": "Ошибка backend: {{details}}",
+  "Scenario.Read.InvalidJson": 'Файл "{{name}}" не содержит корректный JSON.',
+  "Scenario.Create.Failed": "Не удалось обработать задачу: {{details}}",
+  "Scenario.Create.Some.Failed":
+    "Не удалось обработать одну из задач: {{details}}",
   "Dialog.No": "Нет",
 } as const;
 

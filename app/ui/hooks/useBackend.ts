@@ -2,6 +2,8 @@
 
 import Papa from "papaparse";
 import { useMemo } from "react";
+import type { TranslationKey } from "../i18n/i18n-helper";
+import { LocalizedError } from "../i18n/errors";
 
 const API_BASE_URL = import.meta.env.TAURI_ENV_PLATFORM
   ? "http://127.0.0.1:8000"
@@ -9,7 +11,7 @@ const API_BASE_URL = import.meta.env.TAURI_ENV_PLATFORM
 
 const backendUrl = (path: string): string => `${API_BASE_URL}${path}`;
 
-export interface CsvParseResult {
+interface CsvParseResult {
   task: string;
   minSteps: string;
   instruct: string;
@@ -18,6 +20,7 @@ export interface CsvParseResult {
 export interface BackendStartupProgress {
   status: "idle" | "starting" | "ready" | "failed";
   message: string;
+  messageKey?: TranslationKey;
   error?: string;
   retryInSeconds?: number;
 }
@@ -28,10 +31,15 @@ export interface BackendStartupConnection {
   close: () => void;
 }
 
-export interface BackendApi {
+interface BackendStartupOptions {
+  onDisconnected?: () => void;
+}
+
+interface BackendApi {
   readAsCSV: (text: string) => CsvParseResult;
   startBackend: (
     onProgress: (progress: BackendStartupProgress) => void,
+    options?: BackendStartupOptions,
   ) => BackendStartupConnection;
   retryBackend: () => Promise<void>;
   createOne: (
@@ -70,13 +78,15 @@ export function useBackend(): BackendApi {
 
       startBackend(
         onProgress: (progress: BackendStartupProgress) => void,
+        options: BackendStartupOptions = {},
       ): BackendStartupConnection {
         const lifecycle = new AbortController();
         let eventSource: EventSource | null = null;
         let retryTimer: ReturnType<typeof setTimeout> | null = null;
         let attemptController: AbortController | null = null;
         let retryDelay = INITIAL_RETRY_DELAY_MS;
-        let settled = false;
+        let readyReached = false;
+        let disconnectedNotified = false;
         let resolveReady: (() => void) | undefined;
 
         const ready = new Promise<void>((resolve) => {
@@ -95,27 +105,34 @@ export function useBackend(): BackendApi {
           eventSource = null;
         };
 
+        const notifyDisconnected = (): void => {
+          if (!readyReached || disconnectedNotified) return;
+          disconnectedNotified = true;
+          options.onDisconnected?.();
+        };
+
         const publish = (progress: BackendStartupProgress): void => {
-          onProgress(progress);
-          if (progress.status === "ready" && !settled) {
-            settled = true;
+          if (progress.status === "ready") {
+            readyReached = true;
+            disconnectedNotified = false;
             clearRetry();
-            closeEvents();
+            retryDelay = INITIAL_RETRY_DELAY_MS;
             resolveReady?.();
           }
+          onProgress(progress);
         };
 
         const scheduleReconnect = (): void => {
-          if (lifecycle.signal.aborted || settled || retryTimer !== null)
-            return;
+          if (lifecycle.signal.aborted || retryTimer !== null) return;
 
+          notifyDisconnected();
           closeEvents();
           const delay = retryDelay;
           retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS);
           const deadline = Date.now() + delay;
 
           const updateCountdown = (): void => {
-            if (lifecycle.signal.aborted || settled) return;
+            if (lifecycle.signal.aborted) return;
 
             const remaining = Math.max(
               0,
@@ -123,7 +140,8 @@ export function useBackend(): BackendApi {
             );
             publish({
               status: "idle",
-              message: "Backend недоступен. Ожидание повторного подключения.",
+              message: "",
+              messageKey: "Backend.Startup.Unavailable",
               retryInSeconds: remaining,
             });
 
@@ -144,7 +162,7 @@ export function useBackend(): BackendApi {
         };
 
         const openEvents = (): void => {
-          if (lifecycle.signal.aborted || settled) return;
+          if (lifecycle.signal.aborted) return;
 
           closeEvents();
           const source = new EventSource(backendUrl("/api/events"));
@@ -165,8 +183,7 @@ export function useBackend(): BackendApi {
           };
 
           source.onerror = (): void => {
-            if (eventSource !== source || lifecycle.signal.aborted || settled)
-              return;
+            if (eventSource !== source || lifecycle.signal.aborted) return;
             source.close();
             eventSource = null;
             scheduleReconnect();
@@ -174,7 +191,7 @@ export function useBackend(): BackendApi {
         };
 
         const connect = async (): Promise<void> => {
-          if (lifecycle.signal.aborted || settled) return;
+          if (lifecycle.signal.aborted) return;
 
           clearRetry();
           const attempt = new AbortController();
@@ -199,9 +216,9 @@ export function useBackend(): BackendApi {
             if (lifecycle.signal.aborted || attempt.signal.aborted) return;
 
             publish(progress);
-            if (!settled) openEvents();
+            openEvents();
           } catch {
-            if (lifecycle.signal.aborted || settled) return;
+            if (lifecycle.signal.aborted) return;
             if (attempt.signal.aborted && !timedOut) return;
             scheduleReconnect();
           } finally {
@@ -215,14 +232,15 @@ export function useBackend(): BackendApi {
         return {
           ready,
           reconnect(): void {
-            if (lifecycle.signal.aborted || settled) return;
+            if (lifecycle.signal.aborted) return;
             clearRetry();
             closeEvents();
             attemptController?.abort();
             retryDelay = INITIAL_RETRY_DELAY_MS;
             publish({
               status: "starting",
-              message: "Повторная попытка подключения к backend.",
+              message: "",
+              messageKey: "Backend.Startup.Reconnecting",
             });
             void connect();
           },
@@ -241,10 +259,9 @@ export function useBackend(): BackendApi {
         });
         if (!response.ok) {
           const details = await response.text();
-          throw new Error(
-            details ||
-              "Не удалось повторить запуск backend: HTTP " + response.status,
-          );
+          throw new LocalizedError("Backend.Retry.Failed", {
+            details: details || "HTTP " + response.status,
+          });
         }
       },
 
@@ -268,7 +285,9 @@ export function useBackend(): BackendApi {
 
         const body = await response.text();
         if (!response.ok) {
-          throw new Error(body || "Ошибка backend: HTTP " + response.status);
+          throw new LocalizedError("Backend.Generate.Failed", {
+            details: body || "HTTP " + response.status,
+          });
         }
 
         try {

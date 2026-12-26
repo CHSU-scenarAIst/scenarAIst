@@ -30,12 +30,12 @@ application:
 frontend:
   development:
     command: npm run desktop:dev
-    before_dev_command: "npm run dev (cwd: ../.. от app/src-tauri, то есть корень репозитория)"
+    before_dev_command: "npm run front (cwd: ../.. от app/src-tauri, то есть корень репозитория)"
     dev_server: http://127.0.0.1:5173
     backend_url: http://127.0.0.1:8000
   production:
     command: npm run desktop:build
-    before_build_command: "npm run build (cwd: ../.. от app/src-tauri)"
+    before_build_command: "npm run front:build (cwd: ../.. от app/src-tauri)"
     assets: ../ui/build/client
     backend_url: http://127.0.0.1:8000
   behavior:
@@ -84,7 +84,7 @@ paths:
 
 repository_hygiene:
   requirement: Нет файлов, на которые никто не ссылается и которые не нужны инструментам сборки.
-  current_state: Найдены файлы без ссылок (см. implementation_gaps).
+  current_state: Выполнено; app/ui/Dockerfile удалён, favicon.ico подключён через links в app/ui/root.tsx.
 
 build:
   prerequisites:
@@ -99,7 +99,4 @@ build:
 implementation_gaps:
   - Portable-сборка явно не настроена.
   - Desktop-приложение не запускает backend и не завершает его при закрытии; запуск backend остаётся отдельной операцией.
-  - tauri.conf.json вызывает npm run dev и npm run build, но в package.json сейчас есть только front и front:build; desktop-сборка из текущего состояния упадёт на beforeDevCommand/beforeBuildCommand.
-  - app/ui/Dockerfile ссылается на отсутствующий app/ui/nginx.conf; файл не используется ни одним workflow или скриптом.
-  - app/ui/public/favicon.ico не подключён через Links или manifest и не упоминается в приложении.
   - app/src-tauri/README.md утверждает, что portable-сборка не настроена, что согласуется с реализацией, но требование portable-сборки не выполнено.

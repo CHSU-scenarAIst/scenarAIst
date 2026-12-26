@@ -8,6 +8,7 @@ Desktop-оболочка упаковывает интерфейс в натив
 
 ```sh
 cargo install tauri-cli --version "^2.0.0" --locked
+sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev
 ```
 
 Запуск desktop-приложения:

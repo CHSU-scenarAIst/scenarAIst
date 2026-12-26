@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "npm ci && uv --directory app/backend sync",
+    "sync": "npm ci && uv --directory app/backend sync && cd app/src-tauri",
     "front": "cd app/ui && react-router dev",
     "front:build": "cd app/ui && react-router build",
     "front:check": "cd app/ui && react-router typegen && tsc -p tsconfig.json",
@@ -12,20 +12,22 @@
     "back:add": "uv --directory app/backend add",
     "back:check": "uv --directory app/backend run ruff check && uv --directory app/backend run mypy && uv --directory app/backend run pytest",
     "back:format": "uv --directory app/backend run ruff format",
-    "desktop:dev": "cd app/src-tauri && cargo tauri dev",
-    "desktop:build": "cd app/src-tauri && cargo tauri build"
+    "desktop:dev": "cd app/src-tauri && npx tauri dev",
+    "desktop:build": "cd app/src-tauri && npx tauri build",
+    "desktop:add": "cd app/src-tauri && cargo add"
   },
   "dependencies": {
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.5",
     "react-markdown": "^10.1.0",
+    "react-router": "^8.5.5",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.12",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.4",

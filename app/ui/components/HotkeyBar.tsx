@@ -1,5 +1,5 @@
 // ! """ГорячиеКлавиши. Компонент отображения и обработки сочетаний горячих клавиш."""
-// TODO Компонент готов, упростить стили.
+// TODO Проверить.
 
 import type React from "react";
 import { useI18n } from "../i18n/i18n-helper";
@@ -30,6 +30,7 @@ export function HotkeyBar({
   onScrollUp,
   // * Обработчик события прокрутки вниз.
   onScrollDown,
+  disabled = false,
 }: Readonly<HotkeyBarProps>): React.JSX.Element {
   const { t } = useI18n();
   const bindings = useMemo<HotkeyBinding[]>(
@@ -131,6 +132,8 @@ export function HotkeyBar({
   // * Обработчики горячих клавиш.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (disabled) return;
+
       const binding = bindings.find((item) => item.key === event.code);
       if (!binding) return;
 
@@ -147,12 +150,12 @@ export function HotkeyBar({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [bindings]);
+  }, [bindings, disabled]);
 
   return (
     <footer
       className="flex h-7.5 min-h-7.5 items-center gap-3 overflow-x-auto whitespace-nowrap bg-black px-2"
-      aria-label="Keyboard shortcuts"
+      aria-label={t("Hotkeys.Label")}
     >
       {bindings.map((binding) => (
         <div
@@ -181,6 +184,7 @@ interface HotkeyBarProps {
   onCopy: () => void;
   onScrollUp: () => void;
   onScrollDown: () => void;
+  disabled?: boolean;
 }
 
 interface HotkeyBinding {

@@ -108,7 +108,7 @@ tooling:
     workflow: .github/workflows/ci.yml
     checks:
       backend: pre-commit с линтерами, статическими анализаторами и тестами с покрытием
-      frontend: проверка типов и сборка
+      frontend: npm run front:check и npm run front:build
       desktop: сборка без bundling
   release:
     workflow: .github/workflows/release.yml
@@ -125,17 +125,11 @@ environment:
       purpose: Публикация артефактов GitHub Release через tauri-action.
   documentation:
     requirement: Перечень обязательных секретов и переменных окружения задокументирован.
-    current_state: README не перечисляет переменные окружения в одном месте (см. implementation_gaps).
+    current_state: README содержит раздел «Переменные окружения и секреты» с перечнем GITHUB_TOKEN, UNSTRUCTURED_DISABLE_NOTICE и TAURI_ENV_PLATFORM.
 
 implementation_gaps:
-  - .github/workflows/ci.yml в job python-checks выполняет uv sync и обращается к pyproject.toml и uv.lock в корне репозитория, хотя эти файлы находятся в app/backend/.
-  - .github/workflows/ci.yml в jobs interface-checks и desktop-build вызывает npm run typecheck и npm run build, которых нет в package.json; фактические скрипты — front:check и front:build.
-  - app/src-tauri/tauri.conf.json вызывает npm run dev и npm run build, которых нет в package.json; фактические скрипты — front и front:build.
-  - В package.json скрипт front:format содержит значение "TODO".
-  - .pre-commit-config.yaml запускает npm run back:check и npm run front:check, но не запускает pre-commit для Python-файлов отдельно от этих скриптов; ruff format в CI и pre-commit не входит.
-  - README не содержит единого перечня обязательных секретов и переменных окружения (GITHUB_TOKEN, UNSTRUCTURED_DISABLE_NOTICE, TAURI_ENV_PLATFORM).
-  - app/ui/README.md ссылается на npm run dev, typecheck и build, которых нет в package.json; фактически доступны front, front:check и front:build.
-  - Комментарии в коде упоминают технологии реализации (FastAPI, React и т.п.), а README не содержит краткой сводки технологий.
+  - ruff format не входит в CI и pre-commit (pre-commit запускает npm run back:check и npm run front:check).
+  - Комментарии в коде местами упоминают технологии реализации (FastAPI, React и т.п.).
 
 out_of_scope:
   - Desktop-оболочка не запускает и не завершает backend.

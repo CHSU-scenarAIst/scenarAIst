@@ -2,6 +2,12 @@
 
 ScenarAIst создаёт структурированные сценарии действий персонала. Сценарий состоит из шагов с исполнителем, целевым объектом и действием. Для генерации можно подключить документы базы знаний.
 
+## Технологии
+
+- Backend: Python, FastAPI, LangGraph/LangChain, Pydantic, Qdrant Local.
+- Интерфейс: React, TypeScript, React Router, Vite, Tailwind CSS.
+- Desktop: Rust, Tauri 2.
+
 ## Состав проекта
 
 | Каталог            | Назначение                                         | Спецификация                             |
@@ -56,11 +62,19 @@ npm run front
 ## Проверки и сборка
 
 ```sh
-pre-commit run --all-files
-npm run build
+uv --directory app/backend run pre-commit run --all-files
+npm run front:build
 ```
 
 Для запуска desktop-приложения и сборки установщика используйте команды из [app/src-tauri/README.md](app/src-tauri/README.md).
+
+## Переменные окружения и секреты
+
+| Имя                           | Где используется                | Назначение                                                                                           |
+| ----------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN`                | `.github/workflows/release.yml` | Публикация артефактов GitHub Release через tauri-action.                                             |
+| `UNSTRUCTURED_DISABLE_NOTICE` | `npm run back`                  | Отключает уведомление библиотеки unstructured.                                                       |
+| `TAURI_ENV_PLATFORM`          | `app/ui/hooks/useBackend.ts`    | Признак запуска в Tauri; включает обращение к `http://127.0.0.1:8000`. Задаётся Tauri автоматически. |
 
 GitHub Actions:
 

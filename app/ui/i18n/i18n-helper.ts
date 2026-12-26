@@ -58,3 +58,13 @@ export function useI18n(): I18nContextValue {
   }
   return context;
 }
+
+const fallback: I18nContextValue = {
+  language: "ru",
+  setLanguage: () => undefined,
+  t: (key) => translations.ru[key],
+};
+
+export function useI18nOptional(): I18nContextValue {
+  return useContext(I18nContext) ?? fallback;
+}

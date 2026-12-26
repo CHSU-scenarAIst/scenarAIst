@@ -51,17 +51,18 @@ class AgentState(BaseModel):
         """Создать из параметров генерации."""
         return cls(task=task, answer="", min_steps=min_steps)
 
+    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
+    model_config = ConfigDict(validate_assignment=True, validate_default=True)
+    _steps_indexes: dict[str, int] = PrivateAttr(default_factory=dict)
+    _remaining_steps: RemainingSteps = PrivateAttr(default=25)
+
     def find(self, id: str) -> int | None:
-        """Вернуть индекс Шага в списке по его ID."""
         return self._steps_indexes.get(id)
 
     def count_steps(self) -> int:
-        """Вернуть число Шагов в Сценарии."""
         return len(self._steps_indexes)
 
     def serialize(self) -> str:
-        """Вернуть Сценарий с порядковыми номерами Шагов."""
-        """Сценарий. Структура итогового Сценария."""
         data = self.model_dump(
             mode="json",
             include={"task", "answer", "sources"},
@@ -71,18 +72,10 @@ class AgentState(BaseModel):
         ]
         return json.dumps(data, ensure_ascii=False, indent=2)
 
-    # ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
-    model_config = ConfigDict(validate_assignment=True, validate_default=True)
-
-    remaining_steps: RemainingSteps = 25
-    """Максимальное число вызовов модели ИИ."""
-
     @field_validator("min_steps")
     @classmethod
     def _validate_min_steps(cls, min_steps: int) -> int:
         return max(0, min_steps)
-
-    _steps_indexes: dict[str, int] = PrivateAttr(default_factory=dict)
 
     def model_post_init(self, _context: Any) -> None:
         self.__rebuild_steps_indexes()

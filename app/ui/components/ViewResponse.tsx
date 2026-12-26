@@ -1,11 +1,13 @@
-// ! """ОтветАгента. Компонент отображения ответов агента-Сценариста."""
+// ! """ОтветАгента. Компонент отображения ответов модели ИИ."""
+// ? Готово
 
 import type React from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useI18n } from "../i18n/i18n-helper";
 
-interface ScenarioStep {
+// * ШагСценария. Атомарная единица Сценария.
+interface Step {
   id: string;
   order: number;
   actor: string;
@@ -13,23 +15,22 @@ interface ScenarioStep {
   action: string;
 }
 
-interface ScenarioSource {
-  id: string;
-  source: string;
-  content: string;
-}
-
-interface FormattedResponse {
+// * Сценарий. Структура итогового Сценария.
+interface AgentResponse {
   task: string;
   answer: string;
-  steps: ScenarioStep[];
-  sources: ScenarioSource[];
+  steps: Step[];
+  sources: {
+    id: string;
+    source: string;
+    content: string;
+  }[];
 }
 
 export function ViewResponse({
-  // * Исходный ответ API. Сохраняется без изменений.
+  // * Исходный ответ обработчика пользовательского интерфейса.
   answer,
-  // ! [AI Note] Не_добавлять_в / удалить_из diagrammy \`responseRef\`, \`onCopyRequested\`
+  // ! [AI Note] Не_добавлять_в / удалить_из diagrammy `responseRef`, `onCopyRequested`
   responseRef,
   onCopyRequested,
 }: Readonly<ViewResponseProps>): React.JSX.Element {
@@ -161,6 +162,8 @@ export function ViewResponse({
   );
 }
 
+// ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
+
 interface ViewResponseProps {
   answer: string;
   onCopyRequested: () => void;
@@ -180,7 +183,7 @@ export function scrollResponseBy(
   );
 }
 
-function parseResponse(value: string): FormattedResponse | null {
+function parseResponse(value: string): AgentResponse | null {
   try {
     const parsed: unknown = JSON.parse(value);
     if (!isRecord(parsed)) return null;
@@ -192,7 +195,7 @@ function parseResponse(value: string): FormattedResponse | null {
     if (!hasResponseShape) return null;
 
     const steps = Array.isArray(parsed.steps)
-      ? parsed.steps.flatMap((step, index): ScenarioStep[] => {
+      ? parsed.steps.flatMap((step, index): Step[] => {
           if (!isRecord(step)) return [];
           return [
             {
@@ -208,7 +211,11 @@ function parseResponse(value: string): FormattedResponse | null {
 
     const sources = isRecord(parsed.sources)
       ? Object.entries(parsed.sources).flatMap(
-          ([id, source]): ScenarioSource[] => {
+          ([id, source]): {
+            id: string;
+            source: string;
+            content: string;
+          }[] => {
             if (!isRecord(source)) return [];
             return [
               {

@@ -1,3 +1,5 @@
+import { LocalizedError } from "../i18n/errors";
+
 interface WritableFile {
   write(content: string): Promise<void>;
   close(): Promise<void>;
@@ -35,7 +37,7 @@ export async function readScenario(file: File): Promise<string> {
   try {
     JSON.parse(contents);
   } catch {
-    throw new Error('Файл "' + file.name + '" не содержит корректный JSON.');
+    throw new LocalizedError("Scenario.Read.InvalidJson", { name: file.name });
   }
   return contents;
 }

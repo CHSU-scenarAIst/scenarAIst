@@ -11,9 +11,9 @@ project:
   route: app/ui/routes/home.tsx
   rendering: Клиентский режим; SSR отключён.
   build_output: app/ui/build/client/
-  project_manifest: package.json
+  project_manifest: package.json в корне репозитория
   package_manager: npm
-  lockfile: package-lock.json
+  lockfile: package-lock.json в корне репозитория
   readme: Документация frontend использует только существующие npm scripts.
 
 components:
@@ -23,24 +23,27 @@ components:
     behavior:
       - Управляет режимом, языком, очередью задач и текущим ответом.
       - В одиночном режиме (mode 0) отправляет первую непустую задачу.
-      - В массовом режиме (mode 1) отправляет все непустые задачи параллельно.
+      - В массовом режиме (mode 1) отправляет все непустые задачи последовательно, по одной, чтобы UI показывал прогресс; очередь и ответ обновляются после каждой задачи.
       - Каждая задача разбирается readAsCSV и отправляется через createOne.
-      - Результаты массовой обработки собираются через Promise.allSettled; ошибка одной задачи не отменяет остальные.
-      - Успешно обработанные задачи удаляются из очереди, последний успешный ответ показывается в ViewResponse; при наличии ошибок к ответу добавляется сообщение.
-      - Управляет подключением к backend и окном ожидания.
+      - Ошибка одной задачи не останавливает остальные; список ошибок выводится параллельно обработке.
+      - Успешно обработанные задачи удаляются из очереди, показываются в ViewResponse; при наличии ошибок к ответу добавляется сообщение.
+      - Управляет подключением к backend и окном ожидания; при потере связи после ready окно показывается снова.
       - Поддерживает загрузку задач из текстового/CSV-файла и сценария из JSON-файла через скрытый input.
-      - Очищает ответ и очередь задач, управляет диалогом выхода.
+      - Очищает ответ и очередь задач, управляет диалогом выхода (Escape и клик по фону закрывают диалог, данные не очищаются).
+      - Отключает глобальные горячие клавиши, пока открыто окно подключения или диалог выхода.
   BackendStartupModal:
     module: app/ui/components/BackendStartupModal.tsx
     public_props:
       progress: BackendStartupProgress
+      retrying: boolean
       onReconnect: "() => void"
       onRetry: "() => void"
     behavior:
-      - Показывает состояние, сообщение и текст ошибки backend.
+      - Показывает состояние, сообщение и текст ошибки backend; сообщение может задаваться ключом локализации messageKey.
       - В состоянии idle отображает время до следующей попытки и кнопку ручного подключения.
       - В состоянии failed отображает ошибку и кнопку повторной инициализации.
       - В состояниях starting и idle отображает индикатор загрузки.
+      - Кнопка повторной инициализации блокируется на время запроса retryBackend.
   HotkeyBar:
     module: app/ui/components/HotkeyBar.tsx
     public_props:
@@ -55,8 +58,9 @@ components:
       onCopy: "() => void"
       onScrollUp: "() => void"
       onScrollDown: "() => void"
+      disabled: boolean, optional, по умолчанию false
     behavior:
-      - Регистрирует глобальные обработчики keydown по event.code.
+      - Регистрирует глобальные обработчики keydown по event.code; при disabled обработчики не срабатывают.
       - Для горячих клавиш с модификатором требует event.ctrlKey или event.metaKey; для стрелок модификатор запрещён.
       - Стрелки не перехватываются, когда фокус находится в HTMLInputElement.
   StatusBar:
@@ -64,12 +68,11 @@ components:
     public_props:
       currentMode: TranslationKey
       queryCount: number
+      currentTask: string, optional
+      progress: StatusProgress, optional
     behavior:
-      - Отображает текущий режим и общее количество записей очереди.
-    contract:
-      - Строка статуса показывает режим, число непустых задач и текст выполняемой задачи.
-      - При выходе текста за экран он сокращается с помощью "..." (у текущей реализации overflow-hidden и whitespace-nowrap без троеточия).
-      - Текущая реализация отображает только режим и общее число записей очереди, включая пустые (см. implementation_gaps).
+      - Отображает текущий режим, число непустых задач очереди, прогресс отправки (выполнено N из M) и текст текущей выполняемой задачи.
+      - При переполнении текст сокращается с помощью "..." (класс truncate), полный текст доступен в атрибуте title.
   UserQueries:
     module: app/ui/components/UserQueries.tsx
     public_props:
@@ -82,7 +85,7 @@ components:
       isBusy: boolean
     behavior:
       - Позволяет добавлять, редактировать и удалять записи очереди.
-      - Блокирует редактирование, удаление, добавление и отправку во время обработки.
+      - Блокирует отправку во время обработки; редактирование, удаление и добавление записей остаются доступными.
       - Прокручивает список к последней записи и автоматически фокусирует последнее поле ввода.
       - Экспортирует helpers getQueryCount, getQuery, getFirstQuery и тип QueryItem.
   ViewResponse:
@@ -105,7 +108,7 @@ backend_client:
     useBackend: "() => BackendApi"
     BackendApi:
       readAsCSV: "(text: string) => CsvParseResult"
-      startBackend: "(onProgress: (progress: BackendStartupProgress) => void) => BackendStartupConnection"
+      startBackend: "(onProgress: (progress: BackendStartupProgress) => void, options?: BackendStartupOptions) => BackendStartupConnection"
       retryBackend: "() => Promise<void>"
       createOne: "(uid: string, task: string, minSteps: string, instruct: string) => Promise<string>"
       copyToClipboard: "(text: string) => Promise<void>"
@@ -119,8 +122,12 @@ backend_client:
       fields:
         status: idle | starting | ready | failed
         message: string
+        messageKey: TranslationKey, optional — ключ локализации сообщения
         error: string, optional
         retryInSeconds: number, optional
+    BackendStartupOptions:
+      fields:
+        onDisconnected: "() => void, optional — вызывается один раз при потере связи после ready"
     BackendStartupConnection:
       fields:
         ready: Promise<void>
@@ -131,9 +138,10 @@ backend_client:
       - Разбирает первую строку с разделителем запятая через Papa.parse; ошибки разбора приводят к исключению.
       - minSteps берётся из второй колонки, если она соответствует /^-?\d+$/, иначе "-1"; instruct из третьей колонки или пустая строка.
     create_one:
-      - Отправляет JSON {task, min_steps: Number(minSteps), instruct}.
-      - При HTTP-ошибке бросает Error с телом ответа или статусом.
+      - "Отправляет JSON {task, min_steps: Number(minSteps), instruct}"
+      - При HTTP-ошибке бросает LocalizedError с ключом Backend.Generate.Failed.
       - Если тело является JSON-строкой, возвращает её; если JSON-объектом — форматирует его через JSON.stringify(..., null, 2); иначе возвращает исходный текст.
+    errors: Пользовательские ошибки бросаются как LocalizedError (ключ и параметры интерполяции) и переводятся через errorMessage.
   integration:
     browser_base_url: Относительный путь "" (запросы идут на /api того же origin).
     tauri_base_url: http://127.0.0.1:8000 при заданном import.meta.env.TAURI_ENV_PLATFORM.
@@ -149,8 +157,8 @@ backend_client:
       instruct: string
     startup_flow:
       - Сначала выполняет GET /api/health с таймаутом 5 секунд.
-      - После ответа публикует прогресс и открывает SSE /api/events; при ошибке EventSource планирует переподключение с экспоненциальной задержкой.
-      - При достижении статуса ready закрывает SSE и разрешает ready.
+      - После ответа публикует прогресс и открывает SSE /api/events; при ошибке EventSource или health планирует переподключение с экспоненциальной задержкой.
+      - При достижении статуса ready разрешает ready, но SSE остаётся открытым; при потере SSE или health связь перезапускается через retry_policy, onDisconnected вызывается один раз на каждый переход ready → не-ready.
     retry_policy:
       initial_delay: 1 секунда
       maximum_delay: 30 секунд
@@ -168,10 +176,10 @@ localization:
   provider: I18nProvider
   hook: useI18n
   default_language: ru
-  behavior: Оба словаря должны предоставлять один и тот же набор ключей (сейчас 47 общих ключей).
+  behavior: Оба словаря предоставляют один и тот же набор ключей (сейчас 70 общих ключей).
   language_isolation:
-    requirement: Компоненты и страницы не знают о текущем языке интерфейса и используют только ключи/теги текста из общего механизма локализации.
-    status: Не выполнено полностью; см. implementation_gaps.
+    requirement: Компоненты, хуки и сервисы не знают о текущем языке интерфейса; пользовательские строки и ошибки используют ключи локализации (LocalizedError / errorMessage).
+    status: Выполнено; начальный HTML lang="ru", document.title и lang обновляются по выбранному языку.
 
 files:
   module: app/ui/services/scenarioFiles.ts
@@ -184,10 +192,10 @@ files:
       - Читает файл построчно (split по \n).
       - Удаляет пробелы по краям строк и пропускает пустые строки.
     json:
-      - Проверяет синтаксическую корректность JSON.
+      - Проверяет синтаксическую корректность JSON; при ошибке бросает LocalizedError с ключом Scenario.Read.InvalidJson.
       - Возвращает исходный текст файла без преобразования схемы.
     save:
-      - Нормализует имя файла (убирает .json, заменяет запрещённые символы и управляющие символы на "_") и добавляет .json.
+      - Нормализует имя файла (убирает .json, заменяет запрещённые символы и управляющие символы на "_"), при пустом результате использует "scenario" и добавляет .json.
       - В браузере с showDirectoryPicker предлагает выбрать каталог.
       - Если файл уже существует, записывает резервную копию с суффиксом .bak.
       - Записывает данные через writable stream; при ошибке прерывает незавершённую запись.
@@ -209,24 +217,14 @@ hotkeys:
     - "ArrowUp: прокрутить ответ вверх"
     - "ArrowDown: прокрутить ответ вниз"
 
-build:
-  requirements:
-    node: package.json engines.node (>=22.12.0)
-
 connection_requirements:
   - При потере подключения к backend окно подключения показывается снова.
-  - Состояние реализует текущий startup_flow и retry_policy; после статуса ready SSE закрывается, восстановление потери связи не реализовано (см. implementation_gaps).
+  - Состояние реализует startup_flow и retry_policy; после ready SSE остаётся открытым, потеря связи возвращает окно подключения и запускает переподключение.
 
-secrets:
+environment:
   - name: TAURI_ENV_PLATFORM
     where: app/ui/hooks/useBackend.ts
     purpose: Признак запуска внутри Tauri; включает обращение к http://127.0.0.1:8000.
     note: Автоматически задаётся Tauri при сборке frontend.
 
-implementation_gaps:
-  - После первого статуса ready клиент закрывает SSE-подключение и прекращает проверку health; потеря связи с backend после успешного старта не возвращает окно подключения.
-  - StatusBar отображает число всех записей очереди, включая пустые, и не показывает текст текущей выполняемой задачи; троеточие при переполнении не реализовано.
-  - Компоненты и страницы используют строковые литералы вместо ключей локализации: App.tsx, UserQueries.tsx, root.tsx, routes/home.tsx содержат захардкоженные русские строки.
-  - В package.json отсутствуют скрипты dev, typecheck и build, на которые ссылаются .github/workflows/ci.yml и app/src-tauri/tauri.conf.json; используются front, front:check и front:build.
-  - app/ui/Dockerfile ссылается на отсутствующий app/ui/nginx.conf.
-  - app/ui/public/favicon.ico не подключён через Links или manifest.
+implementation_gaps: []

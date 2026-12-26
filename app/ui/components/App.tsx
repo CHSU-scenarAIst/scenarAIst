@@ -1,12 +1,12 @@
 // ! ИнтерфейсПользователя. Сборщик пользовательского интерфейса.
 
 import type React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ViewResponse, scrollResponseBy } from "./ViewResponse";
 import { BackendStartupModal } from "./BackendStartupModal";
 import { HotkeyBar } from "./HotkeyBar";
-import { StatusBar } from "./StatusBar";
-import { getFirstQuery, type QueryItem, UserQueries } from "./UserQueries";
+import { StatusBar, type StatusProgress } from "./StatusBar";
+import { getFirst, type TaskItem, UserQueries } from "./UserQueries";
 import {
   type BackendStartupConnection,
   type BackendStartupProgress,
@@ -18,6 +18,7 @@ import {
   type Language,
   type TranslationKey,
 } from "../i18n/i18n-helper";
+import { errorMessage } from "../i18n/errors";
 import {
   readLinesFromFile,
   readScenario,
@@ -43,31 +44,38 @@ function AppContent(): React.JSX.Element {
   const [currentResponse, setCurrentResponse] = useState<string>("");
   const [scenarioName, setScenarioName] = useState<string | null>(null);
   // * Список пользовательских запросов.
-  const [queries, setQueries] = useState<QueryItem[]>([]);
+  const [tasks, setQueries] = useState<TaskItem[]>([]);
   // * Состояние подключения и запуска backend.
   const [backendReady, setBackendReady] = useState<boolean>(false);
   const [backendProgress, setBackendProgress] =
     useState<BackendStartupProgress>(() => ({
       status: "idle",
-      message: t("Backend.Startup.Waiting"),
+      message: "",
+      messageKey: "Backend.Startup.Waiting",
     }));
+  const [retryingBackend, setRetryingBackend] = useState<boolean>(false);
 
   const backendConnectionRef = useRef<BackendStartupConnection | null>(null);
 
   useEffect(() => {
     let active = true;
-    const connection = backend.startBackend((progress) => {
-      if (active) {
+    const connection = backend.startBackend(
+      (progress) => {
+        if (!active) return;
         setBackendProgress(progress);
-      }
-    });
+        if (progress.status === "ready") {
+          setBackendReady(true);
+        }
+      },
+      {
+        onDisconnected: () => {
+          if (active) {
+            setBackendReady(false);
+          }
+        },
+      },
+    );
     backendConnectionRef.current = connection;
-
-    void connection.ready.then(() => {
-      if (active) {
-        setBackendReady(true);
-      }
-    });
 
     return () => {
       active = false;
@@ -83,6 +91,13 @@ function AppContent(): React.JSX.Element {
   }, [language, t]);
   // * Признак выполняющегося запроса к backend.
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  // * Прогресс массовой обработки задач.
+  const [sendProgress, setSendProgress] = useState<StatusProgress>({
+    done: 0,
+    total: 0,
+  });
+  // * Текст текущей выполняемой задачи.
+  const [currentTask, setCurrentTask] = useState<string>("");
   // * Состояние диалога подтверждения выхода.
   const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
 
@@ -122,7 +137,7 @@ function AppContent(): React.JSX.Element {
   }, []);
 
   // * Обновить текст задачи.
-  const updateQuery = useCallback((uid: string, text: string): void => {
+  const updateTask = useCallback((uid: string, text: string): void => {
     setQueries((current) =>
       current.map((query) => (query.uid === uid ? { ...query, text } : query)),
     );
@@ -225,8 +240,7 @@ function AppContent(): React.JSX.Element {
       await saveScenarioFile(currentResponse, scenarioName ?? makeUid());
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      const details = error instanceof Error ? error.message : String(error);
-      window.alert(t("Scenario.Save.Failed") + ": " + details);
+      window.alert(t("Scenario.Save.Failed") + ": " + errorMessage(error, t));
     }
   }, [currentResponse, makeUid, scenarioName, t]);
 
@@ -237,7 +251,7 @@ function AppContent(): React.JSX.Element {
 
   // * Отправить одну задачу в FastAPI backend.
   const processSingleQuery = useCallback(
-    async (query: QueryItem): Promise<{ uid: string; response: string }> => {
+    async (query: TaskItem): Promise<{ uid: string; response: string }> => {
       const parsed = backend.readAsCSV(query.text.trim());
       const response = await backend.createOne(
         query.uid,
@@ -257,53 +271,56 @@ function AppContent(): React.JSX.Element {
 
     const targets =
       currentMode === 0
-        ? [getFirstQuery(queries)].filter(
-            (query): query is QueryItem => query !== null,
-          )
-        : queries.filter((query) => query.text.trim() !== "");
+        ? [getFirst(tasks)].filter((query): query is TaskItem => query !== null)
+        : tasks.filter((query) => query.text.trim() !== "");
 
     if (targets.length === 0) return;
 
     setIsBusy(true);
+    setSendProgress({ done: 0, total: targets.length });
     try {
-      const results = await Promise.allSettled(targets.map(processSingleQuery));
-      const completed = results.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value] : [],
-      );
+      const failed: string[] = [];
+      let lastSucceeded = false;
+      let done = 0;
 
-      if (completed.length > 0) {
-        const completedIds = new Set(completed.map((item) => item.uid));
-        setQueries((current) =>
-          current.filter((query) => !completedIds.has(query.uid)),
-        );
-        setScenarioName(null);
+      for (const query of targets) {
+        setCurrentTask(query.text.trim());
+        try {
+          const result = await processSingleQuery(query);
+          done += 1;
+          lastSucceeded = true;
+          setSendProgress({ done, total: targets.length });
+          setQueries((current) =>
+            current.filter((item) => item.uid !== query.uid),
+          );
+          setScenarioName(null);
+          setCurrentResponse(result.response);
+        } catch (error) {
+          done += 1;
+          lastSucceeded = false;
+          setSendProgress({ done, total: targets.length });
+          failed.push(errorMessage(error, t));
+        }
       }
 
-      if (completed.length > 0) {
-        setCurrentResponse(completed[completed.length - 1].response);
-      }
-
-      const failed = results.find((result) => result.status === "rejected");
-      if (failed?.status === "rejected") {
+      if (failed.length > 0) {
+        const details = failed
+          .filter((item, index, all) => all.indexOf(item) === index)
+          .join("; ");
         const message =
-          failed.reason instanceof Error
-            ? failed.reason.message
-            : "Неизвестная ошибка";
+          failed.length === targets.length
+            ? t("Scenario.Create.Failed", { details })
+            : t("Scenario.Create.Some.Failed", { details });
         setCurrentResponse(
-          (current) =>
-            (completed.length > 0 ? current + "\n\n" : "") +
-            "Не удалось обработать одну из задач: " +
-            message,
+          (current) => (lastSucceeded ? current + "\n\n" : "") + message,
         );
       }
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Неизвестная ошибка";
-      setCurrentResponse(`Не удалось обработать задачу: ${message}`);
     } finally {
+      setCurrentTask("");
+      setSendProgress({ done: 0, total: 0 });
       setIsBusy(false);
     }
-  }, [currentMode, isBusy, processSingleQuery, queries]);
+  }, [currentMode, isBusy, processSingleQuery, tasks, t]);
 
   // * Загрузить задачи из локального текстового файла.
   const handleLoadFile = useCallback(
@@ -315,7 +332,7 @@ function AppContent(): React.JSX.Element {
       try {
         if (file.name.toLowerCase().endsWith(".json")) {
           setCurrentResponse(await readScenario(file));
-          setScenarioName(file.name.slice(0, -5));
+          setScenarioName(file.name.replace(/\.json$/i, ""));
           return;
         }
 
@@ -330,8 +347,7 @@ function AppContent(): React.JSX.Element {
         setCurrentMode(1);
         setScenarioName(null);
       } catch (error) {
-        const details = error instanceof Error ? error.message : String(error);
-        window.alert(t("Scenario.Read.Failed") + ": " + details);
+        window.alert(t("Scenario.Read.Failed") + ": " + errorMessage(error, t));
       }
     },
     [makeUid, t],
@@ -345,21 +361,81 @@ function AppContent(): React.JSX.Element {
     [setLanguage],
   );
 
+  // * Сменить режим работы программы.
+  const switchMode = useCallback((): void => {
+    setCurrentMode((current) => (current + 1) % MODES_LENGTH);
+  }, []);
+
+  const handleRetryBackend = useCallback((): void => {
+    setRetryingBackend(true);
+    setBackendProgress({
+      status: "starting",
+      message: "",
+      messageKey: "Backend.Startup.Retrying",
+    });
+    void backend
+      .retryBackend()
+      .catch((error) => {
+        setBackendProgress({
+          status: "failed",
+          message: "",
+          messageKey: "Backend.Startup.FailedTitle",
+          error: errorMessage(error, t),
+        });
+      })
+      .finally(() => {
+        setRetryingBackend(false);
+      });
+  }, [backend, t]);
+
+  const handleReconnectBackend = useCallback((): void => {
+    backendConnectionRef.current?.reconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!showExitDialog) return;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setShowExitDialog(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showExitDialog]);
+
+  const modalOpen = !backendReady || showExitDialog;
+  const languageLabels = useMemo(
+    () => [
+      { value: "ru", label: t("Language.Ru") },
+      { value: "en", label: t("Language.En") },
+    ],
+    [t],
+  );
+
   // * Параметры главного окна: исходный размер 1500×700, минимальный 900×500.
   // * Цвет фона окна задаётся в CSS; заголовок документа — по текущему языку.
   return (
     <div className="flex h-screen min-w-225 min-h-125 flex-col overflow-hidden bg-[#e8e8e8] font-sans text-[13px] text-[#111]">
-      <StatusBar currentMode={MODES[currentMode]} queryCount={queries.length} />
+      <StatusBar
+        currentMode={MODES[currentMode]}
+        countTasks={tasks.filter((query) => query.text.trim() !== "").length}
+        currentTask={currentTask}
+        progress={sendProgress}
+      />
 
       <div className="flex justify-end px-1.5 py-1">
         <select
           className="h-7 cursor-pointer rounded-sm border border-[#b5b5b5] bg-white px-2 py-0.5 text-[13px] text-[#111]"
           value={language}
           onChange={handleLanguageChange}
-          aria-label="Language"
+          aria-label={t("Language.Label")}
         >
-          <option value="ru">Русский</option>
-          <option value="en">English</option>
+          {languageLabels.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -373,12 +449,12 @@ function AppContent(): React.JSX.Element {
         />
 
         <UserQueries
-          queries={queries}
+          tasks={tasks}
           isBusy={isBusy}
           lastInputRef={lastInputRef}
-          onUpdateQuery={updateQuery}
-          onRemoveQuery={removeByUid}
-          onAddQuery={() => addQuery("")}
+          onUpdateTask={updateTask}
+          onRemoveTask={removeByUid}
+          onAddTask={() => addQuery("")}
           onRunRequested={() => {
             void send();
           }}
@@ -397,15 +473,18 @@ function AppContent(): React.JSX.Element {
       </div>
 
       <HotkeyBar
+        disabled={modalOpen}
         onSend={() => {
           void send();
         }}
         onPaste={() => {
           void pasteFromClipboard();
         }}
-        onMode={() => setCurrentMode((current) => (current + 1) % MODES_LENGTH)}
+        onMode={switchMode}
         onCopy={copyResponseOrSelection}
-        onSave={saveAsJson}
+        onSave={() => {
+          void saveAsJson();
+        }}
         onAdd={() => addQuery("")}
         onDelete={removeLast}
         onLoad={() => fileInputRef.current?.click()}
@@ -427,31 +506,29 @@ function AppContent(): React.JSX.Element {
       {!backendReady && (
         <BackendStartupModal
           progress={backendProgress}
-          onReconnect={() => backendConnectionRef.current?.reconnect()}
-          onRetry={() => {
-            setBackendProgress({
-              status: "starting",
-              message: t("Backend.Startup.Retrying"),
-            });
-            void backend.retryBackend().catch((error) => {
-              setBackendProgress({
-                status: "failed",
-                message: t("Backend.Startup.FailedTitle"),
-                error:
-                  error instanceof Error ? error.message : "Неизвестная ошибка",
-              });
-            });
-          }}
+          retrying={retryingBackend}
+          onReconnect={handleReconnectBackend}
+          onRetry={handleRetryBackend}
         />
       )}
 
       {showExitDialog && (
-        <dialog
+        <div
           className="fixed inset-0 z-1000 flex items-center justify-center bg-black/35"
-          aria-modal="true"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShowExitDialog(false);
+          }}
         >
-          <div className="min-w-80 rounded-sm border border-[#999] bg-[#f2f2f2] p-4 shadow-xl">
-            <div className="mb-4 text-sm font-semibold text-[#111]">
+          <dialog
+            open
+            className="min-w-80 rounded-sm border border-[#999] bg-[#f2f2f2] p-4 shadow-xl"
+            aria-modal="true"
+            aria-labelledby="exit-dialog-title"
+          >
+            <div
+              id="exit-dialog-title"
+              className="mb-4 text-sm font-semibold text-[#111]"
+            >
               {t("Exit.Question")}
             </div>
             <div className="flex justify-end gap-2">
@@ -459,7 +536,6 @@ function AppContent(): React.JSX.Element {
                 type="button"
                 className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
                 onClick={() => {
-                  clearAll();
                   setShowExitDialog(false);
                   window.close();
                 }}
@@ -475,8 +551,8 @@ function AppContent(): React.JSX.Element {
                 {t("Dialog.No")}
               </button>
             </div>
-          </div>
-        </dialog>
+          </dialog>
+        </div>
       )}
     </div>
   );

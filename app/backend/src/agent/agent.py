@@ -76,7 +76,7 @@ class ScenarAIstAgent:
             ),
             HumanMessage(task),
         ]
-        state.remaining_steps = self._model.max_chat_invokes
+        state._remaining_steps = self._model.max_chat_invokes
         LOGGER.debug(LOG_PATTERN, "Start AgentState", state)
         try:
             data = self.agent.invoke(input=state)
@@ -140,19 +140,19 @@ class ScenarAIstAgent:
         }
 
     def _router_node(self, state: AgentState) -> str:
-        if state.remaining_steps <= 2:
-            LOGGER.warning(LOG_ROUTING, f"Осталось шагов: {state.remaining_steps}", END)
+        if state._remaining_steps <= 2:
+            LOGGER.warning(LOG_ROUTING, f"Осталось шагов: {state._remaining_steps}", END)
             return END
 
         if self._tools and tools_condition(state) == "tools":
-            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.remaining_steps}", TOOL_NODE)
+            LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state._remaining_steps}", TOOL_NODE)
             return TOOL_NODE
 
         if state.count_steps() < state.min_steps:
             LOGGER.info(LOG_ROUTING, state.invokes_count, CHAT_NODE)
             return CHAT_NODE
 
-        LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state.remaining_steps}", END)
+        LOGGER.info(LOG_ROUTING, f"{state.invokes_count}/{state._remaining_steps}", END)
         return END
 
 

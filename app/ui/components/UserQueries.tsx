@@ -1,5 +1,5 @@
 // ! СписокПараметров. Компонент управления списком пользовательских запросов.
-// TODO Компонент готов, упростить стили.
+// ? Готово
 
 import type React from "react";
 import { useEffect, useRef } from "react";
@@ -7,13 +7,13 @@ import { useI18n } from "../i18n/i18n-helper";
 
 export function UserQueries({
   // * Список пользовательских задач.
-  queries,
+  tasks,
   // * Обработчик добавления новой задачи.
-  onAddQuery,
+  onAddTask,
   // * Обработчик удаления задачи по ID.
-  onRemoveQuery,
+  onRemoveTask,
   // * Обработчик изменения текста задачи.
-  onUpdateQuery,
+  onUpdateTask,
   // * Сигнал запроса запуска обработки.
   onRunRequested,
   // ! [AI Note] Не_добавлять_в / удалить_из diagrammy `lastInputRef`, `isBusy`
@@ -26,7 +26,7 @@ export function UserQueries({
   // * Признак автоматического фокуса последнего поля.
   const autofocusLastRef = useRef<boolean>(false);
   // * Текущее число задач.
-  const queryCount = getQueryCount(queries);
+  const queryCount = getTaskCount(tasks);
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -55,26 +55,24 @@ export function UserQueries({
         ref={listRef}
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1"
       >
-        {queries.map((query, index) => (
+        {tasks.map((query, index) => (
           <div
             key={query.uid}
             className="flex h-8.5 min-h-8.5 items-center gap-0.5 rounded-sm border border-[#ccc] bg-white px-1"
           >
             <input
-              ref={index === queries.length - 1 ? lastInputRef : null}
+              ref={index === tasks.length - 1 ? lastInputRef : null}
               type="text"
-              className="h-6.5 min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] text-[#111] outline-none"
+              className="query-input h-6.5 min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] text-[#111] outline-none"
               value={query.text}
-              onChange={(event) => onUpdateQuery(query.uid, event.target.value)}
-              disabled={isBusy}
-              aria-label={`Query ${index + 1}`}
+              onChange={(event) => onUpdateTask(query.uid, event.target.value)}
+              aria-label={t("Query.FieldLabel", { index: index + 1 })}
             />
             <button
               type="button"
               className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent text-[#333] hover:bg-[#ececec] disabled:cursor-wait disabled:opacity-60"
-              onClick={() => onRemoveQuery(query.uid)}
+              onClick={() => onRemoveTask(query.uid)}
               title={t("Query.Delete.Tip")}
-              disabled={isBusy}
             >
               ✕
             </button>
@@ -86,9 +84,8 @@ export function UserQueries({
         <button
           type="button"
           className="h-7 cursor-pointer rounded-sm border border-[#bdbdbd] bg-[#f6f6f6] px-3 text-[13px] text-[#111] hover:bg-[#e6e6e6] disabled:cursor-wait disabled:opacity-60"
-          onClick={onAddQuery}
+          onClick={onAddTask}
           title={t("Query.Add.Tip")}
-          disabled={isBusy}
         >
           {t("Query.Add.Text")}
         </button>
@@ -106,22 +103,8 @@ export function UserQueries({
   );
 }
 
-// * Число задач в списке.
-export function getQueryCount(queries: QueryItem[]): number {
-  return queries.length;
-}
-
-// * Получить задачу по индексу.
-export function getQuery(
-  queries: QueryItem[],
-  index: number,
-): QueryItem | null {
-  if (index < 0 || index >= queries.length) return null;
-  return copyQuery(queries[index]);
-}
-
 // * Получить первую непустую задачу.
-export function getFirstQuery(queries: QueryItem[]): QueryItem | null {
+export function getFirst(queries: TaskItem[]): TaskItem | null {
   for (let index = 0; index < queries.length; index += 1) {
     const query = getQuery(queries, index);
     if (query && query.text.trim() !== "") {
@@ -135,29 +118,38 @@ export function getFirstQuery(queries: QueryItem[]): QueryItem | null {
 
 // ! [AI Note] Секция не_добавлять_в / удалить_из diagrammy
 
-interface UserQueriesProps {
-  queries: QueryItem[];
-  onAddQuery: () => void;
-  onRemoveQuery: (uid: string) => void;
-  onUpdateQuery: (uid: string, text: string) => void;
-  onRunRequested: () => void;
-
-  lastInputRef: React.RefObject<HTMLInputElement | null>;
-  isBusy: boolean;
-}
-
-export interface QueryItem {
+export interface TaskItem {
   uid: string;
   text: string;
 }
 
-function copyQuery(query: QueryItem): QueryItem {
-  if (!query) {
+interface UserQueriesProps {
+  tasks: TaskItem[];
+  onAddTask: () => void;
+  onRemoveTask: (uid: string) => void;
+  onUpdateTask: (uid: string, text: string) => void;
+  onRunRequested: () => void;
+  lastInputRef: React.RefObject<HTMLInputElement | null>;
+  isBusy: boolean;
+}
+
+// * Получить задачу по индексу.
+function getQuery(tasks: TaskItem[], index: number): TaskItem | null {
+  if (index < 0 || index >= tasks.length) return null;
+
+  const task = tasks[index];
+
+  if (!task) {
     return { uid: "", text: "" };
   }
 
   return {
-    uid: String(query.uid ?? "").trim(),
-    text: String(query.text ?? "").trim(),
+    uid: String(task.uid ?? "").trim(),
+    text: String(task.text ?? "").trim(),
   };
+}
+
+// * Число задач в списке.
+function getTaskCount(queries: TaskItem[]): number {
+  return queries.length;
 }

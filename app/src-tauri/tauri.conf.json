@@ -4,12 +4,12 @@
   "identifier": "org.chsu.scenaraist",
   "build": {
     "beforeDevCommand": {
-      "script": "npm run dev",
+      "script": "npm run front",
       "cwd": "../.."
     },
     "devUrl": "http://127.0.0.1:5173",
     "beforeBuildCommand": {
-      "script": "npm run build",
+      "script": "npm run front:build",
       "cwd": "../.."
     },
     "frontendDist": "../ui/build/client"

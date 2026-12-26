@@ -35,25 +35,27 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
+            app/backend/pyproject.toml
+            app/backend/uv.lock
 
       - name: Install project Python
         run: uv python install
+        working-directory: app/backend
 
       - name: Resolve Python dependencies
         run: uv sync --locked --all-groups
+        working-directory: app/backend
 
       - name: Cache pre-commit environments
         uses: actions/cache@v4
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml', 'uv.lock') }}
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'app/backend/pyproject.toml', 'app/backend/uv.lock') }}
           restore-keys: |
             pre-commit-${{ runner.os }}-
 
       - name: Pre-commit
-        run: uv run pre-commit run --all-files --show-diff-on-failure
+        run: uv --directory app/backend run pre-commit run --all-files --show-diff-on-failure
 
   interface-checks:
     name: React interface checks
@@ -78,10 +80,10 @@ jobs:
         run: npm ci
 
       - name: Type check interface
-        run: npm run typecheck
+        run: npm run front:check
 
       - name: Build interface
-        run: npm run build
+        run: npm run front:build
 
   desktop-build:
     if: ${{ github.event_name != 'workflow_call' || !inputs.skip-desktop-build }}
